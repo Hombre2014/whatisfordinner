@@ -38,7 +38,7 @@ Plan and design: [docs/Development_plan.md](docs/Development_plan.md) · How it 
 | Theme / fonts      | `next-themes` (dark mode); Rubik + Nunito Sans; Fresh Basil palette       | installed |
 | Auth               | Clerk (email/password, magic link or code, social)                        | planned   |
 | Database           | Postgres on Neon + Drizzle ORM (WebSocket `Pool` driver for transactions) | planned   |
-| i18n               | `next-intl`, locales `en-US` and `bg`                                     | planned   |
+| i18n               | `next-intl`, locales `en` and `bg` (URL prefix `/en`, `/bg`)              | installed |
 | Images             | Cloudinary free plan                                                      | planned   |
 | Recipe translation | Machine translation (Azure Translator first), cached in DB                | planned   |
 | Forms / validation | React Hook Form + Zod                                                     | planned   |
@@ -103,7 +103,7 @@ docs/                # project documentation
 - Functional components and hooks only; follow the Rules of Hooks.
 - Prefer deriving values during render to `useEffect`. Use `useMemo`/`useCallback` only when profiling or referential equality requires it.
 - Accessibility is required: semantic HTML, labels, keyboard support, alt text, sufficient contrast (WCAG 2.1 AA).
-- Never hardcode user-facing strings once i18n is installed; use translation keys for both `en-US` and `bg`.
+- Never hardcode user-facing strings; add a key to **both** `messages/en.json` and `messages/bg.json`. Use `Link`, `usePathname` and `useRouter` from `@/i18n/navigation`, not from `next/link` or `next/navigation`. Render components in tests with `renderWithIntl` from `__tests__/render-with-intl.tsx`.
 
 ## Testing (required)
 

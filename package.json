@@ -1,6 +1,6 @@
 {
   "name": "whatisfordinner",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -21,6 +21,7 @@
     "cn": "^0.5.2",
     "lucide-react": "^1.81.0",
     "next": "16.4.6",
+    "next-intl": "^4.16.2",
     "next-themes": "^0.4.6",
     "radix-ui": "^1.8.1",
     "react": "19.3.0",
@@ -31,6 +32,7 @@
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
+    "@cspell/dict-bg-bg": "^3.0.9",
     "@tailwindcss/turbopack": "4.3.3",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",

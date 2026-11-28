@@ -65,7 +65,7 @@ Status: **draft for review.** Technical details (architecture, data model, APIs)
 
 ### 2.5 Languages
 
-- [ ] Interface in English (US) and Bulgarian, switchable at any time. (M2)
+- [x] Interface in English (US) and Bulgarian, switchable at any time. (M2)
 - [ ] Recipe content can be machine-translated on demand and cached. The original text is always kept, translated text is labeled, and the user can edit it. (M9)
 
 ### 2.6 Friends and sharing
@@ -136,14 +136,14 @@ Each milestone is small enough to review and merge on its own. After a merge, th
 - [x] Layout: navigation, header, footer
 - [x] Home page and placeholder pages
 
-### M2: Foundation: i18n, auth and database
+### M2: Foundation: i18n, auth and database (in progress, split over v0.0.5 to v0.0.7)
 
-- [ ] `next-intl` (English and Bulgarian) and a language switcher in the header
-- [ ] Clerk sign-up and sign-in, with the sign-in control in the header
-- [ ] Neon + Drizzle connection and the first migration
-- [ ] Users table synced with Clerk (signed webhook)
-- [ ] `.env.example`
-- [ ] Bulgarian spell-check dictionary (`@cspell/dict-bg-bg`) installed and configured
+- [x] `next-intl` (English and Bulgarian) and a language switcher in the header (v0.0.5)
+- [ ] Clerk sign-up and sign-in, with the sign-in control in the header (planned v0.0.6)
+- [ ] Neon + Drizzle connection and the first migration (planned v0.0.7)
+- [ ] Users table synced with Clerk (signed webhook) (planned v0.0.7)
+- [ ] `.env.example` (planned v0.0.7)
+- [x] Bulgarian spell-check dictionary (`@cspell/dict-bg-bg`) installed and configured (v0.0.5)
 
 ### M3: Recipe library (manual)
 

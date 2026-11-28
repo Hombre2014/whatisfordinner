@@ -26,7 +26,7 @@ Builds pages and components for whatisfordinner.
 - Server Components by default; `'use client'` only when needed, as low in the tree as possible.
 - Tailwind only; `cn()` + CVA for variants. Never put custom components in `components/ui/`.
 - WCAG 2.1 AA: semantic HTML, labels, focus states, contrast, alt text.
-- No hardcoded strings once i18n is installed (`en-US` and `bg`).
+- No hardcoded strings (`en` and `bg`): add keys to both message files, and use the locale-aware `Link`, `usePathname` and `useRouter` from `@/i18n/navigation`.
 - Every component ships with a test ([testing skill](../skills/testing/SKILL.md)).
 - Scaffold with the [component-creation skill](../skills/component-creation/SKILL.md).
 

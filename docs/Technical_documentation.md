@@ -26,7 +26,7 @@ Free-tier limits and third-party terms change. Figures below are noted as _unver
 | Auth            | Clerk                                                          | Planned     |
 | Database        | Postgres on Neon, Drizzle ORM                                  | Planned     |
 | Validation      | Zod, React Hook Form                                           | Planned     |
-| i18n            | `next-intl` (`en-US`, `bg`)                                    | Planned     |
+| i18n            | `next-intl` (`en`, `bg`)                                       | Implemented |
 | Images          | Cloudinary                                                     | Planned     |
 | HTML parsing    | `cheerio`                                                      | Planned     |
 | Recipe types    | `schema-dts` (schema.org `Recipe`)                             | Planned     |
@@ -89,7 +89,7 @@ docs/                 project documentation
 .husky/               git hooks
 ```
 
-**Implemented today:** `app/`, `components/` (`ui/`, `layout/`, `home/`), `lib/utils.ts` (the `cn()` helper), `__tests__/`, `docs/`, `.github/`, `.husky/` and the config files (including `components.json` for shadcn/ui). The other folders are created as each milestone needs them.
+**Implemented today:** `app/[locale]/`, `components/` (`ui/`, `layout/`, `home/`), `i18n/`, `messages/`, `proxy.ts`, `lib/` (`utils.ts` with the `cn()` helper, `page-metadata.ts`), `__tests__/`, `docs/`, `.github/`, `.husky/` and the config files (including `components.json` for shadcn/ui). The other folders are created as each milestone needs them.
 
 ## 4. Development workflow (Implemented)
 
@@ -188,7 +188,7 @@ erDiagram
 ### 6.2 Tables
 
 **`users`** — mirror of the Clerk account so other tables can use foreign keys.
-`id`, `clerk_user_id` (unique), `email`, `display_name`, `locale` (`en-US` or `bg`), timestamps. Created or updated by the Clerk webhook, and lazily on first sign-in as a fallback.
+`id`, `clerk_user_id` (unique), `email`, `display_name`, `locale` (`en` or `bg`), timestamps. Created or updated by the Clerk webhook, and lazily on first sign-in as a fallback.
 
 **`profiles`** — one row per user; every field optional.
 `user_id` (PK, FK), `diets` (text array), `allergies` (text array), `disliked_ingredient_ids` (uuid array), `liked_ingredient_ids`, `liked_cuisines`, `avoided_methods` (for example `fried`), `preferred_methods`, `spice_level`, `max_prep_minutes`, `max_total_minutes`, `skill_level`, `household_size`, `calorie_goal`, `protein_goal_g`, `carb_goal_g`, `fat_goal_g`, `unit_system` (`metric` or `imperial`). Preferences used for SQL filtering are real columns; anything free-form can go into a `preferences jsonb`.
@@ -330,18 +330,26 @@ Rejected: Edamam Meal Planner (meal planning is out of scope) and Edamam Recipe 
 
 **Quota protection:** responses are cached in `api_cache`, searches prefer the user's own library and TheMealDB, usage is logged, and every provider call has a timeout and clear error handling.
 
-## 10. Internationalization (Planned)
+## 10. Internationalization (Implemented in 0.0.5)
 
-- `next-intl` with locales `en-US` (default) and `bg`. Routes live under `app/[locale]/`.
-- UI strings are in `messages/en.json` and `messages/bg.json` with identical keys grouped by feature. ICU syntax handles plurals (Bulgarian plural rules differ from English). No hardcoded user-facing strings, including `alt` and `aria-label`.
-- A test fails if the two message files have different keys.
+- `next-intl` 4 with locales `en` (default, shown as "English (US)" in meaning) and `bg`. The short codes are used in URLs and code; the full tags (`en-US`, `bg-BG`) are only needed where a formatter asks for one.
+- **Routing:** URLs are always prefixed (`/en/recipes`, `/bg/recipes`). [`proxy.ts`](../proxy.ts) (the Next.js 16 name for `middleware.ts`) redirects an unprefixed path to a locale. Order of detection: the prefix in the path, then a cookie that remembers the last choice, then the browser's `Accept-Language` header, then English.
+- **Files:** `i18n/routing.ts` (locales and default), `i18n/navigation.ts` (locale-aware `Link`, `usePathname`, `useRouter`; use these instead of the `next/link` and `next/navigation` originals so links keep the prefix), `i18n/request.ts` (loads the messages for the current locale), `global.d.ts` (types translation keys and locale codes from `messages/en.json`).
+- **Locale in the app:** every route is under `app/[locale]/`, and `app/[locale]/layout.tsx` is the root layout (sets `<html lang>`, loads the fonts, wraps the app in `NextIntlClientProvider`). The locale is read with `next/root-params`, so `setRequestLocale` is not needed. `cacheComponents` requires `generateStaticParams`, so both locales are prerendered.
+- **Language switcher:** `LanguageSwitcher` in the header is a dropdown that names each language in itself (English, Български) and keeps the current page when switching.
+- **Page titles** are translated with `getPageMetadata` in `lib/page-metadata.ts`; the site name is added by the layout's title template.
+- UI strings are in `messages/en.json` and `messages/bg.json` with identical keys grouped by feature (`Nav`, `Home`, `Pages`, ...). Rich text such as the highlighted word in the hero uses tags (`<highlight>dinner</highlight>`). ICU syntax handles plurals (Bulgarian plural rules differ from English). No hardcoded user-facing strings, including `alt` and `aria-label`.
+- A test (`messages/messages.test.ts`) fails if the two message files have different keys or different tags and placeholders.
+- **Tests** render components with `renderWithIntl` (`__tests__/render-with-intl.tsx`), which wraps them in the provider with the real messages. `vitest.config.mts` inlines `next-intl` so `vi.mock('next/navigation')` reaches its navigation helpers.
+- **Spell check:** the VS Code spell checker uses the Bulgarian dictionary (`@cspell/dict-bg-bg`, dev dependency) for Bulgarian text.
+- **Bulgarian wording** is drafted by the assistant and reviewed by the project owner.
 - Dates, numbers and units are formatted for the locale; the profile's unit system (metric or imperial) controls recipe quantities.
 - Recipe content is not part of the UI messages; see [8.5](#85-translation).
 - Details: [.github/instructions/i18n.instructions.md](../.github/instructions/i18n.instructions.md).
 
 ## 11. UI and design system (Implemented in M1; help center Planned)
 
-- shadcn/ui (style `radix-nova`, Radix primitives, Lucide icons) is configured in `components.json`. Generated components live in `components/ui/` and are never hand-edited; feature components compose them. Installed so far: `button`, `card`, `sheet`. Borrowed blocks from third-party shadcn libraries are restyled to the app theme and have their strings moved to i18n.
+- shadcn/ui (style `radix-nova`, Radix primitives, Lucide icons) is configured in `components.json`. Generated components live in `components/ui/` and are never hand-edited; feature components compose them. Installed so far: `button`, `card`, `dropdown-menu`, `sheet`. Borrowed blocks from third-party shadcn libraries are restyled to the app theme and have their strings moved to i18n.
 - `cn()` in `lib/utils.ts` comes from the `cn` package (published by the shadcn maintainers) instead of `clsx` + `tailwind-merge`.
 - **Palette: Fresh Basil.** All colors are CSS variables in `app/globals.css` (oklch), defined for `:root` (light) and `.dark`, and mapped to Tailwind with `@theme inline`. Use tokens such as `bg-primary`, `text-muted-foreground` and `text-highlight`; never raw hex colors in components.
 
@@ -357,8 +365,8 @@ Rejected: Edamam Meal Planner (meal planning is out of scope) and Edamam Recipe 
 
 - **Fonts:** Rubik for headings (`font-heading`, applied to `h1` to `h4`) and Nunito Sans for body text (`font-sans`). Both load the `latin` and `cyrillic` subsets, which Bulgarian needs.
 - **Dark mode:** `next-themes` toggles a `dark` class on `<html>` (default: system). `ThemeToggle` renders both icons and lets CSS show one, so server and client HTML match.
-- **App shell:** `SiteHeader` (logo, main navigation, theme toggle, a slide-in `MobileNav` below `md`), `SiteFooter`, a skip-to-content link, and a single `<main id="main-content">` in the root layout. Navigation links (Home, Recipes, My Kitchen, Friends, Help) mark the current page with `aria-current`. `NavLinks` reads the path with `usePathname`, so it sits inside a `Suspense` boundary (with `cacheComponents` on, `usePathname` can suspend on routes with dynamic params).
-- **Pages:** the home page (hero with the "What can I have for dinner?" action, three feature cards) and placeholder pages for `/recipes`, `/kitchen`, `/friends`, `/help` and `/dinner` built from `ComingSoon`. Sign-in and the language switcher are added in M2.
+- **App shell:** `SiteHeader` (logo, main navigation, language switcher, theme toggle, a slide-in `MobileNav` below `md`), `SiteFooter`, a skip-to-content link, and a single `<main id="main-content">` in the root layout. Navigation links (Home, Recipes, My Kitchen, Friends, Help) mark the current page with `aria-current`. `NavLinks` reads the path with `usePathname`, so it sits inside a `Suspense` boundary (with `cacheComponents` on, `usePathname` can suspend on routes with dynamic params).
+- **Pages:** the home page (hero with the "What can I have for dinner?" action, three feature cards) and placeholder pages for `/recipes`, `/kitchen`, `/friends`, `/help` and `/dinner` built from `PlaceholderPage` and `ComingSoon`. The sign-in control is added in M2 with Clerk.
 - Mobile first, WCAG 2.1 AA, rounded shapes (`--radius: 0.875rem`), food photography first (photos arrive with recipes in M3; gradient blocks stand in until then).
 - The help center is a content area with its own layout (sidebar, search, guides) built in milestone M10.
 - Component rules: [.github/instructions/components.instructions.md](../.github/instructions/components.instructions.md).

@@ -1,10 +1,13 @@
-/** Main navigation. Labels move to translation files when i18n arrives (M2). */
+/**
+ * Main navigation. `key` is the entry in `messages/*.json` (`Nav`), and
+ * `href` has no locale prefix: the locale-aware `Link` adds it.
+ */
 export const NAV_ITEMS = [
-  { label: 'Home', href: '/' },
-  { label: 'Recipes', href: '/recipes' },
-  { label: 'My Kitchen', href: '/kitchen' },
-  { label: 'Friends', href: '/friends' },
-  { label: 'Help', href: '/help' },
+  { key: 'home', href: '/' },
+  { key: 'recipes', href: '/recipes' },
+  { key: 'kitchen', href: '/kitchen' },
+  { key: 'friends', href: '/friends' },
+  { key: 'help', href: '/help' },
 ] as const;
 
 export type NavItem = (typeof NAV_ITEMS)[number];
