@@ -8,7 +8,7 @@ The full, authoritative project rules are in [AGENTS.md](../AGENTS.md). Read it 
 
 **Project:** personal recipe app (recipe library, kitchen/fridge/pantry, "What can I have for dinner?"), English (US) + Bulgarian. Free services only.
 
-**Stack:** Next.js 16 (App Router) · React 19 · TypeScript strict · Tailwind v4 · pnpm · Vitest + React Testing Library · shadcn/ui, `next-themes` and `next-intl` (installed); Clerk and Neon Postgres (planned, not yet installed).
+**Stack:** Next.js 16 (App Router) · React 19 · TypeScript strict · Tailwind v4 · pnpm · Vitest + React Testing Library · shadcn/ui, `next-themes`, `next-intl` and Clerk (installed); Neon Postgres (planned, not yet installed).
 
 ## Essentials
 

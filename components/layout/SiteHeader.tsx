@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl';
 import { Suspense } from 'react';
 import { Link } from '@/i18n/navigation';
+import { AuthControls } from './AuthControls';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { MobileNav } from './MobileNav';
 import { NavLinks } from './NavLinks';
@@ -27,8 +28,15 @@ export const SiteHeader = () => {
           </Suspense>
         </nav>
         <div className="ml-auto flex items-center gap-1">
-          <LanguageSwitcher />
+          {/* Reads the path, which is only known at runtime on the sign-in and
+              sign-up catch-all routes, so it streams in. */}
+          <Suspense fallback={<div aria-hidden className="h-9 w-16" />}>
+            <LanguageSwitcher />
+          </Suspense>
           <ThemeToggle />
+          <Suspense fallback={<div aria-hidden className="h-9 w-16" />}>
+            <AuthControls />
+          </Suspense>
         </div>
       </div>
     </header>

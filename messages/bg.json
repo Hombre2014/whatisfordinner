@@ -43,6 +43,10 @@
     "menuDescription": "Основна навигация",
     "skipToContent": "Към съдържанието"
   },
+  "Auth": {
+    "signIn": "Вход",
+    "signUp": "Регистрация"
+  },
   "Theme": {
     "toggle": "Смени цветовата тема"
   },

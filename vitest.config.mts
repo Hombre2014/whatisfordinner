@@ -16,7 +16,14 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],
-      include: ['app/**', 'components/**', 'lib/**', 'hooks/**', 'i18n/**'],
+      include: [
+        'app/**',
+        'components/**',
+        'lib/**',
+        'hooks/**',
+        'i18n/**',
+        'proxy.ts',
+      ],
       exclude: [
         '**/*.test.{ts,tsx}',
         'components/ui/**',

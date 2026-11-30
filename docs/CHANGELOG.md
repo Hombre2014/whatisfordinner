@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.6] - 2026-11-30
+
+### Added in 0.0.6
+
+- Authentication with Clerk (`@clerk/nextjs` 7, `@clerk/localizations`): email and password, with an emailed code or link. Social login is not enabled for now.
+- Sign-in and sign-up pages at `/en/sign-in`, `/bg/sign-in`, `/en/sign-up` and `/bg/sign-up` (Clerk's ready-made forms, in `components/auth/`). Clerk's own text is Bulgarian on `/bg/...` (`i18n/clerk.ts`).
+- Header controls (`AuthControls`): Sign in and Sign up links for visitors, Clerk's user menu once signed in. New `Auth` messages in both languages (draft Bulgarian wording: "Вход", "Регистрация").
+- Route gating in `proxy.ts`: Recipes, My Kitchen, Friends and Find dinner need a signed-in user (visitors go to the sign-in page of their language and return to the page afterward). Home, Help, sign-in and sign-up are public. The path rules are in `lib/route-access.ts`.
+- `.env.example` with the two Clerk keys (placeholders only).
+- Tests for the proxy, the path rules, the header controls, the sign-in and sign-up panels and the Clerk localization map (coverage stays above 80%).
+
+### Changed in 0.0.6
+
+- `proxy.ts` now wraps the `next-intl` middleware in `clerkMiddleware`; its matcher follows Clerk's recommended one, and API routes skip the language redirect but still get Clerk.
+- `ClerkProvider` wraps the app inside `<body>` of `app/[locale]/layout.tsx`.
+- The language switcher is wrapped in `<Suspense>` in the header, because the sign-in and sign-up catch-all routes only know their path at runtime (Cache Components).
+- Clerk's English text is passed explicitly (`enUS`), so the user menu returns to English when the language is switched back from Bulgarian; an `undefined` localization is ignored by Clerk.
+- `.gitignore` lists `.env.local` explicitly.
+- Clerk dashboard (Development instance): email verification at sign-up is off, because the verification link and code emails failed during testing. It must be turned back on (code, not link) before real users are invited; recorded in section 7.1 of the technical documentation.
+- `docs/Technical_documentation.md` (stack, environment variables, section 7.1, UI), the development plan, `AGENTS.md` and the Copilot instructions list Clerk as installed.
+
 ## [0.0.5] - 2026-11-27
 
 ### Added in 0.0.5
@@ -105,6 +126,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `Technical_documentation.md` (placeholder)
   - `CHANGELOG.md`
 
+[0.0.6]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.2...v0.0.3

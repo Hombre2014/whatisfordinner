@@ -43,6 +43,10 @@
     "menuDescription": "Main navigation",
     "skipToContent": "Skip to content"
   },
+  "Auth": {
+    "signIn": "Sign in",
+    "signUp": "Sign up"
+  },
   "Theme": {
     "toggle": "Toggle color theme"
   },

@@ -36,7 +36,7 @@ Plan and design: [docs/Development_plan.md](docs/Development_plan.md) · How it 
 | Lint / format      | ESLint (`eslint-config-next`), Prettier                                   | installed |
 | UI library         | shadcn/ui (+ blocks borrowed from third-party shadcn libraries if needed) | installed |
 | Theme / fonts      | `next-themes` (dark mode); Rubik + Nunito Sans; Fresh Basil palette       | installed |
-| Auth               | Clerk (email/password, magic link or code, social)                        | planned   |
+| Auth               | Clerk (email/password, magic link or code; no social login for now)       | installed |
 | Database           | Postgres on Neon + Drizzle ORM (WebSocket `Pool` driver for transactions) | planned   |
 | i18n               | `next-intl`, locales `en` and `bg` (URL prefix `/en`, `/bg`)              | installed |
 | Images             | Cloudinary free plan                                                      | planned   |
