@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mobile menu: the close button is now translated (`Nav.closeMenu`, "Close menu" / "Затвори менюто") instead of the English default of the shadcn sheet (CodeRabbit review on PR #6).
 - Footer: a space now separates the app name from the translated tagline (CodeRabbit review on PR #6).
 - `messages/messages.test.ts` now compares formatted ICU arguments such as `{count, number}` by name, so a renamed argument is caught (CodeRabbit review on PR #6).
+- Component-creation skill and i18n instructions: `useTranslations` for synchronous components, `await getTranslations` for async Server Components (CodeRabbit review on PR #6).
 
 ## [0.0.4] - 2026-11-27
 
