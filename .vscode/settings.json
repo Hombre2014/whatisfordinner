@@ -1,5 +1,6 @@
 {
-  "cSpell.ignoreRegExpList": ["/[\\u0400-\\u04FF]+/g"],
+  "cSpell.language": "en,bg",
+  "cSpell.import": ["@cspell/dict-bg-bg/cspell-ext.json"],
   "cSpell.words": [
     "carb",
     "coderabbit",

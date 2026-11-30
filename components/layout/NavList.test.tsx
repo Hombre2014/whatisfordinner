@@ -1,23 +1,33 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { renderWithIntl } from '@/__tests__/render-with-intl';
+import en from '@/messages/en.json';
 import { NavList } from './NavList';
 import { NAV_ITEMS } from './nav-items';
 
 describe('NavList', () => {
-  it('renders a link for every navigation item', () => {
-    render(<NavList pathname="/" />);
+  it('renders a link for every navigation item, with the locale prefix', () => {
+    renderWithIntl(<NavList pathname="/" />);
 
     for (const item of NAV_ITEMS) {
-      expect(screen.getByRole('link', { name: item.label })).toHaveAttribute(
-        'href',
-        item.href
-      );
+      expect(
+        screen.getByRole('link', { name: en.Nav[item.key] })
+      ).toHaveAttribute('href', item.href === '/' ? '/en' : `/en${item.href}`);
     }
   });
 
+  it('labels the links in Bulgarian', () => {
+    renderWithIntl(<NavList pathname="/" />, 'bg');
+
+    expect(screen.getByRole('link', { name: 'Моята кухня' })).toHaveAttribute(
+      'href',
+      '/bg/kitchen'
+    );
+  });
+
   it('marks only the current page with aria-current', () => {
-    render(<NavList pathname="/kitchen" />);
+    renderWithIntl(<NavList pathname="/kitchen" />);
 
     expect(screen.getByRole('link', { name: 'My Kitchen' })).toHaveAttribute(
       'aria-current',
@@ -29,7 +39,7 @@ describe('NavList', () => {
   });
 
   it('marks nothing as current while the path is unknown', () => {
-    render(<NavList pathname={null} />);
+    renderWithIntl(<NavList pathname={null} />);
 
     for (const link of screen.getAllByRole('link')) {
       expect(link).not.toHaveAttribute('aria-current');
@@ -38,7 +48,7 @@ describe('NavList', () => {
 
   it('calls onNavigate when a link is clicked', async () => {
     const onNavigate = vi.fn();
-    render(<NavList pathname="/" onNavigate={onNavigate} />);
+    renderWithIntl(<NavList pathname="/" onNavigate={onNavigate} />);
 
     await userEvent.click(screen.getByRole('link', { name: 'Help' }));
 
@@ -46,7 +56,7 @@ describe('NavList', () => {
   });
 
   it('supports a vertical layout', () => {
-    render(<NavList pathname="/" orientation="vertical" />);
+    renderWithIntl(<NavList pathname="/" orientation="vertical" />);
 
     expect(screen.getByRole('list')).toHaveClass('flex-col');
   });

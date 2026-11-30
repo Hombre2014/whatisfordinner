@@ -1,0 +1,80 @@
+{
+  "Metadata": {
+    "description": "A recipe app for friends and family. Find tonight’s dinner from what is in your kitchen."
+  },
+  "Pages": {
+    "recipes": {
+      "metaTitle": "Recipes",
+      "heading": "Recipes",
+      "description": "Your recipe library will live here: save recipes from the web or write your own."
+    },
+    "kitchen": {
+      "metaTitle": "My Kitchen",
+      "heading": "My Kitchen",
+      "description": "Soon you will be able to list your equipment, fridge and pantry here."
+    },
+    "friends": {
+      "metaTitle": "Friends",
+      "heading": "Friends",
+      "description": "Invite friends and family and share recipes with them."
+    },
+    "help": {
+      "metaTitle": "Help",
+      "heading": "Help",
+      "description": "Guides for every feature, step by step, will be here."
+    },
+    "dinner": {
+      "metaTitle": "Find dinner",
+      "heading": "What can I have for dinner?",
+      "description": "Pick your ingredients and get recipes that fit. This is the heart of the app and comes soon."
+    }
+  },
+  "Nav": {
+    "home": "Home",
+    "recipes": "Recipes",
+    "kitchen": "My Kitchen",
+    "friends": "Friends",
+    "help": "Help",
+    "main": "Main",
+    "mobile": "Mobile",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "menu": "Menu",
+    "menuDescription": "Main navigation",
+    "skipToContent": "Skip to content"
+  },
+  "Theme": {
+    "toggle": "Toggle color theme"
+  },
+  "Language": {
+    "change": "Change language"
+  },
+  "Footer": {
+    "tagline": "a recipe app for friends and family"
+  },
+  "ComingSoon": {
+    "badge": "Coming soon"
+  },
+  "Home": {
+    "heroTitle": "What can I have for <highlight>dinner</highlight>?",
+    "heroText": "Tell us what is in your fridge and pantry. We will find tonight’s recipe from your own collection and the best free sources online.",
+    "findDinner": "Find dinner",
+    "browseRecipes": "Browse recipes",
+    "featuresHeading": "What you can do",
+    "open": "Open →",
+    "features": {
+      "kitchen": {
+        "title": "Your kitchen",
+        "description": "Keep track of your equipment, fridge and pantry so suggestions fit what you really have."
+      },
+      "recipes": {
+        "title": "Your recipes",
+        "description": "Save recipes from the web or write your own, all in one place, in English and Bulgarian."
+      },
+      "friends": {
+        "title": "Cook with friends",
+        "description": "Share your favorites. A recipe a friend shares is yours to change as your own copy."
+      }
+    }
+  }
+}

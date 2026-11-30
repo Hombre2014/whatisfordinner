@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.5] - 2026-11-27
+
+### Added in 0.0.5
+
+- Internationalization with `next-intl` 4: English (`en`) and Bulgarian (`bg`), always in the URL (`/en/recipes`, `/bg/recipes`). `proxy.ts` redirects unprefixed paths using the cookie, then the browser's `Accept-Language`, then English. Files: `i18n/routing.ts`, `i18n/navigation.ts`, `i18n/request.ts` (reads the locale with `next/root-params`), `global.d.ts` (typed keys).
+- `messages/en.json` and `messages/bg.json` with every UI text (draft Bulgarian wording, to be reviewed), and a test that fails when the two files differ in keys, tags or placeholders.
+- Language switcher in the header (shadcn `dropdown-menu`): each language is named in itself and the current page is kept.
+- `PlaceholderPage` and `getPageMetadata` (`lib/page-metadata.ts`) for translated placeholder pages and page titles.
+- Test helper `renderWithIntl` (`__tests__/render-with-intl.tsx`).
+- Bulgarian spell-check dictionary (`@cspell/dict-bg-bg`), configured in `.vscode/settings.json`.
+
+### Changed in 0.0.5
+
+- All routes moved under `app/[locale]/`; the root layout is now `app/[locale]/layout.tsx` and sets `<html lang>` from the locale. `next.config.ts` uses the `next-intl` plugin.
+- Every component now reads its texts from the message files and links with the locale-aware `Link` and `usePathname` from `@/i18n/navigation`. Navigation items use translation keys instead of labels.
+- Tests render with the real messages and cover both languages (44 tests, coverage above 80%). `vitest.config.mts` bundles `next-intl` with the tests (so its navigation can be mocked) and includes `i18n/` in coverage.
+- The Cyrillic ignore of the spell checker is removed in favor of the Bulgarian dictionary.
+- Locale codes are `en` and `bg` (not `en-US`) in URLs, code and the `users.locale` column of the data model.
+- `AGENTS.md`, the Copilot instructions, the i18n instructions, the frontend agent and the component-creation skill describe the installed setup. The development plan ticks the language items of M2 and marks M2 as split across v0.0.5 to v0.0.7 (i18n, Clerk, database).
+
+### Fixed in 0.0.5
+
+- Mobile menu: the close button is now translated (`Nav.closeMenu`, "Close menu" / "Затвори менюто") instead of the English default of the shadcn sheet (CodeRabbit review on PR #6).
+- Footer: a space now separates the app name from the translated tagline (CodeRabbit review on PR #6).
+- `messages/messages.test.ts` now compares formatted ICU arguments such as `{count, number}` by name, so a renamed argument is caught (CodeRabbit review on PR #6).
+- Component-creation skill and i18n instructions: `useTranslations` for synchronous components, `await getTranslations` for async Server Components (CodeRabbit review on PR #6).
+
 ## [0.0.4] - 2026-11-27
 
 ### Changed in 0.0.4
@@ -78,6 +105,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `Technical_documentation.md` (placeholder)
   - `CHANGELOG.md`
 
+[0.0.5]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.4...v0.0.5
 [0.0.4]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.3...v0.0.4
 [0.0.3]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.1...v0.0.2

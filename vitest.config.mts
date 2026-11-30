@@ -10,15 +10,19 @@ export default defineConfig({
     setupFiles: ['./vitest.setup.ts'],
     include: ['**/*.test.{ts,tsx}'],
     exclude: ['node_modules', '.next'],
+    // next-intl's navigation helpers import next/navigation; inlining the
+    // package lets vi.mock('next/navigation') reach them.
+    server: { deps: { inline: ['next-intl'] } },
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],
-      include: ['app/**', 'components/**', 'lib/**', 'hooks/**'],
+      include: ['app/**', 'components/**', 'lib/**', 'hooks/**', 'i18n/**'],
       exclude: [
         '**/*.test.{ts,tsx}',
         'components/ui/**',
         '**/*.d.ts',
-        'app/layout.tsx', // needs next/font; covered by E2E later
+        'app/[[]locale]/layout.tsx', // needs next/font; covered by E2E later
+        'i18n/request.ts', // needs next/root-params; covered by E2E later
       ],
       thresholds: { statements: 80, branches: 80, functions: 80, lines: 80 },
     },

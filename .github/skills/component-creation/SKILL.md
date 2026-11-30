@@ -13,7 +13,7 @@ description: Scaffold a new React component for this Next.js app (Server Compone
    - `Name.tsx` — the component (named export)
    - `Name.styles.ts` — only if it has visual variants (CVA)
    - `Name.test.tsx` — required
-4. **Strings:** use translation keys once `next-intl` is installed (both `en-US` and `bg`).
+4. **Strings:** use translation keys: `useTranslations` in synchronous components (including Client Components) and `await getTranslations` from `next-intl/server` in async Server Components (a hook cannot run in an async component), with the key added to both `messages/en.json` and `messages/bg.json`. Test with `renderWithIntl`.
 5. **Verify:** `pnpm typecheck && pnpm lint && pnpm test:run`.
 
 ## Server component template
