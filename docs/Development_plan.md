@@ -21,7 +21,7 @@ Status: **draft for review.** Technical details (architecture, data model, APIs)
 
 ### 2.1 Accounts and profile
 
-- [ ] Sign up and sign in with email and password, a magic link or code, and social login (Clerk). (M2)
+- [ ] Sign up and sign in with email and password, a magic link or code, and social login (Clerk). (M2; email, password, code and link are done in v0.0.6, social login is not enabled for now, so this stays open)
 - [ ] **Profile**, with every field optional. (M6)
   - [ ] Diet: vegetarian, vegan, pescatarian, halal, kosher, gluten-free, dairy-free, low-carb and similar.
   - [ ] Allergies and intolerances.
@@ -139,7 +139,7 @@ Each milestone is small enough to review and merge on its own. After a merge, th
 ### M2: Foundation: i18n, auth and database (in progress, split over v0.0.5 to v0.0.7)
 
 - [x] `next-intl` (English and Bulgarian) and a language switcher in the header (v0.0.5)
-- [ ] Clerk sign-up and sign-in, with the sign-in control in the header (planned v0.0.6)
+- [x] Clerk sign-up and sign-in, with the sign-in control in the header (v0.0.6)
 - [ ] Neon + Drizzle connection and the first migration (planned v0.0.7)
 - [ ] Users table synced with Clerk (signed webhook) (planned v0.0.7)
 - [ ] `.env.example` (planned v0.0.7)

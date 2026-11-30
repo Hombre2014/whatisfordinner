@@ -23,7 +23,7 @@ Free-tier limits and third-party terms change. Figures below are noted as _unver
 | UI              | shadcn/ui (Radix base), plus restyled third-party blocks later | Implemented |
 | Theme           | `next-themes` (light, dark, system), class-based               | Implemented |
 | Fonts           | Rubik (headings) + Nunito Sans (body), via `next/font/google`  | Implemented |
-| Auth            | Clerk                                                          | Planned     |
+| Auth            | Clerk (`@clerk/nextjs`, `@clerk/localizations`)                | Implemented |
 | Database        | Postgres on Neon, Drizzle ORM                                  | Planned     |
 | Validation      | Zod, React Hook Form                                           | Planned     |
 | i18n            | `next-intl` (`en`, `bg`)                                       | Implemented |
@@ -89,7 +89,7 @@ docs/                 project documentation
 .husky/               git hooks
 ```
 
-**Implemented today:** `app/[locale]/`, `components/` (`ui/`, `layout/`, `home/`), `i18n/`, `messages/`, `proxy.ts`, `lib/` (`utils.ts` with the `cn()` helper, `page-metadata.ts`), `__tests__/`, `docs/`, `.github/`, `.husky/` and the config files (including `components.json` for shadcn/ui). The other folders are created as each milestone needs them.
+**Implemented today:** `app/[locale]/`, `components/` (`ui/`, `layout/`, `home/`, `auth/`), `i18n/`, `messages/`, `proxy.ts`, `lib/` (`utils.ts` with the `cn()` helper, `page-metadata.ts`, `route-access.ts`), `__tests__/`, `docs/`, `.github/`, `.husky/` and the config files (including `components.json` for shadcn/ui). The other folders are created as each milestone needs them.
 
 ## 4. Development workflow (Implemented)
 
@@ -118,9 +118,9 @@ Before finishing a change: `pnpm typecheck && pnpm lint && pnpm test:run`.
 
 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Sub-headings are unique per version (`Added in 0.0.2`). The version stays the same until a branch is merged; then the version in `docs/CHANGELOG.md` and `package.json` is stepped up together, and the release is tagged with an annotated tag `vx.y.z` (`git tag -a`). Pushing a release pushes the branch and the tag explicitly (`git push origin <branch> vx.y.z`), because `--follow-tags` skips lightweight tags.
 
-### 4.4 Environment variables (Planned)
+### 4.4 Environment variables (Clerk keys Implemented; the rest Planned)
 
-Real env files are git-ignored. `.env.example` is committed with placeholder values only. Server-only variables never use the `NEXT_PUBLIC_` prefix.
+Real env files are git-ignored (`.env*` except `.env.example`, plus an explicit `.env.local` line). `.env.example` is committed with placeholder values only; copy it to `.env.local` and fill in the real values. So far it lists the two Clerk keys. Server-only variables never use the `NEXT_PUBLIC_` prefix.
 
 | Variable                                                               | Used for                                         | Scope  |
 | ---------------------------------------------------------------------- | ------------------------------------------------ | ------ |
@@ -229,9 +229,17 @@ The full schema.org object stays compatible with recipe websites and other tools
 
 ## 7. Authentication and authorization
 
-### 7.1 Authentication (Planned)
+### 7.1 Authentication (Implemented in 0.0.6; the users table and webhook are Planned for 0.0.7)
 
-Clerk handles sign-up and sign-in (email and password, magic link or code, social login). `proxy.ts` gates pages (public routes: landing page, sign-in, sign-up, public help, webhooks). Clerk's free tier is 50,000 monthly retained users _(unverified; check Clerk pricing)_, far above what a friends-and-family app needs. User data lives in Clerk, so a local `users` row is kept in sync for foreign keys.
+Clerk handles sign-up and sign-in. Social login is not enabled for now.
+
+- **Clerk dashboard settings** (Development instance, **Users → Configure → User & authentication**): email address required, password on, sign-up with a password. **"Verify at sign-up" is turned off** for now, so registration needs no email: the emailed verification link failed with "Verification link is invalid for this device" in the Vivaldi test, and the code email did not arrive. **Open before inviting real users or deploying:** turn verification back on (use the emailed code, not the link) once email delivery is understood, because without it anyone can register with an address they do not own, and password reset by email cannot be trusted. Phone, username, passkeys and social connections are off.
+- **Provider:** `ClerkProvider` sits inside `<body>` in `app/[locale]/layout.tsx`. It gets the sign-in and sign-up URLs and the sign-out redirect with the locale prefix (`/en/sign-in`), and a `localization` from `i18n/clerk.ts` (Bulgarian uses `bgBG` from `@clerk/localizations/bg-BG` and English uses `enUS` explicitly, because Clerk ignores an `undefined` value, so switching from Bulgarian back to English would otherwise keep the Bulgarian text). Clerk marks localization as experimental, and it only translates Clerk's own forms and user menu.
+- **Pages:** `app/[locale]/sign-in/[[...sign-in]]` and `app/[locale]/sign-up/[[...sign-up]]` render Clerk's ready-made `<SignIn />` and `<SignUp />` through `SignInPanel` and `SignUpPanel`, each in a `<Suspense>` as Cache Components requires. After signing in, the user goes back to the page they asked for, or to the home page.
+- **Header:** `AuthControls` shows Sign in and Sign up links to visitors and Clerk's `UserButton` to signed-in users, using `<Show>` inside a `<Suspense>`. The language switcher is also in a `<Suspense>`, because on the catch-all sign-in routes the path is only known at runtime.
+- **Route gating in `proxy.ts`:** Clerk's `clerkMiddleware` runs first (so `auth()` works in handlers). Visitors without a session who open `/recipes`, `/kitchen`, `/friends` or `/dinner` (in either language) are redirected to `/<locale>/sign-in?redirect_url=<path>`. Home, Help, sign-in and sign-up stay public. Everything else goes through the `next-intl` middleware. API routes skip the language redirect but still run Clerk. The path rules are plain functions in `lib/route-access.ts`.
+- The proxy only gates **page navigation**. Server Actions and Route Handlers that touch user data must check authentication and ownership themselves (section 7.2).
+- Clerk's free tier is 50,000 monthly retained users _(unverified; check Clerk pricing)_, far above what a friends-and-family app needs. User data lives in Clerk, so a local `users` row is kept in sync for foreign keys.
 
 ### 7.2 Authorization
 
@@ -365,8 +373,8 @@ Rejected: Edamam Meal Planner (meal planning is out of scope) and Edamam Recipe 
 
 - **Fonts:** Rubik for headings (`font-heading`, applied to `h1` to `h4`) and Nunito Sans for body text (`font-sans`). Both load the `latin` and `cyrillic` subsets, which Bulgarian needs.
 - **Dark mode:** `next-themes` toggles a `dark` class on `<html>` (default: system). `ThemeToggle` renders both icons and lets CSS show one, so server and client HTML match.
-- **App shell:** `SiteHeader` (logo, main navigation, language switcher, theme toggle, a slide-in `MobileNav` below `md`), `SiteFooter`, a skip-to-content link, and a single `<main id="main-content">` in the root layout. Navigation links (Home, Recipes, My Kitchen, Friends, Help) mark the current page with `aria-current`. `NavLinks` reads the path with `usePathname`, so it sits inside a `Suspense` boundary (with `cacheComponents` on, `usePathname` can suspend on routes with dynamic params).
-- **Pages:** the home page (hero with the "What can I have for dinner?" action, three feature cards) and placeholder pages for `/recipes`, `/kitchen`, `/friends`, `/help` and `/dinner` built from `PlaceholderPage` and `ComingSoon`. The sign-in control is added in M2 with Clerk.
+- **App shell:** `SiteHeader` (logo, main navigation, language switcher, theme toggle, sign-in controls, a slide-in `MobileNav` below `md`), `SiteFooter`, a skip-to-content link, and a single `<main id="main-content">` in the root layout. Navigation links (Home, Recipes, My Kitchen, Friends, Help) mark the current page with `aria-current`. `NavLinks` reads the path with `usePathname`, so it sits inside a `Suspense` boundary (with `cacheComponents` on, `usePathname` can suspend on routes with dynamic params).
+- **Pages:** the home page (hero with the "What can I have for dinner?" action, three feature cards) and placeholder pages for `/recipes`, `/kitchen`, `/friends`, `/help` and `/dinner` built from `PlaceholderPage` and `ComingSoon`. Sign-in and sign-up pages come with Clerk (section 7.1).
 - Mobile first, WCAG 2.1 AA, rounded shapes (`--radius: 0.875rem`), food photography first (photos arrive with recipes in M3; gradient blocks stand in until then).
 - The help center is a content area with its own layout (sidebar, search, guides) built in milestone M10.
 - Component rules: [.github/instructions/components.instructions.md](../.github/instructions/components.instructions.md).
