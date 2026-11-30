@@ -12,6 +12,14 @@ describe('SiteFooter', () => {
     );
   });
 
+  it('separates the name from the description with a space', () => {
+    renderWithIntl(<SiteFooter />);
+
+    expect(screen.getByRole('contentinfo')).toHaveTextContent(
+      'WhatIsForDinner · a recipe app'
+    );
+  });
+
   it('describes the app in Bulgarian', () => {
     renderWithIntl(<SiteFooter />, 'bg');
 

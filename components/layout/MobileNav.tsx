@@ -1,11 +1,12 @@
 'use client';
 
-import { Menu } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -31,7 +32,18 @@ export const MobileNav = () => {
           <Menu aria-hidden />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left">
+      {/* The built-in close button is English only, so we render our own. */}
+      <SheetContent side="left" showCloseButton={false}>
+        <SheetClose asChild>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="absolute top-3 right-3"
+            aria-label={t('closeMenu')}
+          >
+            <X aria-hidden />
+          </Button>
+        </SheetClose>
         <SheetHeader>
           <SheetTitle>{t('menu')}</SheetTitle>
           <SheetDescription className="sr-only">

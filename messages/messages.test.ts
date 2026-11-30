@@ -14,14 +14,28 @@ const flatten = (tree: Tree, prefix = ''): Record<string, string> =>
     {}
   );
 
-/** The `<tag>` and `{placeholder}` tokens a message uses, sorted. */
+/**
+ * The `<tag>` and `{argument}` tokens a message uses, sorted. Formatted
+ * arguments such as `{count, number}` or `{n, plural, ...}` count by name, and
+ * plural branches like `{one {...}}` are ignored (they differ per language).
+ */
 const tokens = (message: string) =>
-  (message.match(/<\/?\w+>|\{\w+\}/g) ?? []).toSorted((a, b) =>
+  (message.match(/<\/?\w+>|\{\w+(?=\s*[,}])/g) ?? []).toSorted((a, b) =>
     a.localeCompare(b)
   );
 
 const english = flatten(en);
 const bulgarian = flatten(bg);
+
+describe('tokens', () => {
+  it('names formatted arguments and ignores plural branches', () => {
+    expect(tokens('{count, number} items')).toEqual(['{count']);
+    expect(
+      tokens('{n, plural, one {# item} other {# items}} <b>x</b>')
+    ).toEqual(['{n', '</b>', '<b>']);
+    expect(tokens('{count, number}')).not.toEqual(tokens('{total, number}'));
+  });
+});
 
 describe('translation files', () => {
   it('give Bulgarian exactly the same keys as English', () => {

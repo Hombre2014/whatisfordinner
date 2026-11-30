@@ -40,6 +40,23 @@ describe('MobileNav', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['en', 'Open menu', 'Close menu'],
+    ['bg', 'Отвори менюто', 'Затвори менюто'],
+  ] as const)(
+    'closes with a single %s-labeled close button',
+    async (locale, openName, closeName) => {
+      renderWithIntl(<MobileNav />, locale);
+      await userEvent.click(screen.getByRole('button', { name: openName }));
+
+      const close = await screen.findByRole('button', { name: closeName });
+      expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+
+      await userEvent.click(close);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    }
+  );
+
   it('labels the button in Bulgarian', () => {
     renderWithIntl(<MobileNav />, 'bg');
 

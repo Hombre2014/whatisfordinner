@@ -38,6 +38,7 @@
     "main": "Main",
     "mobile": "Mobile",
     "openMenu": "Open menu",
+    "closeMenu": "Close menu",
     "menu": "Menu",
     "menuDescription": "Main navigation",
     "skipToContent": "Skip to content"

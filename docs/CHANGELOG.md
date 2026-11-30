@@ -25,6 +25,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Locale codes are `en` and `bg` (not `en-US`) in URLs, code and the `users.locale` column of the data model.
 - `AGENTS.md`, the Copilot instructions, the i18n instructions, the frontend agent and the component-creation skill describe the installed setup. The development plan ticks the language items of M2 and marks M2 as split across v0.0.5 to v0.0.7 (i18n, Clerk, database).
 
+### Fixed in 0.0.5
+
+- Mobile menu: the close button is now translated (`Nav.closeMenu`, "Close menu" / "Затвори менюто") instead of the English default of the shadcn sheet (CodeRabbit review on PR #6).
+- Footer: a space now separates the app name from the translated tagline (CodeRabbit review on PR #6).
+- `messages/messages.test.ts` now compares formatted ICU arguments such as `{count, number}` by name, so a renamed argument is caught (CodeRabbit review on PR #6).
+
 ## [0.0.4] - 2026-11-27
 
 ### Changed in 0.0.4
