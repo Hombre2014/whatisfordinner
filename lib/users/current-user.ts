@@ -28,6 +28,7 @@ export const getOrCreateCurrentUser = async (): Promise<UserRow | null> => {
       lastName: clerkUser.lastName,
       username: clerkUser.username,
       locale: null,
+      updatedAt: new Date(clerkUser.updatedAt),
     })
   );
 };

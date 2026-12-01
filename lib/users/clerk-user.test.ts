@@ -17,6 +17,7 @@ const payload = {
   last_name: 'Ivanova',
   username: null,
   locale: null,
+  updated_at: 1_700_000_000_000,
 };
 
 describe('parseWebhookUser', () => {
@@ -28,6 +29,7 @@ describe('parseWebhookUser', () => {
       lastName: 'Ivanova',
       username: null,
       locale: null,
+      updatedAt: new Date(1_700_000_000_000),
     });
   });
 
@@ -51,12 +53,16 @@ describe('parseWebhookUser', () => {
     expect(parseWebhookUser({ ...payload, email_addresses: [] })).toBeNull();
   });
 
-  it.each([null, 'text', {}, { ...payload, id: '' }])(
-    'returns null for malformed data %#',
-    data => {
-      expect(parseWebhookUser(data)).toBeNull();
-    }
-  );
+  it.each([
+    null,
+    'text',
+    {},
+    { ...payload, id: '' },
+    { ...payload, updated_at: 'yesterday' },
+    { ...payload, updated_at: undefined },
+  ])('returns null for malformed data %#', data => {
+    expect(parseWebhookUser(data)).toBeNull();
+  });
 });
 
 describe('parseDeletedUserId', () => {
@@ -77,6 +83,7 @@ describe('toUserValues', () => {
     lastName: 'Ivanova',
     username: 'anai',
     locale: null,
+    updatedAt: new Date(1_700_000_000_000),
   };
 
   it('uses the full name when there is one', () => {
@@ -85,6 +92,7 @@ describe('toUserValues', () => {
       email: 'ana@example.com',
       displayName: 'Ana Ivanova',
       locale: 'en',
+      clerkUpdatedAt: new Date(1_700_000_000_000),
     });
   });
 

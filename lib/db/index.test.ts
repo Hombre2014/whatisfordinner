@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({
-  Pool: vi.fn(),
-  drizzle: vi.fn(() => ({ client: 'db' })),
-  neonConfig: {} as { webSocketConstructor?: unknown },
-}));
+const mocks = vi.hoisted(() => {
+  const on = vi.fn();
+  return {
+    on,
+    Pool: vi.fn(function () {
+      return { on };
+    }),
+    drizzle: vi.fn(() => ({ client: 'db' })),
+    neonConfig: {} as { webSocketConstructor?: unknown },
+  };
+});
 
 vi.mock('@neondatabase/serverless', () => ({
   Pool: mocks.Pool,
@@ -21,6 +27,7 @@ describe('getDb', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.restoreAllMocks();
   });
 
   it('creates one pooled client from DATABASE_URL and reuses it', async () => {
@@ -36,6 +43,26 @@ describe('getDb', () => {
       connectionString: 'postgresql://example',
     });
     expect(mocks.neonConfig.webSocketConstructor).toBe('ws-constructor');
+  });
+
+  it('handles idle connection errors without throwing or leaking details', async () => {
+    vi.stubEnv('DATABASE_URL', 'postgresql://user:secret@example');
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    const { getDb } = await import('./index');
+
+    getDb();
+
+    expect(mocks.on).toHaveBeenCalledWith('error', expect.any(Function));
+    const handler = mocks.on.mock.calls[0][1] as (error: Error) => void;
+    expect(() =>
+      handler(new Error('postgresql://user:secret@example dropped'))
+    ).not.toThrow();
+    expect(consoleError).toHaveBeenCalledWith(
+      'Idle database connection failed.'
+    );
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain('secret');
   });
 
   it('throws a clear error when DATABASE_URL is missing', async () => {

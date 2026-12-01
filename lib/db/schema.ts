@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 /**
@@ -17,6 +18,15 @@ export const users = pgTable('users', {
   email: text().notNull(),
   displayName: text('display_name').notNull(),
   locale: localeEnum().notNull().default('en'),
+  /**
+   * The `updated_at` of the Clerk snapshot this row was last written from.
+   * Webhooks can arrive late and out of order, so an older snapshot must not
+   * overwrite a newer one. Kept apart from `updated_at` (when we wrote the
+   * row). The epoch default means "version unknown": any Clerk event wins.
+   */
+  clerkUpdatedAt: timestamp('clerk_updated_at', { withTimezone: true })
+    .notNull()
+    .default(sql`'epoch'`),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
     .defaultNow(),

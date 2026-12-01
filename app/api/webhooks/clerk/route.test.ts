@@ -26,6 +26,7 @@ const userData = {
   last_name: null,
   username: null,
   locale: null,
+  updated_at: 1_700_000_000_000,
 };
 
 const call = () =>
@@ -61,6 +62,7 @@ describe('POST /api/webhooks/clerk', () => {
         email: 'ana@example.com',
         displayName: 'Ana',
         locale: 'en',
+        clerkUpdatedAt: new Date(1_700_000_000_000),
       });
     }
   );

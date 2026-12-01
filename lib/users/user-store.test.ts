@@ -1,3 +1,5 @@
+import type { SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const holder = vi.hoisted(() => ({ db: undefined as unknown }));
@@ -26,6 +28,7 @@ const values = {
   email: 'ana@example.com',
   displayName: 'Ana',
   locale: 'bg' as const,
+  clerkUpdatedAt: new Date(2_000),
 };
 
 /** A one-user fake of the parts of Drizzle the store uses. */
@@ -34,6 +37,9 @@ const state = {
   user: false,
   /** What a webhook stored; returned when a row already exists. */
   stored: undefined as typeof row | undefined,
+  /** The incoming snapshot is not newer than the stored one. */
+  stale: false,
+  setWhere: undefined as unknown,
   steps: [] as string[],
   insertedValues: undefined as unknown,
   conflictSet: undefined as Record<string, unknown> | undefined,
@@ -57,8 +63,14 @@ const fake = {
   })),
   insert: vi.fn((table: unknown) => ({
     values: (inserted: unknown) => ({
-      onConflictDoUpdate: (config: { set: Record<string, unknown> }) => ({
+      onConflictDoUpdate: (config: {
+        set: Record<string, unknown>;
+        setWhere: unknown;
+      }) => ({
         returning: async () => {
+          state.setWhere = config.setWhere;
+          // Postgres skips the update, and returns no row, for a stale snapshot.
+          if (state.stale) return [];
           state.steps.push('upsert');
           state.insertedValues = inserted;
           state.conflictSet = config.set;
@@ -100,6 +112,8 @@ describe('user-store', () => {
     state.tombstone = false;
     state.user = false;
     state.stored = undefined;
+    state.stale = false;
+    state.setWhere = undefined;
     state.steps = [];
     state.insertedValues = undefined;
     state.conflictSet = undefined;
@@ -119,7 +133,33 @@ describe('user-store', () => {
       displayName: 'Ana',
     });
     expect(state.conflictSet).not.toHaveProperty('locale');
+    expect(state.conflictSet?.clerkUpdatedAt).toEqual(new Date(2_000));
     expect(state.conflictSet?.updatedAt).toBeInstanceOf(Date);
+  });
+
+  it('only updates when the Clerk snapshot is newer than the stored one', async () => {
+    await upsertUser(values);
+
+    const { sql, params } = new PgDialect().sqlToQuery(state.setWhere as SQL);
+    expect(sql).toContain('"clerk_updated_at" <');
+    expect(params).toEqual([new Date(2_000).toISOString()]);
+  });
+
+  it('keeps the stored row when an older snapshot arrives late', async () => {
+    const newer = { ...row, email: 'new@example.com', displayName: 'New' };
+    state.user = true;
+    state.stored = newer;
+    state.stale = true;
+
+    const result = await upsertUser({
+      ...values,
+      email: 'old@example.com',
+      displayName: 'Old',
+      clerkUpdatedAt: new Date(1_000),
+    });
+
+    expect(result).toBe(newer);
+    expect(state.steps).toEqual(['lock']);
   });
 
   it('writes nothing for a user that was deleted', async () => {

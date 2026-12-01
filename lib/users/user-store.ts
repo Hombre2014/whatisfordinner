@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { eq, lt, sql } from 'drizzle-orm';
 import { getDb } from '@/lib/db';
 import {
   deletedUsers,
@@ -22,8 +22,10 @@ const lockUser = (tx: Transaction, clerkUserId: string) =>
  * Creates the user, or updates it if the Clerk id is already known. A user
  * that was deleted stays deleted: Clerk can deliver an old create or update
  * event after the delete, so a tombstone is checked first and `null` is
- * returned without writing anything. Webhook retries and a sign-in racing a
- * webhook are both safe.
+ * returned without writing anything. An update only applies if its Clerk
+ * snapshot is newer than the stored one, so a delayed older event (or a retry
+ * of the same one) leaves the row as it is and the stored row is returned.
+ * Webhook retries and a sign-in racing a webhook are both safe.
  * The locale is only set on creation: Clerk rarely knows it, so an update must
  * not overwrite a language the user chose in the app.
  */
@@ -46,11 +48,24 @@ export const upsertUser = async (values: NewUserRow): Promise<UserRow | null> =>
         set: {
           email: values.email,
           displayName: values.displayName,
+          clerkUpdatedAt: values.clerkUpdatedAt,
           updatedAt: new Date(),
         },
+        setWhere: lt(
+          users.clerkUpdatedAt,
+          values.clerkUpdatedAt ?? new Date(0)
+        ),
       })
       .returning();
-    return row;
+    if (row) return row;
+
+    // The snapshot was not newer, so nothing was written: return what is stored.
+    const [existing] = await tx
+      .select()
+      .from(users)
+      .where(eq(users.clerkUserId, values.clerkUserId))
+      .limit(1);
+    return existing ?? null;
   });
 
 /**

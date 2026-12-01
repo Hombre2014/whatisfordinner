@@ -10,6 +10,8 @@ export interface ClerkUserInput {
   username: string | null;
   /** BCP-47 tag such as `bg-BG`, if Clerk knows one. */
   locale: string | null;
+  /** When Clerk last changed this user; orders out-of-order events. */
+  updatedAt: Date;
 }
 
 /** The part of a Clerk `user.created` / `user.updated` payload we read. */
@@ -23,6 +25,8 @@ const webhookUserSchema = z.object({
   last_name: z.string().nullable(),
   username: z.string().nullable(),
   locale: z.string().nullable().optional(),
+  /** Milliseconds since the epoch. */
+  updated_at: z.number().int().nonnegative(),
 });
 
 /** The part of a Clerk `user.deleted` payload we read. */
@@ -49,6 +53,7 @@ export const parseWebhookUser = (data: unknown): ClerkUserInput | null => {
     lastName: parsed.data.last_name,
     username: parsed.data.username,
     locale: parsed.data.locale ?? null,
+    updatedAt: new Date(parsed.data.updated_at),
   };
 };
 
@@ -75,5 +80,6 @@ export const toUserValues = (user: ClerkUserInput): NewUserRow => {
     // username and then to the part of the email before the `@`.
     displayName: fullName || user.username || user.email.split('@')[0],
     locale: toAppLocale(user.locale),
+    clerkUpdatedAt: user.updatedAt,
   };
 };

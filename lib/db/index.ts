@@ -12,7 +12,14 @@ const createDb = () => {
     throw new Error('DATABASE_URL is not set');
   }
   // The WebSocket Pool driver (not the HTTP one) supports transactions.
-  return drizzle({ client: new Pool({ connectionString }), schema });
+  const pool = new Pool({ connectionString });
+  // An idle connection that drops emits `error` on the pool; without a
+  // listener Node treats it as an uncaught exception and ends the process.
+  // The message is generic on purpose: the error can carry connection details.
+  pool.on('error', () => {
+    console.error('Idle database connection failed.');
+  });
+  return drizzle({ client: pool, schema });
 };
 
 let db: ReturnType<typeof createDb> | undefined;

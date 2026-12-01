@@ -49,6 +49,7 @@ describe('getOrCreateCurrentUser', () => {
       firstName: 'Ana',
       lastName: null,
       username: null,
+      updatedAt: 1_700_000_000_000,
     });
     mocks.insertUserIfMissing.mockResolvedValue(row);
 
@@ -58,6 +59,7 @@ describe('getOrCreateCurrentUser', () => {
       email: 'ana@example.com',
       displayName: 'Ana',
       locale: 'en',
+      clerkUpdatedAt: new Date(1_700_000_000_000),
     });
   });
 
@@ -69,6 +71,7 @@ describe('getOrCreateCurrentUser', () => {
       firstName: null,
       lastName: null,
       username: null,
+      updatedAt: 1_700_000_000_000,
     });
     mocks.insertUserIfMissing.mockResolvedValue(null);
 
