@@ -8,6 +8,13 @@
       "when": 1796138952459,
       "tag": "0000_create-users",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796141808427,
+      "tag": "0001_add-deleted-users",
+      "breakpoints": true
     }
   ]
 }

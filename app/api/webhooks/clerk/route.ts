@@ -28,8 +28,12 @@ export async function POST(req: NextRequest) {
     case 'user.updated': {
       const user = parseWebhookUser(event.data);
       if (!user) return new Response('Invalid payload', { status: 400 });
-      await upsertUser(toUserValues(user));
-      return new Response('User saved', { status: 200 });
+      const saved = await upsertUser(toUserValues(user));
+      // A deleted user is not brought back by a late event; acknowledge it so
+      // Clerk stops retrying.
+      return new Response(saved ? 'User saved' : 'Ignored: user deleted', {
+        status: 200,
+      });
     }
     case 'user.deleted': {
       const id = parseDeletedUserId(event.data);

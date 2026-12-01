@@ -61,6 +61,20 @@ describe('getOrCreateCurrentUser', () => {
     });
   });
 
+  it('returns null when the user was deleted', async () => {
+    mocks.findUserByClerkId.mockResolvedValue(undefined);
+    mocks.currentUser.mockResolvedValue({
+      id: 'user_1',
+      primaryEmailAddress: { emailAddress: 'ana@example.com' },
+      firstName: null,
+      lastName: null,
+      username: null,
+    });
+    mocks.upsertUser.mockResolvedValue(null);
+
+    expect(await getOrCreateCurrentUser()).toBeNull();
+  });
+
   it.each([
     ['no Clerk user', null],
     ['no primary email', { id: 'user_1', primaryEmailAddress: null }],

@@ -15,7 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fallback sync `getOrCreateCurrentUser()` (`lib/users/current-user.ts`): creates the `users` row from the Clerk session when the webhook has not delivered it yet. Nothing calls it yet; the first feature that needs the signed-in user's row will.
 - `zod` (validation of webhook payloads) and `tsx`, `dotenv`, `@types/ws` (dev tooling).
 - `.env.example` now also lists `DATABASE_URL`, `DATABASE_URL_UNPOOLED` and `CLERK_WEBHOOK_SIGNING_SECRET` (placeholders only).
-- Tests for the payload parsing and mapping, the user store, the fallback sync, the database client and the webhook route (signature rejection, valid events, idempotent retry, malformed payloads). 127 tests in total, coverage stays above 80%.
+- Protection against delayed webhook events (CodeRabbit review): a `deleted_users` tombstone table (migration `drizzle/0001_add-deleted-users.sql`, ids only, no personal data). `user.deleted` records the tombstone and deletes the row in one transaction; `user.created` and `user.updated` do nothing for a deleted user. Both take a per-user advisory lock, so they cannot race. `upsertUser` now returns `null` for a deleted user, and the fallback sync returns `null` too.
+- Tests for the payload parsing and mapping, the user store, the fallback sync, the database client and the webhook route (signature rejection, valid events, idempotent retry, malformed payloads). 132 tests in total (including delete-then-delayed-update), coverage stays above 80%.
 
 ### Changed in 0.0.7
 

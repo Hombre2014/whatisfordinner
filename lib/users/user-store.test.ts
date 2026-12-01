@@ -1,30 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { db } = vi.hoisted(() => {
-  const returning = vi.fn();
-  const onConflictDoUpdate = vi.fn(() => ({ returning }));
-  const values = vi.fn(() => ({ onConflictDoUpdate }));
-  const limit = vi.fn();
-  const selectWhere = vi.fn(() => ({ limit }));
-  const from = vi.fn(() => ({ where: selectWhere }));
-  const deleteWhere = vi.fn();
-  return {
-    db: {
-      returning,
-      onConflictDoUpdate,
-      values,
-      limit,
-      selectWhere,
-      deleteWhere,
-      insert: vi.fn(() => ({ values })),
-      select: vi.fn(() => ({ from })),
-      delete: vi.fn(() => ({ where: deleteWhere })),
-    },
-  };
-});
+const holder = vi.hoisted(() => ({ db: undefined as unknown }));
+vi.mock('@/lib/db', () => ({ getDb: () => holder.db }));
 
-vi.mock('@/lib/db', () => ({ getDb: () => db }));
-
+const { deletedUsers } = await import('@/lib/db/schema');
 const { deleteUserByClerkId, findUserByClerkId, upsertUser } =
   await import('./user-store');
 
@@ -38,54 +17,134 @@ const row = {
   updatedAt: new Date(0),
 };
 
+const values = {
+  clerkUserId: 'user_1',
+  email: 'ana@example.com',
+  displayName: 'Ana',
+  locale: 'bg' as const,
+};
+
+/** A one-user fake of the parts of Drizzle the store uses. */
+const state = {
+  tombstone: false,
+  user: false,
+  steps: [] as string[],
+  insertedValues: undefined as unknown,
+  conflictSet: undefined as Record<string, unknown> | undefined,
+};
+
+const fake = {
+  execute: vi.fn(async () => {
+    state.steps.push('lock');
+  }),
+  select: vi.fn(() => ({
+    from: (table: unknown) => ({
+      where: () => ({
+        limit: async () => {
+          if (table === deletedUsers) {
+            return state.tombstone ? [{ clerkUserId: 'user_1' }] : [];
+          }
+          return state.user ? [row] : [];
+        },
+      }),
+    }),
+  })),
+  insert: vi.fn((table: unknown) => ({
+    values: (inserted: unknown) => ({
+      onConflictDoUpdate: (config: { set: Record<string, unknown> }) => ({
+        returning: async () => {
+          state.steps.push('upsert');
+          state.insertedValues = inserted;
+          state.conflictSet = config.set;
+          state.user = true;
+          return [row];
+        },
+      }),
+      onConflictDoNothing: async () => {
+        if (table === deletedUsers) {
+          state.steps.push('tombstone');
+          state.tombstone = true;
+        }
+      },
+    }),
+  })),
+  delete: vi.fn(() => ({
+    where: async () => {
+      state.steps.push('delete');
+      state.user = false;
+    },
+  })),
+  transaction: async <T>(run: (tx: unknown) => Promise<T>) => run(fake),
+};
+holder.db = fake;
+
 describe('user-store', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    state.tombstone = false;
+    state.user = false;
+    state.steps = [];
+    state.insertedValues = undefined;
+    state.conflictSet = undefined;
   });
 
-  it('upserts on the Clerk id without overwriting the locale', async () => {
-    db.returning.mockResolvedValue([row]);
-
-    const result = await upsertUser({
-      clerkUserId: 'user_1',
-      email: 'ana@example.com',
-      displayName: 'Ana',
-      locale: 'bg',
-    });
+  it('locks the user, then upserts without overwriting the locale', async () => {
+    const result = await upsertUser(values);
 
     expect(result).toBe(row);
-    expect(db.values).toHaveBeenCalledWith(
-      expect.objectContaining({ clerkUserId: 'user_1', locale: 'bg' })
-    );
-    const [{ set }] = db.onConflictDoUpdate.mock.calls[0] as unknown as [
-      { set: Record<string, unknown> },
-    ];
-    expect(set).toMatchObject({
+    expect(state.steps).toEqual(['lock', 'upsert']);
+    expect(state.insertedValues).toMatchObject({
+      clerkUserId: 'user_1',
+      locale: 'bg',
+    });
+    expect(state.conflictSet).toMatchObject({
       email: 'ana@example.com',
       displayName: 'Ana',
     });
-    expect(set).not.toHaveProperty('locale');
-    expect(set.updatedAt).toBeInstanceOf(Date);
+    expect(state.conflictSet).not.toHaveProperty('locale');
+    expect(state.conflictSet?.updatedAt).toBeInstanceOf(Date);
   });
 
-  it('finds a user by Clerk id', async () => {
-    db.limit.mockResolvedValue([row]);
+  it('writes nothing for a user that was deleted', async () => {
+    state.tombstone = true;
 
-    expect(await findUserByClerkId('user_1')).toBe(row);
+    expect(await upsertUser(values)).toBeNull();
+    expect(state.steps).toEqual(['lock']);
   });
 
-  it('returns undefined when the user is unknown', async () => {
-    db.limit.mockResolvedValue([]);
-
-    expect(await findUserByClerkId('nobody')).toBeUndefined();
-  });
-
-  it('deletes a user by Clerk id', async () => {
-    db.deleteWhere.mockResolvedValue(undefined);
+  it('records a tombstone and deletes the row, under the lock', async () => {
+    state.user = true;
 
     await deleteUserByClerkId('user_1');
 
-    expect(db.delete).toHaveBeenCalledOnce();
-    expect(db.deleteWhere).toHaveBeenCalledOnce();
+    expect(state.steps).toEqual(['lock', 'tombstone', 'delete']);
+    expect(state.tombstone).toBe(true);
+    expect(state.user).toBe(false);
+  });
+
+  it('does not bring a user back when a delayed update follows the delete', async () => {
+    await upsertUser(values);
+    await deleteUserByClerkId('user_1');
+    state.steps = [];
+
+    const late = await upsertUser({ ...values, displayName: 'Old name' });
+
+    expect(late).toBeNull();
+    expect(state.steps).not.toContain('upsert');
+    expect(state.user).toBe(false);
+  });
+
+  it('can delete a user that does not exist, and twice', async () => {
+    await deleteUserByClerkId('user_1');
+    await deleteUserByClerkId('user_1');
+
+    expect(state.tombstone).toBe(true);
+  });
+
+  it('finds a user by Clerk id, or returns undefined', async () => {
+    expect(await findUserByClerkId('user_1')).toBeUndefined();
+
+    state.user = true;
+
+    expect(await findUserByClerkId('user_1')).toBe(row);
   });
 });

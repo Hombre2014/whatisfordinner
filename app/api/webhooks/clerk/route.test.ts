@@ -76,6 +76,44 @@ describe('POST /api/webhooks/clerk', () => {
     expect(mocks.upsertUser).toHaveBeenCalledTimes(2);
   });
 
+  it('acknowledges a late event for a user that was deleted', async () => {
+    mocks.verifyWebhook.mockResolvedValue({
+      type: 'user.updated',
+      data: userData,
+    });
+    mocks.upsertUser.mockResolvedValue(null);
+
+    const res = await call();
+
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('deleted');
+  });
+
+  it('keeps a deleted user deleted when a delayed update follows', async () => {
+    const deleted = new Set<string>();
+    mocks.deleteUserByClerkId.mockImplementation(async (id: string) => {
+      deleted.add(id);
+    });
+    mocks.upsertUser.mockImplementation(
+      async (values: { clerkUserId: string }) =>
+        deleted.has(values.clerkUserId) ? null : values
+    );
+
+    mocks.verifyWebhook.mockResolvedValueOnce({
+      type: 'user.deleted',
+      data: { id: 'user_1', deleted: true },
+    });
+    await call();
+    mocks.verifyWebhook.mockResolvedValueOnce({
+      type: 'user.updated',
+      data: userData,
+    });
+    const late = await call();
+
+    expect(late.status).toBe(200);
+    expect(await late.text()).toBe('Ignored: user deleted');
+  });
+
   it('rejects a user event with a malformed payload', async () => {
     mocks.verifyWebhook.mockResolvedValue({
       type: 'user.created',

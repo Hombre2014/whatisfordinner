@@ -27,3 +27,16 @@ export const users = pgTable('users', {
 
 export type UserRow = typeof users.$inferSelect;
 export type NewUserRow = typeof users.$inferInsert;
+
+/**
+ * Tombstones for deleted Clerk users: only the id and when, no personal data.
+ * Clerk can deliver events late and out of order, so a delayed `user.updated`
+ * must not bring a deleted user back. Clerk ids are never reused, so a
+ * tombstone can stay forever.
+ */
+export const deletedUsers = pgTable('deleted_users', {
+  clerkUserId: text('clerk_user_id').primaryKey(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});

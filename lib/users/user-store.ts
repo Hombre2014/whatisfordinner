@@ -1,28 +1,57 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { getDb } from '@/lib/db';
-import { users, type NewUserRow, type UserRow } from '@/lib/db/schema';
+import {
+  deletedUsers,
+  users,
+  type NewUserRow,
+  type UserRow,
+} from '@/lib/db/schema';
+
+type Transaction = Parameters<
+  Parameters<ReturnType<typeof getDb>['transaction']>[0]
+>[0];
 
 /**
- * Creates the user, or updates it if the Clerk id is already known. A single
- * statement, so webhook retries and a sign-in racing a webhook are both safe.
+ * Serializes work on one Clerk user until the transaction ends, so a delete
+ * and a delayed update that arrive together cannot interleave.
+ */
+const lockUser = (tx: Transaction, clerkUserId: string) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtext(${clerkUserId}))`);
+
+/**
+ * Creates the user, or updates it if the Clerk id is already known. A user
+ * that was deleted stays deleted: Clerk can deliver an old create or update
+ * event after the delete, so a tombstone is checked first and `null` is
+ * returned without writing anything. Webhook retries and a sign-in racing a
+ * webhook are both safe.
  * The locale is only set on creation: Clerk rarely knows it, so an update must
  * not overwrite a language the user chose in the app.
  */
-export const upsertUser = async (values: NewUserRow): Promise<UserRow> => {
-  const [row] = await getDb()
-    .insert(users)
-    .values(values)
-    .onConflictDoUpdate({
-      target: users.clerkUserId,
-      set: {
-        email: values.email,
-        displayName: values.displayName,
-        updatedAt: new Date(),
-      },
-    })
-    .returning();
-  return row;
-};
+export const upsertUser = async (values: NewUserRow): Promise<UserRow | null> =>
+  getDb().transaction(async tx => {
+    await lockUser(tx, values.clerkUserId);
+
+    const [tombstone] = await tx
+      .select({ clerkUserId: deletedUsers.clerkUserId })
+      .from(deletedUsers)
+      .where(eq(deletedUsers.clerkUserId, values.clerkUserId))
+      .limit(1);
+    if (tombstone) return null;
+
+    const [row] = await tx
+      .insert(users)
+      .values(values)
+      .onConflictDoUpdate({
+        target: users.clerkUserId,
+        set: {
+          email: values.email,
+          displayName: values.displayName,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return row;
+  });
 
 /** Finds a user by Clerk id. */
 export const findUserByClerkId = async (
@@ -36,9 +65,16 @@ export const findUserByClerkId = async (
   return row;
 };
 
-/** Deletes a user. Deleting one that does not exist is not an error. */
+/**
+ * Deletes a user and records a tombstone so later, out-of-order events cannot
+ * bring them back. Deleting one that does not exist is not an error.
+ */
 export const deleteUserByClerkId = async (
   clerkUserId: string
 ): Promise<void> => {
-  await getDb().delete(users).where(eq(users.clerkUserId, clerkUserId));
+  await getDb().transaction(async tx => {
+    await lockUser(tx, clerkUserId);
+    await tx.insert(deletedUsers).values({ clerkUserId }).onConflictDoNothing();
+    await tx.delete(users).where(eq(users.clerkUserId, clerkUserId));
+  });
 };
