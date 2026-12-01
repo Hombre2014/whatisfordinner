@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
   currentUser: vi.fn(),
   findUserByClerkId: vi.fn(),
-  upsertUser: vi.fn(),
+  insertUserIfMissing: vi.fn(),
 }));
 
 vi.mock('@clerk/nextjs/server', () => ({
@@ -13,7 +13,7 @@ vi.mock('@clerk/nextjs/server', () => ({
 }));
 vi.mock('./user-store', () => ({
   findUserByClerkId: mocks.findUserByClerkId,
-  upsertUser: mocks.upsertUser,
+  insertUserIfMissing: mocks.insertUserIfMissing,
 }));
 
 const { getOrCreateCurrentUser } = await import('./current-user');
@@ -38,7 +38,7 @@ describe('getOrCreateCurrentUser', () => {
 
     expect(await getOrCreateCurrentUser()).toBe(row);
     expect(mocks.currentUser).not.toHaveBeenCalled();
-    expect(mocks.upsertUser).not.toHaveBeenCalled();
+    expect(mocks.insertUserIfMissing).not.toHaveBeenCalled();
   });
 
   it('creates the row from the Clerk session when the webhook is late', async () => {
@@ -50,10 +50,10 @@ describe('getOrCreateCurrentUser', () => {
       lastName: null,
       username: null,
     });
-    mocks.upsertUser.mockResolvedValue(row);
+    mocks.insertUserIfMissing.mockResolvedValue(row);
 
     expect(await getOrCreateCurrentUser()).toBe(row);
-    expect(mocks.upsertUser).toHaveBeenCalledWith({
+    expect(mocks.insertUserIfMissing).toHaveBeenCalledWith({
       clerkUserId: 'user_1',
       email: 'ana@example.com',
       displayName: 'Ana',
@@ -70,7 +70,7 @@ describe('getOrCreateCurrentUser', () => {
       lastName: null,
       username: null,
     });
-    mocks.upsertUser.mockResolvedValue(null);
+    mocks.insertUserIfMissing.mockResolvedValue(null);
 
     expect(await getOrCreateCurrentUser()).toBeNull();
   });
@@ -83,6 +83,6 @@ describe('getOrCreateCurrentUser', () => {
     mocks.currentUser.mockResolvedValue(clerkUser);
 
     expect(await getOrCreateCurrentUser()).toBeNull();
-    expect(mocks.upsertUser).not.toHaveBeenCalled();
+    expect(mocks.insertUserIfMissing).not.toHaveBeenCalled();
   });
 });

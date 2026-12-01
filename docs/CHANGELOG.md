@@ -16,7 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `zod` (validation of webhook payloads) and `tsx`, `dotenv`, `@types/ws` (dev tooling).
 - `.env.example` now also lists `DATABASE_URL`, `DATABASE_URL_UNPOOLED` and `CLERK_WEBHOOK_SIGNING_SECRET` (placeholders only).
 - Protection against delayed webhook events (CodeRabbit review): a `deleted_users` tombstone table (migration `drizzle/0001_add-deleted-users.sql`, ids only, no personal data). `user.deleted` records the tombstone and deletes the row in one transaction; `user.created` and `user.updated` do nothing for a deleted user. Both take a per-user advisory lock, so they cannot race. `upsertUser` now returns `null` for a deleted user, and the fallback sync returns `null` too.
-- Tests for the payload parsing and mapping, the user store, the fallback sync, the database client and the webhook route (signature rejection, valid events, idempotent retry, malformed payloads). 132 tests in total (including delete-then-delayed-update), coverage stays above 80%.
+- The fallback sync is insert-only (CodeRabbit review): `insertUserIfMissing` (`lib/users/user-store.ts`) inserts with `ON CONFLICT DO NOTHING` and returns the stored row, so a row a webhook created after the fallback's lookup, with newer email or name data, is never overwritten by older Clerk session data. It also honors the deletion tombstone and takes the same per-user lock. The webhook still uses the updating `upsertUser`.
+- Tests for the payload parsing and mapping, the user store, the fallback sync, the database client and the webhook route (signature rejection, valid events, idempotent retry, malformed payloads). 135 tests in total (including delete-then-delayed-update), coverage stays above 80%.
 
 ### Changed in 0.0.7
 

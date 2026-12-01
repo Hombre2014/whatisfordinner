@@ -53,6 +53,42 @@ export const upsertUser = async (values: NewUserRow): Promise<UserRow | null> =>
     return row;
   });
 
+/**
+ * Creates the user only if no row exists, and never updates one. Used by the
+ * sign-in fallback: the Clerk session data it holds can be older than what a
+ * webhook just stored, so an existing row (including one that appeared after
+ * the caller's own lookup) is returned untouched. Returns `null` for a user
+ * that was deleted.
+ */
+export const insertUserIfMissing = async (
+  values: NewUserRow
+): Promise<UserRow | null> =>
+  getDb().transaction(async tx => {
+    await lockUser(tx, values.clerkUserId);
+
+    const [tombstone] = await tx
+      .select({ clerkUserId: deletedUsers.clerkUserId })
+      .from(deletedUsers)
+      .where(eq(deletedUsers.clerkUserId, values.clerkUserId))
+      .limit(1);
+    if (tombstone) return null;
+
+    const [inserted] = await tx
+      .insert(users)
+      .values(values)
+      .onConflictDoNothing({ target: users.clerkUserId })
+      .returning();
+    if (inserted) return inserted;
+
+    // The row already existed: return what is stored.
+    const [existing] = await tx
+      .select()
+      .from(users)
+      .where(eq(users.clerkUserId, values.clerkUserId))
+      .limit(1);
+    return existing ?? null;
+  });
+
 /** Finds a user by Clerk id. */
 export const findUserByClerkId = async (
   clerkUserId: string

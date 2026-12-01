@@ -4,8 +4,12 @@ const holder = vi.hoisted(() => ({ db: undefined as unknown }));
 vi.mock('@/lib/db', () => ({ getDb: () => holder.db }));
 
 const { deletedUsers } = await import('@/lib/db/schema');
-const { deleteUserByClerkId, findUserByClerkId, upsertUser } =
-  await import('./user-store');
+const {
+  deleteUserByClerkId,
+  findUserByClerkId,
+  insertUserIfMissing,
+  upsertUser,
+} = await import('./user-store');
 
 const row = {
   id: 'uuid-1',
@@ -28,6 +32,8 @@ const values = {
 const state = {
   tombstone: false,
   user: false,
+  /** What a webhook stored; returned when a row already exists. */
+  stored: undefined as typeof row | undefined,
   steps: [] as string[],
   insertedValues: undefined as unknown,
   conflictSet: undefined as Record<string, unknown> | undefined,
@@ -44,7 +50,7 @@ const fake = {
           if (table === deletedUsers) {
             return state.tombstone ? [{ clerkUserId: 'user_1' }] : [];
           }
-          return state.user ? [row] : [];
+          return state.user ? [state.stored ?? row] : [];
         },
       }),
     }),
@@ -60,11 +66,22 @@ const fake = {
           return [row];
         },
       }),
-      onConflictDoNothing: async () => {
+      onConflictDoNothing: () => {
         if (table === deletedUsers) {
-          state.steps.push('tombstone');
-          state.tombstone = true;
+          return Promise.resolve().then(() => {
+            state.steps.push('tombstone');
+            state.tombstone = true;
+          });
         }
+        return {
+          returning: async () => {
+            if (state.user) return [];
+            state.steps.push('insert');
+            state.insertedValues = inserted;
+            state.user = true;
+            return [row];
+          },
+        };
       },
     }),
   })),
@@ -82,6 +99,7 @@ describe('user-store', () => {
   beforeEach(() => {
     state.tombstone = false;
     state.user = false;
+    state.stored = undefined;
     state.steps = [];
     state.insertedValues = undefined;
     state.conflictSet = undefined;
@@ -138,6 +156,40 @@ describe('user-store', () => {
     await deleteUserByClerkId('user_1');
 
     expect(state.tombstone).toBe(true);
+  });
+
+  describe('insertUserIfMissing (sign-in fallback)', () => {
+    it('creates a missing user without updating anything', async () => {
+      const result = await insertUserIfMissing(values);
+
+      expect(result).toBe(row);
+      expect(state.steps).toEqual(['lock', 'insert']);
+      expect(state.conflictSet).toBeUndefined();
+    });
+
+    it('keeps a newer row a webhook stored after the fallback looked', async () => {
+      // The caller found no row, then a webhook inserted a newer one.
+      const newer = { ...row, email: 'new@example.com', displayName: 'New' };
+      state.user = true;
+      state.stored = newer;
+
+      const result = await insertUserIfMissing({
+        ...values,
+        email: 'old@example.com',
+        displayName: 'Old',
+      });
+
+      expect(result).toBe(newer);
+      expect(state.steps).toEqual(['lock']);
+      expect(state.conflictSet).toBeUndefined();
+    });
+
+    it('does not recreate a user that was deleted', async () => {
+      state.tombstone = true;
+
+      expect(await insertUserIfMissing(values)).toBeNull();
+      expect(state.steps).toEqual(['lock']);
+    });
   });
 
   it('finds a user by Clerk id, or returns undefined', async () => {
