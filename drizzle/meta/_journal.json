@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796138952459,
+      "tag": "0000_create-users",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796141808427,
+      "tag": "0001_add-deleted-users",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796157133873,
+      "tag": "0002_add-clerk-updated-at",
+      "breakpoints": true
+    }
+  ]
+}

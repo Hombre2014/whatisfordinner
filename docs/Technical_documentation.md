@@ -24,8 +24,8 @@ Free-tier limits and third-party terms change. Figures below are noted as _unver
 | Theme           | `next-themes` (light, dark, system), class-based               | Implemented |
 | Fonts           | Rubik (headings) + Nunito Sans (body), via `next/font/google`  | Implemented |
 | Auth            | Clerk (`@clerk/nextjs`, `@clerk/localizations`)                | Implemented |
-| Database        | Postgres on Neon, Drizzle ORM                                  | Planned     |
-| Validation      | Zod, React Hook Form                                           | Planned     |
+| Database        | Postgres on Neon, Drizzle ORM                                  | Implemented |
+| Validation      | Zod (Implemented), React Hook Form (Planned)                   | Partial     |
 | i18n            | `next-intl` (`en`, `bg`)                                       | Implemented |
 | Images          | Cloudinary                                                     | Planned     |
 | HTML parsing    | `cheerio`                                                      | Planned     |
@@ -78,7 +78,8 @@ components/
   <feature>/          custom components by feature (recipes, kitchen, friends, ...)
 hooks/                custom hooks
 lib/
-  db/                 Drizzle schema, client, queries
+  db/                 Drizzle schema and client
+  users/              Clerk user mapping, user store, fallback sync
   recipes/            importer, parsers, matching, ranking
   providers/          external API clients (recipes, nutrition, translation)
 messages/             en.json, bg.json (UI strings)
@@ -89,22 +90,25 @@ docs/                 project documentation
 .husky/               git hooks
 ```
 
-**Implemented today:** `app/[locale]/`, `components/` (`ui/`, `layout/`, `home/`, `auth/`), `i18n/`, `messages/`, `proxy.ts`, `lib/` (`utils.ts` with the `cn()` helper, `page-metadata.ts`, `route-access.ts`), `__tests__/`, `docs/`, `.github/`, `.husky/` and the config files (including `components.json` for shadcn/ui). The other folders are created as each milestone needs them.
+**Implemented today:** `app/[locale]/`, `components/` (`ui/`, `layout/`, `home/`, `auth/`), `i18n/`, `messages/`, `proxy.ts`, `drizzle/` (migrations), `drizzle.config.ts`, `app/api/webhooks/clerk/`, `lib/` (`utils.ts` with the `cn()` helper, `page-metadata.ts`, `route-access.ts`, `db/`, `users/`), `__tests__/`, `docs/`, `.github/`, `.husky/` and the config files (including `components.json` for shadcn/ui). The other folders are created as each milestone needs them.
 
 ## 4. Development workflow (Implemented)
 
 ### 4.1 Commands
 
-| Command                             | Purpose                      |
-| ----------------------------------- | ---------------------------- |
-| `pnpm dev`                          | Dev server                   |
-| `pnpm build` / `pnpm start`         | Production build / serve     |
-| `pnpm lint` / `pnpm lint:fix`       | ESLint                       |
-| `pnpm format` / `pnpm format:check` | Prettier                     |
-| `pnpm typecheck`                    | `tsc --noEmit`               |
-| `pnpm test`                         | Vitest in watch mode         |
-| `pnpm test:run`                     | Vitest, single run (CI)      |
-| `pnpm test:coverage`                | Coverage with 80% thresholds |
+| Command                             | Purpose                                    |
+| ----------------------------------- | ------------------------------------------ |
+| `pnpm dev`                          | Dev server                                 |
+| `pnpm build` / `pnpm start`         | Production build / serve                   |
+| `pnpm lint` / `pnpm lint:fix`       | ESLint                                     |
+| `pnpm format` / `pnpm format:check` | Prettier                                   |
+| `pnpm typecheck`                    | `tsc --noEmit`                             |
+| `pnpm test`                         | Vitest in watch mode                       |
+| `pnpm test:run`                     | Vitest, single run (CI)                    |
+| `pnpm test:coverage`                | Coverage with 80% thresholds               |
+| `pnpm db:generate`                  | Generate a migration from the schema       |
+| `pnpm db:migrate`                   | Apply migrations (`DATABASE_URL_UNPOOLED`) |
+| `pnpm db:studio`                    | Drizzle Studio                             |
 
 Before finishing a change: `pnpm typecheck && pnpm lint && pnpm test:run`.
 
@@ -118,23 +122,23 @@ Before finishing a change: `pnpm typecheck && pnpm lint && pnpm test:run`.
 
 [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Sub-headings are unique per version (`Added in 0.0.2`). The version stays the same until a branch is merged; then the version in `docs/CHANGELOG.md` and `package.json` is stepped up together, and the release is tagged with an annotated tag `vx.y.z` (`git tag -a`). Pushing a release pushes the branch and the tag explicitly (`git push origin <branch> vx.y.z`), because `--follow-tags` skips lightweight tags.
 
-### 4.4 Environment variables (Clerk keys Implemented; the rest Planned)
+### 4.4 Environment variables (Clerk and database variables Implemented; the rest Planned)
 
-Real env files are git-ignored (`.env*` except `.env.example`, plus an explicit `.env.local` line). `.env.example` is committed with placeholder values only; copy it to `.env.local` and fill in the real values. So far it lists the two Clerk keys. Server-only variables never use the `NEXT_PUBLIC_` prefix.
+Real env files are git-ignored (`.env*` except `.env.example`, plus an explicit `.env.local` line). `.env.example` is committed with placeholder values only; copy it to `.env.local` and fill in the real values. So far it lists the two Clerk keys, the two database URLs and the Clerk webhook secret. Server-only variables never use the `NEXT_PUBLIC_` prefix.
 
-| Variable                                                               | Used for                                         | Scope  |
-| ---------------------------------------------------------------------- | ------------------------------------------------ | ------ |
-| `DATABASE_URL`                                                         | Neon pooled connection                           | server |
-| `DATABASE_URL_UNPOOLED`                                                | Migrations, if Neon requires a direct connection | server |
-| `CLERK_SECRET_KEY`                                                     | Clerk server SDK                                 | server |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`                                    | Clerk client SDK                                 | public |
-| `CLERK_WEBHOOK_SIGNING_SECRET`                                         | Verify Clerk webhooks                            | server |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Image uploads                                    | server |
-| `SPOONACULAR_API_KEY`                                                  | Recipe search                                    | server |
-| `THEMEALDB_API_KEY`                                                    | Recipe search (free test key is `1`)             | server |
-| `EDAMAM_APP_ID`, `EDAMAM_APP_KEY`                                      | Nutrition                                        | server |
-| `USDA_API_KEY`                                                         | Nutrition (alternative)                          | server |
-| `AZURE_TRANSLATOR_KEY`, `AZURE_TRANSLATOR_REGION`                      | Translation                                      | server |
+| Variable                                                               | Used for                                   | Scope  |
+| ---------------------------------------------------------------------- | ------------------------------------------ | ------ |
+| `DATABASE_URL`                                                         | Neon pooled connection                     | server |
+| `DATABASE_URL_UNPOOLED`                                                | Migrations (direct, non-pooled connection) | server |
+| `CLERK_SECRET_KEY`                                                     | Clerk server SDK                           | server |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`                                    | Clerk client SDK                           | public |
+| `CLERK_WEBHOOK_SIGNING_SECRET`                                         | Verify Clerk webhooks                      | server |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Image uploads                              | server |
+| `SPOONACULAR_API_KEY`                                                  | Recipe search                              | server |
+| `THEMEALDB_API_KEY`                                                    | Recipe search (free test key is `1`)       | server |
+| `EDAMAM_APP_ID`, `EDAMAM_APP_KEY`                                      | Nutrition                                  | server |
+| `USDA_API_KEY`                                                         | Nutrition (alternative)                    | server |
+| `AZURE_TRANSLATOR_KEY`, `AZURE_TRANSLATOR_REGION`                      | Translation                                | server |
 
 Exact names are confirmed when each integration is built.
 
@@ -156,7 +160,7 @@ Exact names are confirmed when each integration is built.
 - Excluded from coverage: `components/ui/**` (generated) and `app/layout.tsx` (uses `next/font`).
 - Details and templates: [.github/skills/testing/SKILL.md](../.github/skills/testing/SKILL.md).
 
-## 6. Data model (Planned)
+## 6. Data model (`users` Implemented in 0.0.7; the rest Planned)
 
 Postgres on Neon with Drizzle. Schema is defined in TypeScript (`lib/db/schema.ts`) and changed only through committed migrations (`drizzle-kit generate`). Data can be inspected with Drizzle Studio (`drizzle-kit studio`).
 
@@ -188,7 +192,9 @@ erDiagram
 ### 6.2 Tables
 
 **`users`** — mirror of the Clerk account so other tables can use foreign keys.
-`id`, `clerk_user_id` (unique), `email`, `display_name`, `locale` (`en` or `bg`), timestamps. Created or updated by the Clerk webhook, and lazily on first sign-in as a fallback.
+`id`, `clerk_user_id` (unique), `email`, `display_name`, `locale` (`en` or `bg`), timestamps. Created or updated by the Clerk webhook, with a fallback that creates the row from the Clerk session (`getOrCreateCurrentUser()`, built in 0.0.7 but not called by any page yet; planned to be wired in by the first feature that needs the signed-in user's row). **Implemented in 0.0.7** (`lib/db/schema.ts`, migration `drizzle/0000_create-users.sql`). `clerk_updated_at` (Clerk's `updated_at` of the last snapshot applied, epoch when unknown, used to reject stale events). `display_name` is the Clerk full name, else the username, else the part of the email before the `@`. `locale` is set only when the row is created (default `en`), so a Clerk update never overwrites a language chosen in the app. Later tables will reference `users.id` with `ON DELETE CASCADE`, so a deleted Clerk user takes their data with them.
+
+**`deleted_users`** — tombstones for deleted Clerk users: `clerk_user_id` (PK) and `deleted_at`, no personal data. **Implemented in 0.0.7** (migration `drizzle/0001_add-deleted-users.sql`). Clerk can deliver events late and out of order, so after `user.deleted` removes the `users` row, a delayed `user.created` or `user.updated` must not insert it again. Clerk ids are never reused, so a tombstone is kept forever.
 
 **`profiles`** — one row per user; every field optional.
 `user_id` (PK, FK), `diets` (text array), `allergies` (text array), `disliked_ingredient_ids` (uuid array), `liked_ingredient_ids`, `liked_cuisines`, `avoided_methods` (for example `fried`), `preferred_methods`, `spice_level`, `max_prep_minutes`, `max_total_minutes`, `skill_level`, `household_size`, `calorie_goal`, `protein_goal_g`, `carb_goal_g`, `fat_goal_g`, `unit_system` (`metric` or `imperial`). Preferences used for SQL filtering are real columns; anything free-form can go into a `preferences jsonb`.
@@ -229,17 +235,17 @@ The full schema.org object stays compatible with recipe websites and other tools
 
 ## 7. Authentication and authorization
 
-### 7.1 Authentication (Implemented in 0.0.6; the users table and webhook are Planned for 0.0.7)
+### 7.1 Authentication (Implemented in 0.0.6; the users table and webhook in 0.0.7)
 
 Clerk handles sign-up and sign-in. Social login is not enabled for now.
 
-- **Clerk dashboard settings** (Development instance, **Users → Configure → User & authentication**): email address required, password on, sign-up with a password. **"Verify at sign-up" is turned off** for now, so registration needs no email: the emailed verification link failed with "Verification link is invalid for this device" in the Vivaldi test, and the code email did not arrive. **Open before inviting real users or deploying:** turn verification back on (use the emailed code, not the link) once email delivery is understood, because without it anyone can register with an address they do not own, and password reset by email cannot be trusted. Phone, username, passkeys and social connections are off.
+- **Clerk dashboard settings** (Development instance, **Users → Configure → User & authentication**): email address required, password on, sign-up with a password, and **"Verify at sign-up" on with the emailed code** (re-enabled and tested in 0.0.7: the code email arrives and sign-up completes; the emailed link was unreliable in the Vivaldi test, so use the code). Phone, username, passkeys and social connections are off. The Production instance needs the same settings repeated when the app is deployed.
 - **Provider:** `ClerkProvider` sits inside `<body>` in `app/[locale]/layout.tsx`. It gets the sign-in and sign-up URLs and the sign-out redirect with the locale prefix (`/en/sign-in`), and a `localization` from `i18n/clerk.ts` (Bulgarian uses `bgBG` from `@clerk/localizations/bg-BG` and English uses `enUS` explicitly, because Clerk ignores an `undefined` value, so switching from Bulgarian back to English would otherwise keep the Bulgarian text). Clerk marks localization as experimental, and it only translates Clerk's own forms and user menu.
 - **Pages:** `app/[locale]/sign-in/[[...sign-in]]` and `app/[locale]/sign-up/[[...sign-up]]` render Clerk's ready-made `<SignIn />` and `<SignUp />` through `SignInPanel` and `SignUpPanel`, each in a `<Suspense>` as Cache Components requires. After signing in, the user goes back to the page they asked for, or to the home page.
 - **Header:** `AuthControls` shows Sign in and Sign up links to visitors and Clerk's `UserButton` to signed-in users, using `<Show>` inside a `<Suspense>`. The language switcher is also in a `<Suspense>`, because on the catch-all sign-in routes the path is only known at runtime.
 - **Route gating in `proxy.ts`:** Clerk's `clerkMiddleware` runs first (so `auth()` works in handlers). Visitors without a session who open `/recipes`, `/kitchen`, `/friends` or `/dinner` (in either language) are redirected to `/<locale>/sign-in?redirect_url=<path>`. Home, Help, sign-in and sign-up stay public. Everything else goes through the `next-intl` middleware. API routes skip the language redirect but still run Clerk. The path rules are plain functions in `lib/route-access.ts`.
 - The proxy only gates **page navigation**. Server Actions and Route Handlers that touch user data must check authentication and ownership themselves (section 7.2).
-- Clerk's free tier is 50,000 monthly retained users _(unverified; check Clerk pricing)_, far above what a friends-and-family app needs. User data lives in Clerk, so a local `users` row is kept in sync for foreign keys.
+- Clerk's free tier is 50,000 monthly retained users _(unverified; check Clerk pricing)_, far above what a friends-and-family app needs. User data lives in Clerk, so a local `users` row is kept in sync for foreign keys (section 7.3).
 
 ### 7.2 Authorization
 
@@ -249,7 +255,7 @@ Clerk handles sign-up and sign-in. Social login is not enabled for now.
 - **Shared recipes are read-only.** A share gives access to a snapshot. It never authorizes a write to the original or to the share record.
 - **Copy on edit.** If a recipient wants to change a shared recipe, the app creates a new `recipes` row owned by the recipient with `derived_from_recipe_id` and `derived_from_share_id` set on the copy, then edits that copy. The share record itself is never updated.
 
-### 7.3 Webhooks
+### 7.3 Webhooks (Implemented in 0.0.7)
 
 Webhook handlers (for example, Clerk user events) have no user session and are exempt from user authentication. They must:
 
@@ -258,7 +264,16 @@ Webhook handlers (for example, Clerk user events) have no user session and are e
 3. Process idempotently (providers retry), scoped to the user id in the verified payload.
 4. Return 2xx quickly.
 
-Webhook routes are public in `proxy.ts`.
+Webhook routes are public in `proxy.ts`: it only gates page navigation, and API routes skip the language redirect.
+
+**Clerk user sync** (`app/api/webhooks/clerk/route.ts`):
+
+- `verifyWebhook` (from `@clerk/nextjs/webhooks`, Svix) checks the signature with `CLERK_WEBHOOK_SIGNING_SECRET`. A bad signature gets `400` and nothing is processed or logged.
+- `user.created` and `user.updated` upsert the `users` row by `clerk_user_id` (one `INSERT ... ON CONFLICT DO UPDATE`, so retries and races are safe). `user.deleted` deletes it. Other events get `200` and are ignored. A payload that fails Zod validation (including one with no email address) gets `400`.
+- **Out-of-order events:** Clerk can deliver events late. `user.deleted` records a tombstone in `deleted_users` and deletes the row in one transaction; `user.created` and `user.updated` check the tombstone first and write nothing (still `200`, so Clerk stops retrying) when the user was deleted. All three paths take a per-user Postgres advisory lock (`pg_advisory_xact_lock`) inside the transaction, so a delete and a delayed update that arrive together are serialized. **Stale events:** `users.clerk_updated_at` stores Clerk's `updated_at` of the snapshot the row came from, and the upsert only updates when the incoming snapshot is newer (`ON CONFLICT ... DO UPDATE ... WHERE clerk_updated_at < incoming`, inside the locked transaction), so an older `user.updated`, a late `user.created` or a retry never overwrites fresher email or name data. Equal timestamps (a retry of the same event) change nothing. `updated_at` stays our own write time.
+- The payload is read by `lib/users/clerk-user.ts` (the primary email address, else the first one) and written by `lib/users/user-store.ts`.
+- **Fallback:** `getOrCreateCurrentUser()` (`lib/users/current-user.ts`) returns the signed-in user's row and creates it from the Clerk session if the webhook has not delivered it. The creation is insert-only (`insertUserIfMissing`, `ON CONFLICT DO NOTHING`, then it returns the stored row), so it never overwrites a newer row that a webhook stored between the fallback's lookup and its insert; it also returns `null` for a deleted user. It is meant to cover local development, where Clerk cannot reach `localhost`, and users who signed up before the webhook was registered. **Planned:** nothing calls it yet, so until the first feature that needs the signed-in user's row uses it (M3), signing in creates no row and the `users` table stays empty without webhook delivery.
+- **Open: register the endpoint after the first deploy.** In the Clerk dashboard, **Developer → Webhooks**, add `https://<your-domain>/api/webhooks/clerk`, subscribe to `user.created`, `user.updated` and `user.deleted`, copy the signing secret into `CLERK_WEBHOOK_SIGNING_SECRET` (in Vercel and in `.env.local`), and send a test event. Real delivery is untested until then; the handler is covered by unit tests with a mocked signature check.
 
 Full rules: [.github/instructions/security.instructions.md](../.github/instructions/security.instructions.md) and [routes.instructions.md](../.github/instructions/routes.instructions.md).
 
@@ -395,7 +410,7 @@ Summary of the rules in [security.instructions.md](../.github/instructions/secur
 ## 13. Performance and quotas
 
 - Server Components and streaming (`loading.tsx`) for fast first paint; `next/image` for responsive images.
-- Neon scales to zero, so the first request after idle time is slower. Use the pooled connection string and the WebSocket `Pool` driver, which supports transactions. (Neon's HTTP driver does not support interactive transactions.)
+- Neon scales to zero, so the first request after idle time is slower. Use the pooled connection string and the WebSocket `Pool` driver, which supports transactions. (Neon's HTTP driver does not support interactive transactions.) The pool has an `error` listener (`lib/db/index.ts`): a dropped idle connection is logged generically instead of ending the process.
 - Paginate every list; no unbounded queries or tables.
 - Cache third-party results (`api_cache`), translations (`recipe_translations`) and nutrition with the recipe.
 

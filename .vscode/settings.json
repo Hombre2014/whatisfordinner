@@ -6,17 +6,22 @@
     "coderabbit",
     "coderabbitai",
     "Edamam",
+    "inlines",
     "intolerances",
     "moodboard",
     "Nunito",
     "Nutri",
+    "oklch",
     "pescatarian",
+    "prerendered",
     "Spoonacular",
+    "Svix",
     "THEMEALDB",
     "timestamptz",
     "UNPOOLED",
     "whatisfordinner",
     "whatsfordinner",
-    "Whiskit"
+    "Whiskit",
+    "xact"
   ]
 }

@@ -37,11 +37,11 @@ Plan and design: [docs/Development_plan.md](docs/Development_plan.md) · How it 
 | UI library         | shadcn/ui (+ blocks borrowed from third-party shadcn libraries if needed) | installed |
 | Theme / fonts      | `next-themes` (dark mode); Rubik + Nunito Sans; Fresh Basil palette       | installed |
 | Auth               | Clerk (email/password, magic link or code; no social login for now)       | installed |
-| Database           | Postgres on Neon + Drizzle ORM (WebSocket `Pool` driver for transactions) | planned   |
+| Database           | Postgres on Neon + Drizzle ORM (WebSocket `Pool` driver for transactions) | installed |
 | i18n               | `next-intl`, locales `en` and `bg` (URL prefix `/en`, `/bg`)              | installed |
 | Images             | Cloudinary free plan                                                      | planned   |
 | Recipe translation | Machine translation (Azure Translator first), cached in DB                | planned   |
-| Forms / validation | React Hook Form + Zod                                                     | planned   |
+| Forms / validation | Zod (installed); React Hook Form (planned)                                | partial   |
 | Hosting            | Vercel (Hobby, non-commercial)                                            | planned   |
 
 "Planned" packages are **not installed**. Check `package.json` before importing anything; never assume a package, component or file exists.
@@ -131,16 +131,19 @@ More: [.github/instructions/security.instructions.md](.github/instructions/secur
 
 ## Commands
 
-| Command                             | Purpose                      |
-| ----------------------------------- | ---------------------------- |
-| `pnpm dev`                          | dev server                   |
-| `pnpm build` / `pnpm start`         | production build / serve     |
-| `pnpm lint` / `pnpm lint:fix`       | ESLint                       |
-| `pnpm format` / `pnpm format:check` | Prettier                     |
-| `pnpm typecheck`                    | `tsc --noEmit`               |
-| `pnpm test`                         | Vitest watch                 |
-| `pnpm test:run`                     | Vitest single run (CI)       |
-| `pnpm test:coverage`                | coverage with 80% thresholds |
+| Command                             | Purpose                                    |
+| ----------------------------------- | ------------------------------------------ |
+| `pnpm dev`                          | dev server                                 |
+| `pnpm build` / `pnpm start`         | production build / serve                   |
+| `pnpm lint` / `pnpm lint:fix`       | ESLint                                     |
+| `pnpm format` / `pnpm format:check` | Prettier                                   |
+| `pnpm typecheck`                    | `tsc --noEmit`                             |
+| `pnpm test`                         | Vitest watch                               |
+| `pnpm test:run`                     | Vitest single run (CI)                     |
+| `pnpm test:coverage`                | coverage with 80% thresholds               |
+| `pnpm db:generate`                  | Generate a migration from the schema       |
+| `pnpm db:migrate`                   | Apply migrations (`DATABASE_URL_UNPOOLED`) |
+| `pnpm db:studio`                    | Drizzle Studio                             |
 
 Before finishing a change: `pnpm typecheck && pnpm lint && pnpm test:run` must pass.
 

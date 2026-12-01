@@ -4,7 +4,7 @@ applyTo: 'lib/db/**,drizzle/**,prisma/**,**/*schema*.ts'
 
 # Database Instructions
 
-> **Status:** Decided — **Postgres on Neon with Drizzle ORM** (`drizzle-orm` + `drizzle-kit`). Neither is installed yet: until `package.json` contains them, do not write ORM code. Read the current Drizzle and Neon docs before wiring the connection.
+> **Status:** Installed (v0.0.7) — **Postgres on Neon with Drizzle ORM** (`drizzle-orm` + `drizzle-kit`). The client is `getDb()` in `lib/db/index.ts`, the schema is `lib/db/schema.ts`, migrations are in `drizzle/`. Read the current Drizzle and Neon docs before changing the connection.
 
 ## Connection and tooling
 
