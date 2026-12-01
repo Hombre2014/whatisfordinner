@@ -140,9 +140,9 @@ Each milestone is small enough to review and merge on its own. After a merge, th
 
 - [x] `next-intl` (English and Bulgarian) and a language switcher in the header (v0.0.5)
 - [x] Clerk sign-up and sign-in, with the sign-in control in the header (v0.0.6)
-- [ ] Neon + Drizzle connection and the first migration (planned v0.0.7)
-- [ ] Users table synced with Clerk (signed webhook) (planned v0.0.7)
-- [ ] `.env.example` (planned v0.0.7)
+- [x] Neon + Drizzle connection and the first migration (v0.0.7)
+- [x] Users table synced with Clerk (signed webhook) (v0.0.7; the endpoint is registered in Clerk after the first deploy, until then the fallback sync creates the row)
+- [x] `.env.example` (Clerk keys in v0.0.6, database and webhook variables in v0.0.7)
 - [x] Bulgarian spell-check dictionary (`@cspell/dict-bg-bg`) installed and configured (v0.0.5)
 
 ### M3: Recipe library (manual)

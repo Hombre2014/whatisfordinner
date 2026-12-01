@@ -1,0 +1,74 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  auth: vi.fn(),
+  currentUser: vi.fn(),
+  findUserByClerkId: vi.fn(),
+  upsertUser: vi.fn(),
+}));
+
+vi.mock('@clerk/nextjs/server', () => ({
+  auth: mocks.auth,
+  currentUser: mocks.currentUser,
+}));
+vi.mock('./user-store', () => ({
+  findUserByClerkId: mocks.findUserByClerkId,
+  upsertUser: mocks.upsertUser,
+}));
+
+const { getOrCreateCurrentUser } = await import('./current-user');
+
+const row = { id: 'uuid-1', clerkUserId: 'user_1' };
+
+describe('getOrCreateCurrentUser', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.auth.mockResolvedValue({ userId: 'user_1' });
+  });
+
+  it('returns null for a visitor without touching the database', async () => {
+    mocks.auth.mockResolvedValue({ userId: null });
+
+    expect(await getOrCreateCurrentUser()).toBeNull();
+    expect(mocks.findUserByClerkId).not.toHaveBeenCalled();
+  });
+
+  it('returns the existing row', async () => {
+    mocks.findUserByClerkId.mockResolvedValue(row);
+
+    expect(await getOrCreateCurrentUser()).toBe(row);
+    expect(mocks.currentUser).not.toHaveBeenCalled();
+    expect(mocks.upsertUser).not.toHaveBeenCalled();
+  });
+
+  it('creates the row from the Clerk session when the webhook is late', async () => {
+    mocks.findUserByClerkId.mockResolvedValue(undefined);
+    mocks.currentUser.mockResolvedValue({
+      id: 'user_1',
+      primaryEmailAddress: { emailAddress: 'ana@example.com' },
+      firstName: 'Ana',
+      lastName: null,
+      username: null,
+    });
+    mocks.upsertUser.mockResolvedValue(row);
+
+    expect(await getOrCreateCurrentUser()).toBe(row);
+    expect(mocks.upsertUser).toHaveBeenCalledWith({
+      clerkUserId: 'user_1',
+      email: 'ana@example.com',
+      displayName: 'Ana',
+      locale: 'en',
+    });
+  });
+
+  it.each([
+    ['no Clerk user', null],
+    ['no primary email', { id: 'user_1', primaryEmailAddress: null }],
+  ])('returns null when there is %s', async (_name, clerkUser) => {
+    mocks.findUserByClerkId.mockResolvedValue(undefined);
+    mocks.currentUser.mockResolvedValue(clerkUser);
+
+    expect(await getOrCreateCurrentUser()).toBeNull();
+    expect(mocks.upsertUser).not.toHaveBeenCalled();
+  });
+});
