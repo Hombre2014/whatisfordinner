@@ -39,7 +39,7 @@ export const RecipeForm = ({ action }: RecipeFormProps) => {
       // The server validates and answers in the page language; the browser's
       // own messages would follow the browser language instead.
       noValidate
-      className="mx-auto max-w-3xl space-y-8 px-4 py-10 sm:px-6"
+      className="mx-auto max-w-3xl px-4 py-10 sm:px-6"
     >
       {/* Remounted on every submit, so the fields are filled in again. */}
       <RecipeFormFields key={state.attempt} state={state} pending={pending} />
@@ -94,7 +94,10 @@ const RecipeFormFields = ({
   );
 
   return (
-    <>
+    // Locked while saving: a failed save fills the form in again with the
+    // submitted values, which would erase anything typed in the meantime. The
+    // values were already read when the form was submitted.
+    <fieldset disabled={pending} className="min-w-0 space-y-8">
       <input type="hidden" name="locale" value={locale} />
 
       <div>
@@ -118,6 +121,7 @@ const RecipeFormFields = ({
           name="name"
           defaultValue={values.name}
           maxLength={200}
+          aria-required="true"
           aria-invalid={errors.name ? true : undefined}
           aria-describedby={errors.name ? 'name-error' : undefined}
         />
@@ -185,6 +189,6 @@ const RecipeFormFields = ({
           <Link href="/recipes">{t('cancel')}</Link>
         </Button>
       </div>
-    </>
+    </fieldset>
   );
 };
