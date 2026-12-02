@@ -5,7 +5,10 @@ import { RecipeDetail } from './RecipeDetail';
 
 /**
  * Loads one of the signed-in user's recipes. A recipe that does not exist, or
- * belongs to someone else, is a 404 so its existence is not revealed.
+ * belongs to someone else, shows the same not-found page, so its existence is
+ * not revealed. The lookup needs the session, so it runs after the response
+ * has started streaming (Cache Components) and the HTTP status stays 200;
+ * Next.js adds `noindex` to that page.
  */
 export const RecipeDetailContent = async ({
   params,

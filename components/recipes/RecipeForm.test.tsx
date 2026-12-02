@@ -157,10 +157,41 @@ describe('RecipeForm', () => {
     expect(
       await screen.findByRole('button', { name: 'Saving…' })
     ).toBeDisabled();
+    // The fields are locked too, so nothing typed now can be lost.
+    expect(screen.getByLabelText('Name')).toBeDisabled();
+    expect(screen.getByLabelText('Servings')).toBeDisabled();
+    expect(screen.getByLabelText('Ingredient 1')).toBeDisabled();
+    expect(screen.getByLabelText('Step 1')).toBeDisabled();
+    expect(screen.getByLabelText('Recipe language')).toBeDisabled();
 
     finish(failed({}));
     expect(
       await screen.findByRole('button', { name: 'Save recipe' })
     ).toBeEnabled();
+    expect(screen.getByLabelText('Name')).toBeEnabled();
+  });
+
+  it('still submits every field it had when the form was sent', async () => {
+    const user = userEvent.setup();
+    const action = vi.fn(async () => failed({}));
+    renderWithIntl(<RecipeForm action={action} />);
+
+    await user.type(screen.getByLabelText('Name'), 'Soup');
+    await user.type(screen.getByLabelText('Ingredient 1'), 'salt');
+    await user.click(screen.getByRole('button', { name: 'Save recipe' }));
+
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+    const data = (action.mock.calls[0] as unknown as [unknown, FormData])[1];
+    expect(data.get('name')).toBe('Soup');
+    expect(data.getAll('ingredients')).toEqual(['salt']);
+    expect(data.get('locale')).toBe('en');
+  });
+
+  it('tells assistive technology that only the name is required', () => {
+    renderWithIntl(<RecipeForm action={vi.fn()} />);
+
+    expect(screen.getByLabelText('Name')).toBeRequired();
+    expect(screen.getByLabelText('Servings')).not.toBeRequired();
+    expect(screen.getByLabelText('Prep time (minutes)')).not.toBeRequired();
   });
 });
