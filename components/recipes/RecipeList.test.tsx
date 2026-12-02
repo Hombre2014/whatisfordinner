@@ -21,9 +21,18 @@ const recipes: RecipeSummary[] = [
   },
 ];
 
+const renderList = (
+  props: Partial<Parameters<typeof RecipeList>[0]> = {},
+  locale?: 'en' | 'bg'
+) =>
+  renderWithIntl(
+    <RecipeList recipes={recipes} page={1} hasNextPage={false} {...props} />,
+    locale
+  );
+
 describe('RecipeList', () => {
   it('shows the heading and a link to add a recipe', () => {
-    renderWithIntl(<RecipeList recipes={recipes} />);
+    renderList();
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Recipes' })
@@ -35,7 +44,7 @@ describe('RecipeList', () => {
   });
 
   it('lists each recipe as a link with its language and time', () => {
-    renderWithIntl(<RecipeList recipes={recipes} />);
+    renderList();
 
     const items = screen.getAllByRole('listitem');
     expect(items).toHaveLength(2);
@@ -51,7 +60,7 @@ describe('RecipeList', () => {
   });
 
   it('invites the user to add a first recipe when there are none', () => {
-    renderWithIntl(<RecipeList recipes={[]} />);
+    renderList({ recipes: [] });
 
     expect(screen.getByText('No recipes yet')).toBeInTheDocument();
     expect(screen.queryByRole('list')).toBeNull();
@@ -60,8 +69,82 @@ describe('RecipeList', () => {
     ).toBeInTheDocument();
   });
 
+  describe('pagination', () => {
+    it('shows no page links when everything fits on one page', () => {
+      renderList();
+
+      expect(screen.queryByRole('navigation')).toBeNull();
+    });
+
+    it('links to the next page from the first page', () => {
+      renderList({ hasNextPage: true });
+
+      const nav = screen.getByRole('navigation', { name: 'Recipe pages' });
+      expect(within(nav).getByText('Page 1')).toBeInTheDocument();
+      expect(within(nav).getByRole('link', { name: 'Next' })).toHaveAttribute(
+        'href',
+        '/en/recipes?page=2'
+      );
+      expect(within(nav).queryByRole('link', { name: 'Previous' })).toBeNull();
+    });
+
+    it('links both ways from a middle page', () => {
+      renderList({ page: 3, hasNextPage: true });
+
+      expect(screen.getByText('Page 3')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Previous' })).toHaveAttribute(
+        'href',
+        '/en/recipes?page=2'
+      );
+      expect(screen.getByRole('link', { name: 'Next' })).toHaveAttribute(
+        'href',
+        '/en/recipes?page=4'
+      );
+    });
+
+    it('links back to the plain list from the second page', () => {
+      renderList({ page: 2 });
+
+      expect(screen.getByRole('link', { name: 'Previous' })).toHaveAttribute(
+        'href',
+        '/en/recipes'
+      );
+      expect(screen.queryByRole('link', { name: 'Next' })).toBeNull();
+    });
+
+    it('explains an empty page past the end and links back', () => {
+      renderList({ recipes: [], page: 5 });
+
+      expect(
+        screen.getByText('There are no recipes on this page.')
+      ).toBeInTheDocument();
+      expect(screen.queryByText('No recipes yet')).toBeNull();
+      expect(screen.getByRole('link', { name: 'Previous' })).toHaveAttribute(
+        'href',
+        '/en/recipes?page=4'
+      );
+    });
+
+    it('shows the Bulgarian texts and links', () => {
+      renderList({ page: 2, hasNextPage: true }, 'bg');
+
+      expect(
+        screen.getByRole('navigation', { name: 'Страници с рецепти' })
+      ).toBeInTheDocument();
+      expect(screen.getByText('Страница 2')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Назад' })).toHaveAttribute(
+        'href',
+        '/bg/recipes'
+      );
+      expect(screen.getByRole('link', { name: 'Напред' })).toHaveAttribute(
+        'href',
+        '/bg/recipes?page=3'
+      );
+    });
+  });
+
   it('shows the Bulgarian texts and links', () => {
-    renderWithIntl(<RecipeList recipes={recipes} />, 'bg');
+    renderList({}, 'bg');
 
     expect(
       screen.getByRole('link', { name: 'Добави рецепта' })

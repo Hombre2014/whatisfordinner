@@ -5,8 +5,8 @@ import { recipeIngredients, recipes, type RecipeRow } from '@/lib/db/schema';
 import type { RecipeInput } from './recipe-input';
 import { buildRecipeJsonLd, getTotalMinutes } from './recipe-json-ld';
 
-/** The lists are not paginated yet, so they are capped. */
-export const RECIPE_LIST_LIMIT = 50;
+/** How many recipes one page of the library shows. */
+export const RECIPE_PAGE_SIZE = 20;
 
 /** A recipe as shown in the list. */
 export type RecipeSummary = Pick<
@@ -52,9 +52,23 @@ export const createRecipe = async (
     return created.id;
   });
 
-/** The user's own recipes, newest first. */
-export const listRecipes = async (userId: string): Promise<RecipeSummary[]> =>
-  getDb()
+/** One page of the library. */
+export interface RecipePage {
+  recipes: RecipeSummary[];
+  hasNextPage: boolean;
+}
+
+/**
+ * One page (1-based) of the user's own recipes, newest first. It asks for one
+ * row more than the page holds: that extra row only tells whether a next page
+ * exists, so no count query is needed. The id breaks ties between recipes
+ * created at the same moment, so a recipe never moves between pages.
+ */
+export const listRecipes = async (
+  userId: string,
+  page = 1
+): Promise<RecipePage> => {
+  const rows = await getDb()
     .select({
       id: recipes.id,
       name: recipes.name,
@@ -64,8 +78,15 @@ export const listRecipes = async (userId: string): Promise<RecipeSummary[]> =>
     })
     .from(recipes)
     .where(eq(recipes.userId, userId))
-    .orderBy(desc(recipes.createdAt))
-    .limit(RECIPE_LIST_LIMIT);
+    .orderBy(desc(recipes.createdAt), desc(recipes.id))
+    .limit(RECIPE_PAGE_SIZE + 1)
+    .offset((page - 1) * RECIPE_PAGE_SIZE);
+
+  return {
+    recipes: rows.slice(0, RECIPE_PAGE_SIZE),
+    hasNextPage: rows.length > RECIPE_PAGE_SIZE,
+  };
+};
 
 const uuidSchema = z.uuid();
 

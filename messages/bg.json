@@ -86,7 +86,12 @@
       "addRecipe": "Добави рецепта",
       "emptyTitle": "Още няма рецепти",
       "emptyText": "Запиши първата си рецепта и тя ще се появи тук.",
-      "minutes": "{count} мин"
+      "emptyPage": "На тази страница няма рецепти.",
+      "minutes": "{count} мин",
+      "paginationLabel": "Страници с рецепти",
+      "previous": "Назад",
+      "next": "Напред",
+      "page": "Страница {page}"
     },
     "form": {
       "metaTitle": "Добави рецепта",

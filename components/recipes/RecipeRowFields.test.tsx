@@ -97,6 +97,21 @@ describe('RecipeRowFields', () => {
       'Please fill in this field.'
     );
     expect(screen.getByRole('textbox')).toBeInvalid();
+    // Each row points at the error too, so it is read when the row is revisited.
+    expect(screen.getByRole('textbox')).toHaveAccessibleDescription(
+      'Please fill in this field.'
+    );
+  });
+
+  it('gives every row the error as its description', () => {
+    renderFields({
+      initialRows: ['a', 'b'],
+      error: 'Please fill in this field.',
+    });
+
+    for (const row of screen.getAllByRole('textbox')) {
+      expect(row).toHaveAccessibleDescription('Please fill in this field.');
+    }
   });
 
   it('shows no alert when there is no error', () => {

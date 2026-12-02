@@ -86,7 +86,12 @@
       "addRecipe": "Add recipe",
       "emptyTitle": "No recipes yet",
       "emptyText": "Write down your first recipe and it will show up here.",
-      "minutes": "{count} min"
+      "emptyPage": "There are no recipes on this page.",
+      "minutes": "{count} min",
+      "paginationLabel": "Recipe pages",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {page}"
     },
     "form": {
       "metaTitle": "Add a recipe",

@@ -1,9 +1,9 @@
 'use client';
 
-import { XIcon } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { XIcon } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 
 type RecipeRowFieldsProps = {
@@ -26,14 +26,14 @@ type Row = { id: number; value: string };
 /** A list of text rows the user can add to and remove from. */
 export const RecipeRowFields = ({
   name,
-  legend,
   hint,
-  initialRows,
-  multiline = false,
-  rowLabel,
-  removeLabel,
-  addLabel,
   error,
+  legend,
+  addLabel,
+  rowLabel,
+  initialRows,
+  removeLabel,
+  multiline = false,
 }: RecipeRowFieldsProps) => {
   const [rows, setRows] = useState<Row[]>(() =>
     (initialRows.length > 0 ? initialRows : ['']).map((value, id) => ({
@@ -60,13 +60,14 @@ export const RecipeRowFields = ({
             defaultValue={row.value}
             aria-label={rowLabel(index + 1)}
             aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
           />
           <Button
+            size="icon"
             type="button"
             variant="ghost"
-            size="icon"
-            aria-label={removeLabel(index + 1)}
             disabled={rows.length === 1}
+            aria-label={removeLabel(index + 1)}
             onClick={() =>
               setRows(current => current.filter(item => item.id !== row.id))
             }
@@ -81,9 +82,9 @@ export const RecipeRowFields = ({
         </p>
       )}
       <Button
+        size="sm"
         type="button"
         variant="outline"
-        size="sm"
         onClick={() => {
           setRows(current => [...current, { id: nextId, value: '' }]);
           setNextId(current => current + 1);

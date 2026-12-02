@@ -3,15 +3,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 type Query = Promise<unknown[]> & {
   from: () => Query;
   where: () => Query;
-  orderBy: () => Query;
+  orderBy: (...columns: unknown[]) => Query;
   limit: (count: number) => Query;
+  offset: (count: number) => Query;
 };
 
 const holder = vi.hoisted(() => ({ db: undefined as unknown }));
 vi.mock('@/lib/db', () => ({ getDb: () => holder.db }));
 
 const { recipeIngredients, recipes } = await import('@/lib/db/schema');
-const { RECIPE_LIST_LIMIT, createRecipe, getRecipe, listRecipes } =
+const { RECIPE_PAGE_SIZE, createRecipe, getRecipe, listRecipes } =
   await import('./recipe-store');
 
 /** A query builder that ends in `rows` whichever way it is finished. */
@@ -19,8 +20,9 @@ const makeQuery = (rows: unknown[]): Query => {
   const query = Promise.resolve(rows) as Query;
   query.from = () => query;
   query.where = () => query;
-  query.orderBy = () => query;
+  query.orderBy = vi.fn(() => query);
   query.limit = vi.fn(() => query);
+  query.offset = vi.fn(() => query);
   return query;
 };
 
@@ -93,13 +95,61 @@ describe('recipe-store', () => {
   });
 
   describe('listRecipes', () => {
-    it('returns the rows, capped at the list limit', async () => {
-      const rows = [{ id: 'a' }, { id: 'b' }];
+    const makeRows = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({ id: `r${index}` }));
+
+    it('returns the first page when there is nothing more', async () => {
+      const rows = makeRows(2);
       const query = makeQuery(rows);
       fake.select.mockReturnValue(query);
 
-      expect(await listRecipes('user-1')).toEqual(rows);
-      expect(query.limit).toHaveBeenCalledWith(RECIPE_LIST_LIMIT);
+      expect(await listRecipes('user-1')).toEqual({
+        recipes: rows,
+        hasNextPage: false,
+      });
+      expect(query.limit).toHaveBeenCalledWith(RECIPE_PAGE_SIZE + 1);
+      expect(query.offset).toHaveBeenCalledWith(0);
+    });
+
+    it('is not a next page when the page is exactly full', async () => {
+      fake.select.mockReturnValue(makeQuery(makeRows(RECIPE_PAGE_SIZE)));
+
+      const result = await listRecipes('user-1');
+
+      expect(result.recipes).toHaveLength(RECIPE_PAGE_SIZE);
+      expect(result.hasNextPage).toBe(false);
+    });
+
+    it('drops the extra row and reports a next page', async () => {
+      fake.select.mockReturnValue(makeQuery(makeRows(RECIPE_PAGE_SIZE + 1)));
+
+      const result = await listRecipes('user-1');
+
+      expect(result.recipes).toEqual(makeRows(RECIPE_PAGE_SIZE));
+      expect(result.hasNextPage).toBe(true);
+    });
+
+    it('skips the recipes of the earlier pages', async () => {
+      const query = makeQuery([]);
+      fake.select.mockReturnValue(query);
+
+      expect(await listRecipes('user-1', 3)).toEqual({
+        recipes: [],
+        hasNextPage: false,
+      });
+      expect(query.offset).toHaveBeenCalledWith(2 * RECIPE_PAGE_SIZE);
+    });
+
+    it('orders by time and then by id, so pages never overlap', async () => {
+      const query = makeQuery([]);
+      fake.select.mockReturnValue(query);
+
+      await listRecipes('user-1');
+
+      expect(query.orderBy).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything()
+      );
     });
   });
 
