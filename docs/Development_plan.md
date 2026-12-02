@@ -51,7 +51,7 @@ Status: **draft for review.** Technical details (architecture, data model, APIs)
 - [ ] **Add by URL:** the server reads the page's schema.org JSON-LD and imports the recipe, including a local copy of the main image. (M4)
   - [ ] Duplicate URLs are detected.
   - [ ] When a site blocks the server, the user can paste the page HTML instead.
-- [ ] **Add manually:** a form covering all fields of the schema.org `Recipe` type, with sensible grouping so it is not overwhelming (basics, ingredients, steps, times, nutrition, media). (M3)
+- [ ] **Add manually:** a form covering all fields of the schema.org `Recipe` type, with sensible grouping so it is not overwhelming (basics, ingredients, steps, times, nutrition, media). (M3; the add form with name, language, times, servings, ingredients and steps is done in v0.0.8, the rest and editing follow in v0.0.9)
 - [ ] Favorites, search, and filters (time, diet, cuisine, equipment, ingredients). (M3)
 - [ ] A rich recipe page: large photo, ingredient list with servings scaling, numbered steps, times, nutrition, and source link. Video is a later feature. (M3)
 - [ ] Nutrition for each recipe (imported, or calculated from ingredients). (M9)
@@ -141,16 +141,16 @@ Each milestone is small enough to review and merge on its own. After a merge, th
 - [x] `next-intl` (English and Bulgarian) and a language switcher in the header (v0.0.5)
 - [x] Clerk sign-up and sign-in, with the sign-in control in the header (v0.0.6)
 - [x] Neon + Drizzle connection and the first migration (v0.0.7)
-- [x] Users table synced with Clerk (signed webhook) (v0.0.7: handler, tombstones and fallback sync are built and unit tested; the endpoint is registered in Clerk after the first deploy, and the fallback is not called by any page yet, see the M3 item that wires it in)
+- [x] Users table synced with Clerk (signed webhook) (v0.0.7: handler, tombstones and fallback sync are built and unit tested; the endpoint is registered in Clerk after the first deploy, and since v0.0.8 the recipe pages and the add-recipe action create the row through the fallback)
 - [x] `.env.example` (Clerk keys in v0.0.6, database and webhook variables in v0.0.7)
 - [x] Bulgarian spell-check dictionary (`@cspell/dict-bg-bg`) installed and configured (v0.0.5)
 
-### M3: Recipe library (manual)
+### M3: Recipe library (manual) (in progress, split over v0.0.8 and v0.0.9)
 
-- [ ] Wire the first-sign-in fallback (`getOrCreateCurrentUser()`) into the first handler or page that needs the signed-in user's `users` row (built in v0.0.7, not called yet)
-- [ ] Recipes and ingredients tables
-- [ ] Manual add and edit form (schema.org `Recipe`)
-- [ ] List and detail pages
+- [x] Wire the first-sign-in fallback (`getOrCreateCurrentUser()`) into the first handler or page that needs the signed-in user's `users` row (v0.0.8: `requireCurrentUser()` in the recipe pages and the add-recipe action)
+- [x] Recipes and ingredients tables (v0.0.8: ingredients as free text; the dictionary columns come with M5 and M7)
+- [ ] Manual add and edit form (schema.org `Recipe`) (the add form with the basic fields is done in v0.0.8; the edit form and the other fields follow in v0.0.9)
+- [x] List and detail pages (v0.0.8; the rich recipe page with photo and servings scaling follows)
 - [ ] Favorites
 - [ ] Cloudinary image upload
 

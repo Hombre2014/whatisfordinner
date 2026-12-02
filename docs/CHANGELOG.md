@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.8] - 2026-12-02
+
+### Added in 0.0.8
+
+- Recipe library, first part (M3). New tables in `lib/db/schema.ts` (migration `drizzle/0003_create-recipes.sql`): `recipes` (owner, the full schema.org `Recipe` in `data`, name, language, prep, cook and total minutes, timestamps; deleting a user deletes their recipes) and `recipe_ingredients` (the ingredient lines in order, as written). Only the columns this version uses were added.
+- `/recipes` now lists the signed-in user's own recipes, newest first, as cards, 20 per page with Previous and Next links (`/recipes?page=2`; a missing or invalid `page` shows the first page), an empty state and an "Add recipe" button. `/recipes/new` is the add form: name, recipe language, prep and cook time, servings, ingredient rows and step rows. `/recipes/[id]` shows one recipe; a recipe that does not exist or belongs to someone else is a 404, so its existence is not revealed.
+- Server action `createRecipeAction` (`app/[locale]/recipes/new/actions.ts`): authenticate, validate with Zod, store the recipe and its ingredient lines in one transaction, revalidate, open the new recipe. The owner always comes from the session, never from the form, and the page language from the form is checked against the supported locales. Field errors are returned as codes and shown translated next to each field, and the form is filled in again.
+- `requireCurrentUser()` (`lib/users/require-user.ts`) wires in the sign-in fallback from 0.0.7: it returns the user's `users` row (creating it from Clerk if the webhook has not delivered it) or sends a visitor to the sign-in page of their language. Your `users` table now gets its rows when a signed-in user opens a recipes page.
+- `lib/recipes/`: `recipe-input.ts` (Zod schema with length and range limits, form reading, field error codes), `recipe-json-ld.ts` (builds the schema.org `Recipe` with `schema-dts` types, and reads steps and yield back with validation), `recipe-store.ts` (create, list and get, all scoped by user; an id that is not a UUID never reaches the database) and `recipe-form-state.ts`.
+- `components/recipes/`: `RecipeList`, `RecipeDetail`, `RecipeForm`, `RecipeRowFields` (add and remove rows), `RecipePageSkeleton` and two thin async wrappers. New shadcn components: `input`, `textarea`, `label` and `native-select`.
+- `Recipes` messages in both languages (draft Bulgarian wording, to be reviewed).
+- Package `schema-dts`.
+- Tests for the input validation, the JSON-LD builder and reader, the store, `requireCurrentUser`, the server action (owner from the session, bad locale, failed save, visitor), the list, the detail page, the row fields and the form. 217 tests in total, coverage stays above 80%.
+
+### Changed in 0.0.8
+
+- `/recipes` is no longer a placeholder page; `Pages.recipes.description` was reworded, and the placeholder-pages test no longer covers it.
+- `docs/Technical_documentation.md` (layout, data model, new section 8.8, pages), the development plan (M3 split over v0.0.8 and v0.0.9, three items ticked) and the changelog describe the new state. The "nothing calls the fallback yet" notes from 0.0.7 are replaced.
+
+### Not in 0.0.8
+
+Editing a recipe, favorites, images (Cloudinary), search and filters, servings scaling and the ingredient dictionary. They follow in v0.0.9 and later milestones.
+
 ## [0.0.7] - 2026-12-01
 
 ### Added in 0.0.7
@@ -151,6 +174,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `Technical_documentation.md` (placeholder)
   - `CHANGELOG.md`
 
+[0.0.8]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.5...v0.0.6
 [0.0.5]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.4...v0.0.5

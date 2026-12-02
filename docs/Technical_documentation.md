@@ -90,7 +90,7 @@ docs/                 project documentation
 .husky/               git hooks
 ```
 
-**Implemented today:** `app/[locale]/`, `components/` (`ui/`, `layout/`, `home/`, `auth/`), `i18n/`, `messages/`, `proxy.ts`, `drizzle/` (migrations), `drizzle.config.ts`, `app/api/webhooks/clerk/`, `lib/` (`utils.ts` with the `cn()` helper, `page-metadata.ts`, `route-access.ts`, `db/`, `users/`), `__tests__/`, `docs/`, `.github/`, `.husky/` and the config files (including `components.json` for shadcn/ui). The other folders are created as each milestone needs them.
+**Implemented today:** `app/[locale]/`, `components/` (`ui/`, `layout/`, `home/`, `auth/`, `recipes/`), `i18n/`, `messages/`, `proxy.ts`, `drizzle/` (migrations), `drizzle.config.ts`, `app/api/webhooks/clerk/`, `lib/` (`utils.ts` with the `cn()` helper, `page-metadata.ts`, `route-access.ts`, `db/`, `users/`, `recipes/`), `__tests__/`, `docs/`, `.github/`, `.husky/` and the config files (including `components.json` for shadcn/ui). The other folders are created as each milestone needs them.
 
 ## 4. Development workflow (Implemented)
 
@@ -160,7 +160,7 @@ Exact names are confirmed when each integration is built.
 - Excluded from coverage: `components/ui/**` (generated) and `app/layout.tsx` (uses `next/font`).
 - Details and templates: [.github/skills/testing/SKILL.md](../.github/skills/testing/SKILL.md).
 
-## 6. Data model (`users` Implemented in 0.0.7; the rest Planned)
+## 6. Data model (`users` Implemented in 0.0.7, the first `recipes` and `recipe_ingredients` columns in 0.0.8; the rest Planned)
 
 Postgres on Neon with Drizzle. Schema is defined in TypeScript (`lib/db/schema.ts`) and changed only through committed migrations (`drizzle-kit generate`). Data can be inspected with Drizzle Studio (`drizzle-kit studio`).
 
@@ -192,7 +192,7 @@ erDiagram
 ### 6.2 Tables
 
 **`users`** — mirror of the Clerk account so other tables can use foreign keys.
-`id`, `clerk_user_id` (unique), `email`, `display_name`, `locale` (`en` or `bg`), timestamps. Created or updated by the Clerk webhook, with a fallback that creates the row from the Clerk session (`getOrCreateCurrentUser()`, built in 0.0.7 but not called by any page yet; planned to be wired in by the first feature that needs the signed-in user's row). **Implemented in 0.0.7** (`lib/db/schema.ts`, migration `drizzle/0000_create-users.sql`). `clerk_updated_at` (Clerk's `updated_at` of the last snapshot applied, epoch when unknown, used to reject stale events). `display_name` is the Clerk full name, else the username, else the part of the email before the `@`. `locale` is set only when the row is created (default `en`), so a Clerk update never overwrites a language chosen in the app. Later tables will reference `users.id` with `ON DELETE CASCADE`, so a deleted Clerk user takes their data with them.
+`id`, `clerk_user_id` (unique), `email`, `display_name`, `locale` (`en` or `bg`), timestamps. Created or updated by the Clerk webhook, with a fallback that creates the row from the Clerk session (`getOrCreateCurrentUser()`, built in 0.0.7; since 0.0.8 `requireCurrentUser()` calls it for the recipe pages and the add-recipe action). **Implemented in 0.0.7** (`lib/db/schema.ts`, migration `drizzle/0000_create-users.sql`). `clerk_updated_at` (Clerk's `updated_at` of the last snapshot applied, epoch when unknown, used to reject stale events). `display_name` is the Clerk full name, else the username, else the part of the email before the `@`. `locale` is set only when the row is created (default `en`), so a Clerk update never overwrites a language chosen in the app. Later tables will reference `users.id` with `ON DELETE CASCADE`, so a deleted Clerk user takes their data with them.
 
 **`deleted_users`** — tombstones for deleted Clerk users: `clerk_user_id` (PK) and `deleted_at`, no personal data. **Implemented in 0.0.7** (migration `drizzle/0001_add-deleted-users.sql`). Clerk can deliver events late and out of order, so after `user.deleted` removes the `users` row, a delayed `user.created` or `user.updated` must not insert it again. Clerk ids are never reused, so a tombstone is kept forever.
 
@@ -215,9 +215,11 @@ erDiagram
 `id`, `user_id`, `data jsonb` (the full schema.org `Recipe`, stored as-is), plus extracted columns for lists and filters: `name`, `language`, `source_url`, `origin` (`own`, `web` or `api`), `favorite`, `image_url`, `image_public_id` (Cloudinary), `prep_minutes`, `cook_minutes`, `total_minutes`, `derived_from_recipe_id` (nullable, `ON DELETE SET NULL`), `derived_from_share_id` (nullable, FK to `recipe_shares`, `ON DELETE SET NULL`), timestamps. The two `derived_from_*` columns live on the **recipient's own copy**, so recording where a copy came from only ever writes to a row the recipient owns.
 Constraint: unique `(user_id, source_url)` where `source_url` is not null, so the same URL is detected as a duplicate per user.
 Nutrition is stored in `data.nutrition` (`NutritionInformation`).
+**Implemented in 0.0.8** (`lib/db/schema.ts`, migration `drizzle/0003_create-recipes.sql`): `id`, `user_id` (FK to `users`, `ON DELETE CASCADE`), `data jsonb` (typed with `schema-dts`), `name`, `language` (`en` or `bg`, one per recipe), `prep_minutes`, `cook_minutes`, `total_minutes` (prep plus cook), `created_at`, `updated_at`, and an index on `(user_id, created_at)` for the list. The other columns (`source_url`, `origin`, `favorite`, `image_*`, `derived_from_*`) are added by the feature that needs each one.
 
 **`recipe_ingredients`** — parsed ingredients.
 `recipe_id`, `position`, `original_text`, `ingredient_id` (nullable if unmatched), `name`, `quantity`, `unit`, `optional`. Needed because schema.org `recipeIngredient` is free text such as `"2 cups flour, sifted"`, which cannot be matched against a pantry. **This table is the key to "What can I have for dinner?".**
+**Implemented in 0.0.8 (first part):** only `recipe_id` (FK, `ON DELETE CASCADE`), `position` and `original_text`, with the primary key `(recipe_id, position)`. Ingredients are free text for now; `ingredient_id`, `name`, `quantity`, `unit` and `optional` arrive with the ingredient dictionary and the dinner search.
 
 **`recipe_equipment`** — `recipe_id`, `equipment_id`. Filled from the schema.org `tool` field when present, otherwise inferred from instruction text ("preheat the oven"), and editable by the user.
 
@@ -272,12 +274,12 @@ Webhook routes are public in `proxy.ts`: it only gates page navigation, and API 
 - `user.created` and `user.updated` upsert the `users` row by `clerk_user_id` (one `INSERT ... ON CONFLICT DO UPDATE`, so retries and races are safe). `user.deleted` deletes it. Other events get `200` and are ignored. A payload that fails Zod validation (including one with no email address) gets `400`.
 - **Out-of-order events:** Clerk can deliver events late. `user.deleted` records a tombstone in `deleted_users` and deletes the row in one transaction; `user.created` and `user.updated` check the tombstone first and write nothing (still `200`, so Clerk stops retrying) when the user was deleted. All three paths take a per-user Postgres advisory lock (`pg_advisory_xact_lock`) inside the transaction, so a delete and a delayed update that arrive together are serialized. **Stale events:** `users.clerk_updated_at` stores Clerk's `updated_at` of the snapshot the row came from, and the upsert only updates when the incoming snapshot is newer (`ON CONFLICT ... DO UPDATE ... WHERE clerk_updated_at < incoming`, inside the locked transaction), so an older `user.updated`, a late `user.created` or a retry never overwrites fresher email or name data. Equal timestamps (a retry of the same event) change nothing. `updated_at` stays our own write time.
 - The payload is read by `lib/users/clerk-user.ts` (the primary email address, else the first one) and written by `lib/users/user-store.ts`.
-- **Fallback:** `getOrCreateCurrentUser()` (`lib/users/current-user.ts`) returns the signed-in user's row and creates it from the Clerk session if the webhook has not delivered it. The creation is insert-only (`insertUserIfMissing`, `ON CONFLICT DO NOTHING`, then it returns the stored row), so it never overwrites a newer row that a webhook stored between the fallback's lookup and its insert; it also returns `null` for a deleted user. It is meant to cover local development, where Clerk cannot reach `localhost`, and users who signed up before the webhook was registered. **Planned:** nothing calls it yet, so until the first feature that needs the signed-in user's row uses it (M3), signing in creates no row and the `users` table stays empty without webhook delivery.
+- **Fallback:** `getOrCreateCurrentUser()` (`lib/users/current-user.ts`) returns the signed-in user's row and creates it from the Clerk session if the webhook has not delivered it. The creation is insert-only (`insertUserIfMissing`, `ON CONFLICT DO NOTHING`, then it returns the stored row), so it never overwrites a newer row that a webhook stored between the fallback's lookup and its insert; it also returns `null` for a deleted user. It is meant to cover local development, where Clerk cannot reach `localhost`, and users who signed up before the webhook was registered. Since 0.0.8 it is used through `requireCurrentUser()` (`lib/users/require-user.ts`), which the recipe pages and the add-recipe action call, so a user's row is created the first time they open a recipes page, with or without webhook delivery. Signing in alone creates no row.
 - **Open: register the endpoint after the first deploy.** In the Clerk dashboard, **Developer → Webhooks**, add `https://<your-domain>/api/webhooks/clerk`, subscribe to `user.created`, `user.updated` and `user.deleted`, copy the signing secret into `CLERK_WEBHOOK_SIGNING_SECRET` (in Vercel and in `.env.local`), and send a test event. Real delivery is untested until then; the handler is covered by unit tests with a mocked signature check.
 
 Full rules: [.github/instructions/security.instructions.md](../.github/instructions/security.instructions.md) and [routes.instructions.md](../.github/instructions/routes.instructions.md).
 
-## 8. Key flows (Planned)
+## 8. Key flows (adding a recipe by hand Implemented in 0.0.8; the rest Planned)
 
 ### 8.1 URL importer
 
@@ -331,6 +333,17 @@ Nutrition is stored in the schema.org `nutrition` field so it stays standard. Im
 ### 8.7 Images
 
 Uploads and imported images go to Cloudinary through signed server-side uploads, with type and size validation. The recipe row stores the URL and the Cloudinary public id. Images are shown with `next/image`, and the Cloudinary host is allowed in `next.config.ts`. Cloudinary's free plan uses a shared monthly credit pool for storage, bandwidth and transformations _(unverified; check the Cloudinary billing page)_.
+
+### 8.8 Adding a recipe by hand (Implemented in 0.0.8)
+
+1. `/recipes/new` renders `RecipeForm` (a Client Component using `useActionState`; the server action is passed in as a prop). Ingredient and step rows are added and removed in the browser (`RecipeRowFields`); blank rows are dropped on the server. The browser's own validation is off (`noValidate`) so errors come back in the page language.
+2. `createRecipeAction` (`app/[locale]/recipes/new/actions.ts`) runs in this order: `requireCurrentUser()` (authenticate; creates the `users` row if needed), read the form (`readRecipeForm`), validate with Zod (`validateRecipeForm`), `createRecipe` (one transaction: the `recipes` row, whose `data` is the schema.org JSON-LD from `buildRecipeJsonLd`, then the `recipe_ingredients` rows), `revalidatePath`, `redirect` to `/<locale>/recipes/<id>`. The owner is always the signed-in user; nothing about the owner comes from the form. The page language comes from a hidden field and is checked against the supported locales.
+3. A rejected form returns `{ errors, formError, values, attempt }`: one error code per field (`required`, `tooLong` or `invalid`, shown as a translated message), the typed text, and a counter that remounts the fields so they are filled in again. A failed save returns `formError: 'saveFailed'` and logs nothing, because an error can contain the recipe text.
+4. Limits (`lib/recipes/recipe-input.ts`): name 200 characters, 100 ingredients of 300 characters, 100 steps of 2,000 characters, times 0 to 10,080 minutes, servings 1 to 1,000.
+5. Reading: `/recipes` lists the user's recipes, newest first, 20 per page (`listRecipes(userId, page)`, `RECIPE_PAGE_SIZE`). The page number comes from `?page=` and is parsed by `parsePage`, which accepts only whole numbers from 1 to `MAX_PAGE` (9999) and gives page 1 for anything else. `listRecipes` offers no next page after `MAX_PAGE`, so a link never points at a page that is refused (the limit is far beyond a personal library). The query asks for one row more than the page holds; that extra row only tells whether a next page exists, so there is no count query. The order is `created_at` then `id`, so recipes created at the same moment never move between pages. The list shows Previous and Next links only when there is another page, and a page past the end says so and links back; `/recipes/[id]` shows one (`getRecipe`). Every query is scoped by the user's id. An id that is not a UUID, a missing recipe and another user's recipe all give a 404, so the app never reveals that a recipe exists. The steps and the yield are read back from the stored JSON-LD and validated, not trusted.
+6. Both pages are async Server Components inside `<Suspense>` (they read the signed-in user, which Cache Components needs at request time). Logic lives in `lib/recipes/` and `lib/users/`; the wrappers are thin and are covered by end-to-end tests later.
+
+**Not built yet:** editing a recipe, favorites, images (Cloudinary), search and filters, servings scaling, and the ingredient dictionary. The form covers the basic schema.org fields only.
 
 ## 9. External services
 
@@ -389,7 +402,7 @@ Rejected: Edamam Meal Planner (meal planning is out of scope) and Edamam Recipe 
 - **Fonts:** Rubik for headings (`font-heading`, applied to `h1` to `h4`) and Nunito Sans for body text (`font-sans`). Both load the `latin` and `cyrillic` subsets, which Bulgarian needs.
 - **Dark mode:** `next-themes` toggles a `dark` class on `<html>` (default: system). `ThemeToggle` renders both icons and lets CSS show one, so server and client HTML match.
 - **App shell:** `SiteHeader` (logo, main navigation, language switcher, theme toggle, sign-in controls, a slide-in `MobileNav` below `md`), `SiteFooter`, a skip-to-content link, and a single `<main id="main-content">` in the root layout. Navigation links (Home, Recipes, My Kitchen, Friends, Help) mark the current page with `aria-current`. `NavLinks` reads the path with `usePathname`, so it sits inside a `Suspense` boundary (with `cacheComponents` on, `usePathname` can suspend on routes with dynamic params).
-- **Pages:** the home page (hero with the "What can I have for dinner?" action, three feature cards) and placeholder pages for `/recipes`, `/kitchen`, `/friends`, `/help` and `/dinner` built from `PlaceholderPage` and `ComingSoon`. Sign-in and sign-up pages come with Clerk (section 7.1).
+- **Pages:** the home page (hero with the "What can I have for dinner?" action, three feature cards) placeholder pages for `/kitchen`, `/friends`, `/help` and `/dinner` built from `PlaceholderPage` and `ComingSoon`, and the real recipe pages (`/recipes`, `/recipes/new`, `/recipes/[id]`, section 8.8). Sign-in and sign-up pages come with Clerk (section 7.1).
 - Mobile first, WCAG 2.1 AA, rounded shapes (`--radius: 0.875rem`), food photography first (photos arrive with recipes in M3; gradient blocks stand in until then).
 - The help center is a content area with its own layout (sidebar, search, guides) built in milestone M10.
 - Component rules: [.github/instructions/components.instructions.md](../.github/instructions/components.instructions.md).

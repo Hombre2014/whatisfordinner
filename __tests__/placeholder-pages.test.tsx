@@ -4,12 +4,10 @@ import DinnerPage from '@/app/[locale]/dinner/page';
 import FriendsPage from '@/app/[locale]/friends/page';
 import HelpPage from '@/app/[locale]/help/page';
 import KitchenPage from '@/app/[locale]/kitchen/page';
-import RecipesPage from '@/app/[locale]/recipes/page';
 import { renderWithIntl } from './render-with-intl';
 
 describe('Placeholder pages', () => {
   it.each([
-    ['Recipes', RecipesPage],
     ['My Kitchen', KitchenPage],
     ['Friends', FriendsPage],
     ['Help', HelpPage],
