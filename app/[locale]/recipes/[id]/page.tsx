@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
 import { RecipeDetailContent } from '@/components/recipes/RecipeDetailContent';
 import { RecipePageSkeleton } from '@/components/recipes/RecipePageSkeleton';
+import { deleteRecipeAction, setFavoriteAction } from '../actions';
 
 // The title is generic: reading the recipe name would need the signed-in user
 // here too, and the page itself already loads it.
@@ -18,7 +19,11 @@ export default function RecipePage({
 }) {
   return (
     <Suspense fallback={<RecipePageSkeleton />}>
-      <RecipeDetailContent params={params} />
+      <RecipeDetailContent
+        params={params}
+        favoriteAction={setFavoriteAction}
+        deleteAction={deleteRecipeAction}
+      />
     </Suspense>
   );
 }

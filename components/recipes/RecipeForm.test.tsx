@@ -6,6 +6,7 @@ import {
   EMPTY_RECIPE_FORM_STATE,
   type RecipeFormState,
 } from '@/lib/recipes/recipe-form-state';
+import { EMPTY_RECIPE_FORM_VALUES } from '@/lib/recipes/recipe-input';
 import { RecipeForm } from './RecipeForm';
 
 const failed = (changes: Partial<RecipeFormState>): RecipeFormState => ({
@@ -104,6 +105,7 @@ describe('RecipeForm', () => {
       failed({
         errors: { servings: 'invalid' },
         values: {
+          ...EMPTY_RECIPE_FORM_VALUES,
           name: 'Tomato soup',
           language: 'bg',
           ingredients: ['4 tomatoes', '1 onion'],
@@ -185,6 +187,226 @@ describe('RecipeForm', () => {
     expect(data.get('name')).toBe('Soup');
     expect(data.getAll('ingredients')).toEqual(['salt']);
     expect(data.get('locale')).toBe('en');
+  });
+
+  describe('editing a recipe', () => {
+    const recipe = {
+      id: 'r-1',
+      values: {
+        ...EMPTY_RECIPE_FORM_VALUES,
+        name: 'Tomato soup',
+        language: 'bg',
+        description: 'A soup.',
+        ingredients: ['4 tomatoes', '1 onion'],
+        steps: ['Chop.'],
+        prepMinutes: '10',
+        servings: '4',
+        diets: ['VeganDiet'],
+        calories: '250',
+        sourceUrl: 'https://example.com/soup',
+      },
+    };
+
+    it('says it is the edit form and links back to the recipe', () => {
+      renderWithIntl(<RecipeForm action={vi.fn()} recipe={recipe} />);
+
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Edit recipe' })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Save changes' })
+      ).toBeEnabled();
+      expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
+        'href',
+        '/en/recipes/r-1'
+      );
+    });
+
+    it('starts with the stored values, and opens the sections that have some', () => {
+      renderWithIntl(<RecipeForm action={vi.fn()} recipe={recipe} />);
+
+      expect(screen.getByLabelText('Name')).toHaveValue('Tomato soup');
+      expect(screen.getByLabelText('Description')).toHaveValue('A soup.');
+      expect(screen.getByLabelText('Recipe language')).toHaveValue('bg');
+      expect(screen.getByLabelText('Ingredient 2')).toHaveValue('1 onion');
+      expect(screen.getByLabelText('Step 1')).toHaveValue('Chop.');
+      expect(screen.getByLabelText('Prep time (minutes)')).toHaveValue(10);
+      expect(screen.getByLabelText('Servings')).toHaveValue(4);
+      expect(screen.getByRole('checkbox', { name: 'Vegan' })).toBeChecked();
+      expect(screen.getByLabelText('Calories (kcal)')).toHaveValue(250);
+      for (const title of ['Diet', 'Nutrition', 'Source']) {
+        expect(
+          screen.getByText(title, { selector: 'summary' }).closest('details')
+        ).toHaveAttribute('open');
+      }
+    });
+
+    it('sends the changes, with the page language', async () => {
+      const user = userEvent.setup();
+      const action = vi.fn(async () => failed({}));
+      renderWithIntl(<RecipeForm action={action} recipe={recipe} />);
+
+      await user.clear(screen.getByLabelText('Name'));
+      await user.type(screen.getByLabelText('Name'), 'Better soup');
+      await user.click(screen.getByRole('checkbox', { name: 'Vegan' }));
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+      await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+      const data = (action.mock.calls[0] as unknown as [unknown, FormData])[1];
+      expect(data.get('name')).toBe('Better soup');
+      expect(data.getAll('diets')).toEqual([]);
+      expect(data.getAll('ingredients')).toEqual(['4 tomatoes', '1 onion']);
+      expect(data.get('locale')).toBe('en');
+    });
+
+    it('shows the Bulgarian texts', () => {
+      renderWithIntl(<RecipeForm action={vi.fn()} recipe={recipe} />, 'bg');
+
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Редактирай рецептата' })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Запази промените' })
+      ).toBeEnabled();
+    });
+  });
+
+  describe('optional fields', () => {
+    const section = (title: string) =>
+      screen.getByText(title, { selector: 'summary' }).closest('details')!;
+
+    it('offers the basic extras and three folded sections', () => {
+      renderWithIntl(<RecipeForm action={vi.fn()} />);
+
+      for (const label of ['Description', 'Category', 'Cuisine', 'Keywords']) {
+        expect(screen.getByLabelText(label)).toBeInTheDocument();
+      }
+      for (const title of ['Diet', 'Nutrition', 'Source']) {
+        expect(section(title)).not.toHaveAttribute('open');
+      }
+      expect(screen.getByLabelText('Description').tagName).toBe('TEXTAREA');
+      expect(screen.getByLabelText('Category')).toHaveAccessibleDescription(
+        'For example Dinner or Dessert.'
+      );
+    });
+
+    it('offers every diet and every nutrition fact', () => {
+      renderWithIntl(<RecipeForm action={vi.fn()} />);
+
+      expect(screen.getAllByRole('checkbox')).toHaveLength(11);
+      expect(screen.getByRole('checkbox', { name: 'Vegan' })).not.toBeChecked();
+      for (const label of [
+        'Calories (kcal)',
+        'Protein (g)',
+        'Carbohydrates (g)',
+        'Fat (g)',
+        'Saturated fat (g)',
+        'Fiber (g)',
+        'Sugar (g)',
+        'Sodium (mg)',
+      ]) {
+        expect(screen.getByLabelText(label)).toHaveAttribute('type', 'number');
+      }
+      expect(
+        screen.getByLabelText('Link to the original recipe')
+      ).toHaveAttribute('type', 'url');
+    });
+
+    it('submits the folded fields too', async () => {
+      const user = userEvent.setup();
+      const action = vi.fn(async () => failed({}));
+      renderWithIntl(<RecipeForm action={action} />);
+
+      await user.type(screen.getByLabelText('Name'), 'Soup');
+      await user.type(screen.getByLabelText('Description'), 'A soup.');
+      await user.type(screen.getByLabelText('Category'), 'Dinner');
+      await user.type(screen.getByLabelText('Cuisine'), 'Bulgarian');
+      await user.type(screen.getByLabelText('Keywords'), 'soup, easy');
+      await user.click(screen.getByRole('checkbox', { name: 'Vegan' }));
+      await user.click(screen.getByRole('checkbox', { name: 'Halal' }));
+      await user.type(screen.getByLabelText('Calories (kcal)'), '250');
+      await user.type(screen.getByLabelText('Protein (g)'), '12.5');
+      await user.type(
+        screen.getByLabelText('Link to the original recipe'),
+        'https://example.com/soup'
+      );
+      await user.click(screen.getByRole('button', { name: 'Save recipe' }));
+
+      await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+      const data = (action.mock.calls[0] as unknown as [unknown, FormData])[1];
+      expect(data.get('description')).toBe('A soup.');
+      expect(data.get('category')).toBe('Dinner');
+      expect(data.get('cuisine')).toBe('Bulgarian');
+      expect(data.get('keywords')).toBe('soup, easy');
+      expect(data.getAll('diets')).toEqual(['VeganDiet', 'HalalDiet']);
+      expect(data.get('calories')).toBe('250');
+      expect(data.get('protein')).toBe('12.5');
+      expect(data.get('sourceUrl')).toBe('https://example.com/soup');
+    });
+
+    it('opens a section that has values, and fills it in again', async () => {
+      const user = userEvent.setup();
+      const action = vi.fn(async () =>
+        failed({
+          errors: { name: 'required' },
+          values: {
+            ...EMPTY_RECIPE_FORM_VALUES,
+            diets: ['KosherDiet'],
+            fat: '3.5',
+            sourceUrl: 'https://example.com',
+          },
+        })
+      );
+      renderWithIntl(<RecipeForm action={action} />);
+
+      await user.click(screen.getByRole('button', { name: 'Save recipe' }));
+
+      await waitFor(() => expect(section('Diet')).toHaveAttribute('open'));
+      expect(section('Nutrition')).toHaveAttribute('open');
+      expect(section('Source')).toHaveAttribute('open');
+      expect(screen.getByRole('checkbox', { name: 'Kosher' })).toBeChecked();
+      expect(screen.getByRole('checkbox', { name: 'Vegan' })).not.toBeChecked();
+      expect(screen.getByLabelText('Fat (g)')).toHaveValue(3.5);
+      expect(screen.getByLabelText('Link to the original recipe')).toHaveValue(
+        'https://example.com'
+      );
+    });
+
+    it('opens a folded section that holds an error, so it is seen', async () => {
+      const user = userEvent.setup();
+      const action = vi.fn(async () =>
+        failed({
+          errors: { sodium: 'invalid', sourceUrl: 'invalid', diets: 'invalid' },
+        })
+      );
+      renderWithIntl(<RecipeForm action={action} />);
+
+      await user.click(screen.getByRole('button', { name: 'Save recipe' }));
+
+      expect(await screen.findAllByRole('alert')).toHaveLength(3);
+      for (const title of ['Diet', 'Nutrition', 'Source']) {
+        expect(section(title)).toHaveAttribute('open');
+      }
+      expect(screen.getByLabelText('Sodium (mg)')).toBeInvalid();
+      expect(
+        screen.getByLabelText('Link to the original recipe')
+      ).toHaveAccessibleDescription(
+        'A web address that starts with http:// or https://. This value is not valid.'
+      );
+    });
+
+    it('shows the Bulgarian labels', () => {
+      renderWithIntl(<RecipeForm action={vi.fn()} />, 'bg');
+
+      expect(screen.getByLabelText('Описание')).toBeInTheDocument();
+      expect(
+        screen.getByRole('checkbox', { name: 'Веган' })
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText('Калории (ккал)')).toBeInTheDocument();
+      expect(
+        screen.getByText('Източник', { selector: 'summary' })
+      ).toBeInTheDocument();
+    });
   });
 
   it('tells assistive technology that only the name is required', () => {

@@ -1,27 +1,83 @@
 import { useTranslations } from 'next-intl';
+import { Button } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
+import {
+  NUTRITION_FIELDS,
+  type NutritionField,
+} from '@/lib/recipes/recipe-input';
 import { readRecipeDetails } from '@/lib/recipes/recipe-json-ld';
 import type { RecipeWithIngredients } from '@/lib/recipes/recipe-store';
+import { DeleteRecipeButton } from './DeleteRecipeButton';
+import { FavoriteButton } from './FavoriteButton';
 
-/** One recipe: its facts, the ingredient lines and the steps. */
+type RecipeDetailProps = RecipeWithIngredients & {
+  /** Server actions, passed in so tests can fake them. */
+  favoriteAction: (formData: FormData) => void | Promise<void>;
+  deleteAction: (formData: FormData) => void | Promise<void>;
+};
+
+/** The unit message for each nutrition fact. */
+const NUTRITION_UNITS = {
+  calories: 'kilocalories',
+  protein: 'grams',
+  carbohydrates: 'grams',
+  fat: 'grams',
+  saturatedFat: 'grams',
+  fiber: 'grams',
+  sugar: 'grams',
+  sodium: 'milligrams',
+} as const satisfies Record<NutritionField, string>;
+
+/** The site name of a link, for its text. The link was validated as a URL. */
+const siteName = (url: string) => new URL(url).hostname.replace(/^www\./, '');
+
+/** One recipe: its facts, the ingredient lines, the steps and the extras. */
 export const RecipeDetail = ({
   recipe,
   ingredients,
-}: RecipeWithIngredients) => {
+  favoriteAction,
+  deleteAction,
+}: RecipeDetailProps) => {
   const t = useTranslations('Recipes.detail');
   const tList = useTranslations('Recipes.list');
   const tNames = useTranslations('Recipes.languageNames');
-  const { steps, servings } = readRecipeDetails(recipe.data);
+  const tDiets = useTranslations('Recipes.diets');
+  const {
+    steps,
+    servings,
+    description,
+    category,
+    cuisine,
+    keywords,
+    diets,
+    nutrition,
+    sourceUrl,
+  } = readRecipeDetails(recipe.data);
 
   const minutes = (value: number | null) =>
     value === null ? null : tList('minutes', { count: value });
   const facts = [
     { label: t('language'), value: tNames(recipe.language) },
+    { label: t('category'), value: category },
+    { label: t('cuisine'), value: cuisine },
     { label: t('prepTime'), value: minutes(recipe.prepMinutes) },
     { label: t('cookTime'), value: minutes(recipe.cookMinutes) },
     { label: t('totalTime'), value: minutes(recipe.totalMinutes) },
     { label: t('servings'), value: servings },
   ].filter(fact => fact.value !== null);
+
+  const nutritionFacts = NUTRITION_FIELDS.flatMap(field => {
+    const value = nutrition[field];
+    return value === null
+      ? []
+      : [
+          {
+            field,
+            label: t(`nutrition.${field}`),
+            value: t(NUTRITION_UNITS[field], { value }),
+          },
+        ];
+  });
 
   return (
     <article className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
@@ -31,7 +87,31 @@ export const RecipeDetail = ({
       >
         {t('back')}
       </Link>
-      <h1 className="mt-4 text-3xl font-bold">{recipe.name}</h1>
+      <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
+        <h1 className="text-3xl font-bold">{recipe.name}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <FavoriteButton
+            action={favoriteAction}
+            recipeId={recipe.id}
+            recipeName={recipe.name}
+            isFavorite={recipe.isFavorite}
+            showText
+          />
+          <Button asChild variant="outline">
+            <Link href={`/recipes/${recipe.id}/edit`}>{t('edit')}</Link>
+          </Button>
+          <DeleteRecipeButton
+            action={deleteAction}
+            recipeId={recipe.id}
+            recipeName={recipe.name}
+          />
+        </div>
+      </div>
+      {description && (
+        <p className="mt-3 whitespace-pre-line text-muted-foreground">
+          {description}
+        </p>
+      )}
 
       <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3">
         {facts.map(fact => (
@@ -43,6 +123,48 @@ export const RecipeDetail = ({
           </div>
         ))}
       </dl>
+
+      {diets.length > 0 && (
+        <section aria-labelledby="diets-heading" className="mt-6">
+          <h2
+            id="diets-heading"
+            className="text-xs font-bold tracking-wide text-muted-foreground uppercase"
+          >
+            {t('dietHeading')}
+          </h2>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {diets.map(diet => (
+              <li
+                key={diet}
+                className="rounded-full bg-secondary px-3 py-1 text-sm text-secondary-foreground"
+              >
+                {tDiets(diet)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {keywords.length > 0 && (
+        <section aria-labelledby="keywords-heading" className="mt-4">
+          <h2
+            id="keywords-heading"
+            className="text-xs font-bold tracking-wide text-muted-foreground uppercase"
+          >
+            {t('keywords')}
+          </h2>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {keywords.map(keyword => (
+              <li
+                key={keyword}
+                className="rounded-full border px-3 py-1 text-sm"
+              >
+                {keyword}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="mt-10">
         <h2 className="text-xl font-bold">{t('ingredients')}</h2>
@@ -63,6 +185,35 @@ export const RecipeDetail = ({
           ))}
         </ol>
       </section>
+
+      {nutritionFacts.length > 0 && (
+        <section className="mt-10">
+          <h2 className="text-xl font-bold">{t('nutritionHeading')}</h2>
+          <dl className="mt-3 grid grid-cols-2 gap-x-8 gap-y-2 sm:grid-cols-4">
+            {nutritionFacts.map(fact => (
+              <div key={fact.field}>
+                <dt className="text-sm text-muted-foreground">{fact.label}</dt>
+                <dd className="font-medium">{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+
+      {sourceUrl && (
+        <p className="mt-10 text-sm">
+          <span className="font-bold">{t('source')}: </span>
+          {/* An outside site, so a plain link; the URL is a validated web link. */}
+          <a
+            href={sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
+            {t('sourceLink', { site: siteName(sourceUrl) })}
+          </a>
+        </p>
+      )}
     </article>
   );
 };

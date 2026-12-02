@@ -12,12 +12,22 @@ import { RecipeDetail } from './RecipeDetail';
  */
 export const RecipeDetailContent = async ({
   params,
+  favoriteAction,
+  deleteAction,
 }: {
   params: Promise<{ id: string }>;
+  favoriteAction: (formData: FormData) => void | Promise<void>;
+  deleteAction: (formData: FormData) => void | Promise<void>;
 }) => {
   const { id } = await params;
   const user = await requireCurrentUser();
   const found = await getRecipe(user.id, id);
   if (!found) notFound();
-  return <RecipeDetail {...found} />;
+  return (
+    <RecipeDetail
+      {...found}
+      favoriteAction={favoriteAction}
+      deleteAction={deleteAction}
+    />
+  );
 };

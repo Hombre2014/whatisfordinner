@@ -51,8 +51,8 @@ Status: **draft for review.** Technical details (architecture, data model, APIs)
 - [ ] **Add by URL:** the server reads the page's schema.org JSON-LD and imports the recipe, including a local copy of the main image. (M4)
   - [ ] Duplicate URLs are detected.
   - [ ] When a site blocks the server, the user can paste the page HTML instead.
-- [ ] **Add manually:** a form covering all fields of the schema.org `Recipe` type, with sensible grouping so it is not overwhelming (basics, ingredients, steps, times, nutrition, media). (M3; the add form with name, language, times, servings, ingredients and steps is done in v0.0.8, the rest and editing follow in v0.0.9)
-- [ ] Favorites, search, and filters (time, diet, cuisine, equipment, ingredients). (M3)
+- [ ] **Add manually:** a form covering all fields of the schema.org `Recipe` type, with sensible grouping so it is not overwhelming (basics, ingredients, steps, times, nutrition, media). (M3; the add and edit forms with every field except media are done in v0.0.8 and v0.0.9; the images come with the Cloudinary upload)
+- [ ] Favorites, search, and filters (time, diet, cuisine, equipment, ingredients). (M3; favorites and the favorites filter are done in v0.0.9, search and the other filters follow)
 - [ ] A rich recipe page: large photo, ingredient list with servings scaling, numbered steps, times, nutrition, and source link. Video is a later feature. (M3)
 - [ ] Nutrition for each recipe (imported, or calculated from ingredients). (M9)
 
@@ -145,13 +145,14 @@ Each milestone is small enough to review and merge on its own. After a merge, th
 - [x] `.env.example` (Clerk keys in v0.0.6, database and webhook variables in v0.0.7)
 - [x] Bulgarian spell-check dictionary (`@cspell/dict-bg-bg`) installed and configured (v0.0.5)
 
-### M3: Recipe library (manual) (in progress, split over v0.0.8 and v0.0.9)
+### M3: Recipe library (manual) (in progress: v0.0.8 and v0.0.9 are done, the image upload remains)
 
 - [x] Wire the first-sign-in fallback (`getOrCreateCurrentUser()`) into the first handler or page that needs the signed-in user's `users` row (v0.0.8: `requireCurrentUser()` in the recipe pages and the add-recipe action)
 - [x] Recipes and ingredients tables (v0.0.8: ingredients as free text; the dictionary columns come with M5 and M7)
-- [ ] Manual add and edit form (schema.org `Recipe`) (the add form with the basic fields is done in v0.0.8; the edit form and the other fields follow in v0.0.9)
+- [x] Manual add and edit form (schema.org `Recipe`) (v0.0.8: the add form; v0.0.9: the edit form and the extra fields, which are description, category, cuisine, keywords, diets, nutrition and the source link; images come with the Cloudinary item below)
 - [x] List and detail pages (v0.0.8; the rich recipe page with photo and servings scaling follows)
-- [ ] Favorites
+- [x] Favorites (v0.0.9: `is_favorite`, the heart on cards and the detail page, the favorites-only filter)
+- [x] Delete a recipe, with a confirmation dialog (v0.0.9)
 - [ ] Cloudinary image upload
 
 ### M4: URL importer

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeRecipeInput } from '@/__tests__/recipe-fixtures';
 import { EMPTY_RECIPE_FORM_STATE } from '@/lib/recipes/recipe-form-state';
 
 const mocks = vi.hoisted(() => ({
@@ -57,20 +58,53 @@ describe('createRecipeAction', () => {
       createRecipeAction(EMPTY_RECIPE_FORM_STATE, formData({ locale: 'bg' }))
     ).rejects.toThrow('NEXT_REDIRECT');
 
-    expect(mocks.createRecipe).toHaveBeenCalledWith('user-1', {
-      name: 'Tomato soup',
-      language: 'en',
-      ingredients: ['4 tomatoes', '1 onion'],
-      steps: ['Chop.', 'Simmer.'],
-      prepMinutes: 10,
-      cookMinutes: 20,
-      servings: 4,
-    });
+    expect(mocks.createRecipe).toHaveBeenCalledWith(
+      'user-1',
+      makeRecipeInput({ steps: ['Chop.', 'Simmer.'] })
+    );
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/bg/recipes');
     expect(mocks.redirect).toHaveBeenCalledWith({
       href: '/recipes/recipe-1',
       locale: 'bg',
     });
+  });
+
+  it('passes the optional facts on, cleaned up', async () => {
+    await expect(
+      createRecipeAction(
+        EMPTY_RECIPE_FORM_STATE,
+        formData({
+          description: 'A soup.',
+          keywords: 'soup, easy',
+          diets: ['VeganDiet', 'KosherDiet'],
+          calories: '250',
+          sourceUrl: 'https://example.com/soup',
+        })
+      )
+    ).rejects.toThrow('NEXT_REDIRECT');
+
+    expect(mocks.createRecipe).toHaveBeenCalledWith(
+      'user-1',
+      makeRecipeInput({
+        steps: ['Chop.', 'Simmer.'],
+        description: 'A soup.',
+        keywords: ['soup', 'easy'],
+        diets: ['VeganDiet', 'KosherDiet'],
+        calories: 250,
+        sourceUrl: 'https://example.com/soup',
+      })
+    );
+  });
+
+  it('refuses a link that is not a web link and saves nothing', async () => {
+    const result = await createRecipeAction(
+      EMPTY_RECIPE_FORM_STATE,
+      formData({ sourceUrl: 'javascript:alert(1)' })
+    );
+
+    expect(result.errors).toEqual({ sourceUrl: 'invalid' });
+    expect(result.values.sourceUrl).toBe('javascript:alert(1)');
+    expect(mocks.createRecipe).not.toHaveBeenCalled();
   });
 
   it('takes the owner from the session, never from the form', async () => {

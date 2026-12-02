@@ -3,7 +3,6 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { useActionState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   NativeSelect,
@@ -15,8 +14,15 @@ import {
   EMPTY_RECIPE_FORM_STATE,
   type RecipeFormState,
 } from '@/lib/recipes/recipe-form-state';
-import type { RecipeField } from '@/lib/recipes/recipe-input';
+import {
+  NUTRITION_FIELDS,
+  type RecipeField,
+  type RecipeFormValues,
+} from '@/lib/recipes/recipe-input';
+import { RecipeDietFields } from './RecipeDietFields';
+import { RecipeFormSection } from './RecipeFormSection';
 import { RecipeRowFields } from './RecipeRowFields';
+import { RecipeTextField } from './RecipeTextField';
 
 type RecipeFormProps = {
   /** The server action that saves the recipe (passed in so tests can fake it). */
@@ -24,14 +30,19 @@ type RecipeFormProps = {
     previous: RecipeFormState,
     formData: FormData
   ) => Promise<RecipeFormState>;
+  /** The recipe being edited, for the edit form. Leave out to add a recipe. */
+  recipe?: { id: string; values: RecipeFormValues };
 };
 
-/** The "add a recipe" form. The server checks everything again. */
-export const RecipeForm = ({ action }: RecipeFormProps) => {
-  const [state, formAction, pending] = useActionState(
-    action,
-    EMPTY_RECIPE_FORM_STATE
-  );
+/**
+ * The form to add a recipe, or to edit one when `recipe` is given. The server
+ * checks everything again.
+ */
+export const RecipeForm = ({ action, recipe }: RecipeFormProps) => {
+  const [state, formAction, pending] = useActionState(action, {
+    ...EMPTY_RECIPE_FORM_STATE,
+    values: recipe?.values ?? EMPTY_RECIPE_FORM_STATE.values,
+  });
 
   return (
     <form
@@ -42,7 +53,12 @@ export const RecipeForm = ({ action }: RecipeFormProps) => {
       className="mx-auto max-w-3xl px-4 py-10 sm:px-6"
     >
       {/* Remounted on every submit, so the fields are filled in again. */}
-      <RecipeFormFields key={state.attempt} state={state} pending={pending} />
+      <RecipeFormFields
+        key={state.attempt}
+        state={state}
+        pending={pending}
+        recipeId={recipe?.id}
+      />
     </form>
   );
 };
@@ -50,47 +66,44 @@ export const RecipeForm = ({ action }: RecipeFormProps) => {
 const RecipeFormFields = ({
   state,
   pending,
+  recipeId,
 }: {
   state: RecipeFormState;
   pending: boolean;
+  recipeId?: string;
 }) => {
   const t = useTranslations('Recipes.form');
   const tNames = useTranslations('Recipes.languageNames');
+  const tDiets = useTranslations('Recipes.diets');
   const locale = useLocale();
   const { values, errors } = state;
+  const isEdit = recipeId !== undefined;
+  const saveLabel = t(isEdit ? 'saveChanges' : 'save');
 
   const errorText = (field: RecipeField) => {
     const error = errors[field];
     return error ? t(`errors.${error}`) : undefined;
   };
 
-  const numberField = (
+  const timeField = (
     field: 'prepMinutes' | 'cookMinutes' | 'servings',
     label: string
   ) => (
-    <div className="space-y-2">
-      <Label htmlFor={field}>{label}</Label>
-      <Input
-        id={field}
-        name={field}
-        type="number"
-        inputMode="numeric"
-        min={field === 'servings' ? 1 : 0}
-        step={1}
-        defaultValue={values[field]}
-        aria-invalid={errors[field] ? true : undefined}
-        aria-describedby={errors[field] ? `${field}-error` : undefined}
-      />
-      {errors[field] && (
-        <p
-          id={`${field}-error`}
-          role="alert"
-          className="text-sm text-destructive"
-        >
-          {errorText(field)}
-        </p>
-      )}
-    </div>
+    <RecipeTextField
+      name={field}
+      label={label}
+      type="number"
+      min={field === 'servings' ? 1 : 0}
+      step={1}
+      defaultValue={values[field]}
+      error={errorText(field)}
+    />
+  );
+
+  // A folded section opens when it holds something, so an error is never
+  // hidden and an edited recipe shows what it has.
+  const nutritionUsed = NUTRITION_FIELDS.some(
+    field => values[field].trim() !== '' || errors[field]
   );
 
   return (
@@ -101,8 +114,12 @@ const RecipeFormFields = ({
       <input type="hidden" name="locale" value={locale} />
 
       <div>
-        <h1 className="text-3xl font-bold">{t('heading')}</h1>
-        <p className="mt-2 text-muted-foreground">{t('intro')}</p>
+        <h1 className="text-3xl font-bold">
+          {isEdit ? t('editHeading') : t('heading')}
+        </h1>
+        <p className="mt-2 text-muted-foreground">
+          {isEdit ? t('editIntro') : t('intro')}
+        </p>
       </div>
 
       {state.formError && (
@@ -114,23 +131,23 @@ const RecipeFormFields = ({
         </p>
       )}
 
-      <div className="space-y-2">
-        <Label htmlFor="name">{t('name')}</Label>
-        <Input
-          id="name"
-          name="name"
-          defaultValue={values.name}
-          maxLength={200}
-          aria-required="true"
-          aria-invalid={errors.name ? true : undefined}
-          aria-describedby={errors.name ? 'name-error' : undefined}
-        />
-        {errors.name && (
-          <p id="name-error" role="alert" className="text-sm text-destructive">
-            {errorText('name')}
-          </p>
-        )}
-      </div>
+      <RecipeTextField
+        name="name"
+        label={t('name')}
+        defaultValue={values.name}
+        maxLength={200}
+        required
+        error={errorText('name')}
+      />
+
+      <RecipeTextField
+        name="description"
+        label={t('description')}
+        hint={t('descriptionHint')}
+        defaultValue={values.description}
+        multiline
+        error={errorText('description')}
+      />
 
       <div className="space-y-2">
         <Label htmlFor="language">{t('language')}</Label>
@@ -153,10 +170,35 @@ const RecipeFormFields = ({
         )}
       </div>
 
+      <div className="grid gap-4 sm:grid-cols-2">
+        <RecipeTextField
+          name="category"
+          label={t('category')}
+          hint={t('categoryHint')}
+          defaultValue={values.category}
+          error={errorText('category')}
+        />
+        <RecipeTextField
+          name="cuisine"
+          label={t('cuisine')}
+          hint={t('cuisineHint')}
+          defaultValue={values.cuisine}
+          error={errorText('cuisine')}
+        />
+      </div>
+
+      <RecipeTextField
+        name="keywords"
+        label={t('keywords')}
+        hint={t('keywordsHint')}
+        defaultValue={values.keywords}
+        error={errorText('keywords')}
+      />
+
       <div className="grid gap-4 sm:grid-cols-3">
-        {numberField('prepMinutes', t('prepMinutes'))}
-        {numberField('cookMinutes', t('cookMinutes'))}
-        {numberField('servings', t('servings'))}
+        {timeField('prepMinutes', t('prepMinutes'))}
+        {timeField('cookMinutes', t('cookMinutes'))}
+        {timeField('servings', t('servings'))}
       </div>
 
       <RecipeRowFields
@@ -181,12 +223,62 @@ const RecipeFormFields = ({
         error={errorText('steps')}
       />
 
+      <RecipeFormSection
+        title={t('dietSection')}
+        defaultOpen={values.diets.length > 0 || Boolean(errors.diets)}
+      >
+        <RecipeDietFields
+          legend={t('dietLegend')}
+          selected={values.diets}
+          labelFor={diet => tDiets(diet)}
+          error={errorText('diets')}
+        />
+      </RecipeFormSection>
+
+      <RecipeFormSection
+        title={t('nutritionSection')}
+        defaultOpen={nutritionUsed}
+      >
+        <p className="text-sm text-muted-foreground">{t('nutritionHint')}</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {NUTRITION_FIELDS.map(field => (
+            <RecipeTextField
+              key={field}
+              name={field}
+              label={t(`nutritionLabels.${field}`)}
+              type="number"
+              min={0}
+              step="any"
+              defaultValue={values[field]}
+              error={errorText(field)}
+            />
+          ))}
+        </div>
+      </RecipeFormSection>
+
+      <RecipeFormSection
+        title={t('sourceSection')}
+        defaultOpen={values.sourceUrl !== '' || Boolean(errors.sourceUrl)}
+      >
+        <RecipeTextField
+          name="sourceUrl"
+          label={t('sourceUrl')}
+          hint={t('sourceUrlHint')}
+          type="url"
+          maxLength={2000}
+          defaultValue={values.sourceUrl}
+          error={errorText('sourceUrl')}
+        />
+      </RecipeFormSection>
+
       <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={pending}>
-          {pending ? t('saving') : t('save')}
+          {pending ? t('saving') : saveLabel}
         </Button>
         <Button asChild variant="outline">
-          <Link href="/recipes">{t('cancel')}</Link>
+          <Link href={isEdit ? `/recipes/${recipeId}` : '/recipes'}>
+            {t('cancel')}
+          </Link>
         </Button>
       </div>
     </fieldset>
