@@ -1,0 +1,146 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { EMPTY_RECIPE_FORM_STATE } from '@/lib/recipes/recipe-form-state';
+
+const mocks = vi.hoisted(() => ({
+  requireCurrentUser: vi.fn(),
+  createRecipe: vi.fn(),
+  revalidatePath: vi.fn(),
+  redirect: vi.fn(),
+}));
+
+vi.mock('@/lib/users/require-user', () => ({
+  requireCurrentUser: mocks.requireCurrentUser,
+}));
+vi.mock('@/lib/recipes/recipe-store', () => ({
+  createRecipe: mocks.createRecipe,
+}));
+vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
+vi.mock('@/i18n/navigation', () => ({ redirect: mocks.redirect }));
+
+const { createRecipeAction } = await import('./actions');
+
+const formData = (fields: Record<string, string | string[]> = {}) => {
+  const data = new FormData();
+  const all: Record<string, string | string[]> = {
+    name: 'Tomato soup',
+    language: 'en',
+    ingredients: ['4 tomatoes', '1 onion'],
+    steps: ['Chop.', 'Simmer.'],
+    prepMinutes: '10',
+    cookMinutes: '20',
+    servings: '4',
+    locale: 'en',
+    ...fields,
+  };
+  for (const [key, value] of Object.entries(all)) {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      data.append(key, item);
+    }
+  }
+  return data;
+};
+
+describe('createRecipeAction', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.requireCurrentUser.mockResolvedValue({ id: 'user-1' });
+    mocks.createRecipe.mockResolvedValue('recipe-1');
+    // Like the real one, redirect does not return.
+    mocks.redirect.mockImplementation(() => {
+      throw new Error('NEXT_REDIRECT');
+    });
+  });
+
+  it('saves the recipe for the signed-in user and opens it', async () => {
+    await expect(
+      createRecipeAction(EMPTY_RECIPE_FORM_STATE, formData({ locale: 'bg' }))
+    ).rejects.toThrow('NEXT_REDIRECT');
+
+    expect(mocks.createRecipe).toHaveBeenCalledWith('user-1', {
+      name: 'Tomato soup',
+      language: 'en',
+      ingredients: ['4 tomatoes', '1 onion'],
+      steps: ['Chop.', 'Simmer.'],
+      prepMinutes: 10,
+      cookMinutes: 20,
+      servings: 4,
+    });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith('/bg/recipes');
+    expect(mocks.redirect).toHaveBeenCalledWith({
+      href: '/recipes/recipe-1',
+      locale: 'bg',
+    });
+  });
+
+  it('takes the owner from the session, never from the form', async () => {
+    await expect(
+      createRecipeAction(
+        EMPTY_RECIPE_FORM_STATE,
+        formData({ userId: 'someone-else', user_id: 'someone-else' })
+      )
+    ).rejects.toThrow('NEXT_REDIRECT');
+
+    expect(mocks.createRecipe.mock.calls[0][0]).toBe('user-1');
+    expect(mocks.createRecipe.mock.calls[0][1]).not.toHaveProperty('userId');
+  });
+
+  it.each(['fr', '', '../admin'])(
+    'falls back to the default language for the page language %j',
+    async locale => {
+      await expect(
+        createRecipeAction(EMPTY_RECIPE_FORM_STATE, formData({ locale }))
+      ).rejects.toThrow('NEXT_REDIRECT');
+
+      expect(mocks.redirect).toHaveBeenCalledWith({
+        href: '/recipes/recipe-1',
+        locale: 'en',
+      });
+    }
+  );
+
+  it('returns the errors and the typed text for an invalid form', async () => {
+    const state = await createRecipeAction(
+      { ...EMPTY_RECIPE_FORM_STATE, attempt: 2 },
+      formData({ name: '  ', ingredients: [], servings: 'many' })
+    );
+
+    expect(state.errors).toEqual({
+      name: 'required',
+      ingredients: 'required',
+      servings: 'invalid',
+    });
+    expect(state.formError).toBeNull();
+    expect(state.attempt).toBe(3);
+    expect(state.values).toMatchObject({
+      steps: ['Chop.', 'Simmer.'],
+      servings: 'many',
+    });
+    expect(mocks.createRecipe).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it('reports a failed save without logging the recipe text', async () => {
+    mocks.createRecipe.mockRejectedValue(new Error('connection lost'));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const state = await createRecipeAction(EMPTY_RECIPE_FORM_STATE, formData());
+
+    expect(state.formError).toBe('saveFailed');
+    expect(state.errors).toEqual({});
+    expect(state.values.name).toBe('Tomato soup');
+    expect(state.attempt).toBe(1);
+    expect(mocks.redirect).not.toHaveBeenCalled();
+    expect(log).not.toHaveBeenCalled();
+    log.mockRestore();
+  });
+
+  it('does nothing for a visitor', async () => {
+    mocks.requireCurrentUser.mockRejectedValue(new Error('NEXT_REDIRECT'));
+
+    await expect(
+      createRecipeAction(EMPTY_RECIPE_FORM_STATE, formData())
+    ).rejects.toThrow('NEXT_REDIRECT');
+    expect(mocks.createRecipe).not.toHaveBeenCalled();
+  });
+});

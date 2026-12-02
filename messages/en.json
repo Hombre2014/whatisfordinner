@@ -6,7 +6,7 @@
     "recipes": {
       "metaTitle": "Recipes",
       "heading": "Recipes",
-      "description": "Your recipe library will live here: save recipes from the web or write your own."
+      "description": "Your recipes, all in one place."
     },
     "kitchen": {
       "metaTitle": "My Kitchen",
@@ -79,6 +79,57 @@
         "title": "Cook with friends",
         "description": "Share your favorites. A recipe a friend shares is yours to change as your own copy."
       }
+    }
+  },
+  "Recipes": {
+    "list": {
+      "addRecipe": "Add recipe",
+      "emptyTitle": "No recipes yet",
+      "emptyText": "Write down your first recipe and it will show up here.",
+      "minutes": "{count} min"
+    },
+    "form": {
+      "metaTitle": "Add a recipe",
+      "heading": "Add a recipe",
+      "intro": "Write down a recipe of your own.",
+      "name": "Name",
+      "language": "Recipe language",
+      "ingredients": "Ingredients",
+      "ingredientsHint": "One line per ingredient, for example “2 cups flour”.",
+      "ingredientLabel": "Ingredient {number}",
+      "addIngredient": "Add ingredient",
+      "removeIngredient": "Remove ingredient {number}",
+      "steps": "Steps",
+      "stepLabel": "Step {number}",
+      "addStep": "Add step",
+      "removeStep": "Remove step {number}",
+      "prepMinutes": "Prep time (minutes)",
+      "cookMinutes": "Cook time (minutes)",
+      "servings": "Servings",
+      "save": "Save recipe",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "errors": {
+        "required": "Please fill in this field.",
+        "tooLong": "This is too long.",
+        "invalid": "This value is not valid.",
+        "saveFailed": "The recipe could not be saved. Please try again."
+      }
+    },
+    "languageNames": {
+      "en": "English",
+      "bg": "Български"
+    },
+    "detail": {
+      "metaTitle": "Recipe",
+      "back": "Back to recipes",
+      "ingredients": "Ingredients",
+      "steps": "Steps",
+      "prepTime": "Prep",
+      "cookTime": "Cook",
+      "totalTime": "Total",
+      "servings": "Servings",
+      "language": "Language"
     }
   }
 }

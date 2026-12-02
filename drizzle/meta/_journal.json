@@ -22,6 +22,13 @@
       "when": 1796157133873,
       "tag": "0002_add-clerk-updated-at",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796214616395,
+      "tag": "0003_create-recipes",
+      "breakpoints": true
     }
   ]
 }

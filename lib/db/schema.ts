@@ -1,5 +1,16 @@
 import { sql } from 'drizzle-orm';
-import { pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import type { Recipe, WithContext } from 'schema-dts';
 
 /**
  * Languages the app supports. Kept in sync by hand with `i18n/routing.ts`:
@@ -50,3 +61,55 @@ export const deletedUsers = pgTable('deleted_users', {
     .notNull()
     .defaultNow(),
 });
+
+/**
+ * A recipe in a user's library. The full schema.org `Recipe` is kept in
+ * `data` (so it stays compatible with other tools); the other columns are
+ * copies for lists and filters. The recipe form writes both in one
+ * transaction so they cannot drift apart.
+ */
+export const recipes = pgTable(
+  'recipes',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    data: jsonb().$type<WithContext<Recipe>>().notNull(),
+    name: text().notNull(),
+    /** The language the recipe is written in (one per recipe). */
+    language: localeEnum().notNull(),
+    prepMinutes: integer('prep_minutes'),
+    cookMinutes: integer('cook_minutes'),
+    totalMinutes: integer('total_minutes'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  table => [
+    // Every list query is "this user's recipes, newest first".
+    index('recipes_user_id_created_at_idx').on(table.userId, table.createdAt),
+  ]
+);
+
+/**
+ * The ingredient lines of a recipe, in order, as the author wrote them. The
+ * canonical ingredient, quantity and unit columns come later, with the
+ * "What can I have for dinner?" search.
+ */
+export const recipeIngredients = pgTable(
+  'recipe_ingredients',
+  {
+    recipeId: uuid('recipe_id')
+      .notNull()
+      .references(() => recipes.id, { onDelete: 'cascade' }),
+    position: integer().notNull(),
+    originalText: text('original_text').notNull(),
+  },
+  table => [primaryKey({ columns: [table.recipeId, table.position] })]
+);
+
+export type RecipeRow = typeof recipes.$inferSelect;
