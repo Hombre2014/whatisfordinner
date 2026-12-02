@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { parsePage } from './recipe-page';
+import { MAX_PAGE, parsePage } from './recipe-page';
 
 describe('parsePage', () => {
   it.each([
     ['1', 1],
     ['2', 2],
-    ['9999', 9999],
+    [String(MAX_PAGE), MAX_PAGE],
   ])('reads %j as page %i', (value, page) => {
     expect(parsePage(value)).toBe(page);
+  });
+
+  it('refuses the page after the last one', () => {
+    expect(parsePage(String(MAX_PAGE + 1))).toBe(1);
   });
 
   it.each([

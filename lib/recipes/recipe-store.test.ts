@@ -14,6 +14,7 @@ vi.mock('@/lib/db', () => ({ getDb: () => holder.db }));
 const { recipeIngredients, recipes } = await import('@/lib/db/schema');
 const { RECIPE_PAGE_SIZE, createRecipe, getRecipe, listRecipes } =
   await import('./recipe-store');
+const { MAX_PAGE } = await import('./recipe-page');
 
 /** A query builder that ends in `rows` whichever way it is finished. */
 const makeQuery = (rows: unknown[]): Query => {
@@ -127,6 +128,16 @@ describe('recipe-store', () => {
 
       expect(result.recipes).toEqual(makeRows(RECIPE_PAGE_SIZE));
       expect(result.hasNextPage).toBe(true);
+    });
+
+    it('offers no next page after the last supported page', async () => {
+      fake.select.mockReturnValue(makeQuery(makeRows(RECIPE_PAGE_SIZE + 1)));
+
+      const last = await listRecipes('user-1', MAX_PAGE);
+      const before = await listRecipes('user-1', MAX_PAGE - 1);
+
+      expect(last.hasNextPage).toBe(false);
+      expect(before.hasNextPage).toBe(true);
     });
 
     it('skips the recipes of the earlier pages', async () => {

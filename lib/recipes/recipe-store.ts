@@ -4,6 +4,7 @@ import { getDb } from '@/lib/db';
 import { recipeIngredients, recipes, type RecipeRow } from '@/lib/db/schema';
 import type { RecipeInput } from './recipe-input';
 import { buildRecipeJsonLd, getTotalMinutes } from './recipe-json-ld';
+import { MAX_PAGE } from './recipe-page';
 
 /** How many recipes one page of the library shows. */
 export const RECIPE_PAGE_SIZE = 20;
@@ -84,7 +85,8 @@ export const listRecipes = async (
 
   return {
     recipes: rows.slice(0, RECIPE_PAGE_SIZE),
-    hasNextPage: rows.length > RECIPE_PAGE_SIZE,
+    // No next page past the last supported one, which `parsePage` would refuse.
+    hasNextPage: rows.length > RECIPE_PAGE_SIZE && page < MAX_PAGE,
   };
 };
 
