@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `RecipeForm` takes an optional `recipe` (id and starting values) to become the edit form; the add form is unchanged. Both use the shared fields.
 - `listRecipes(userId, page, favoritesOnly)` and `RecipeSummary` now carry `isFavorite`.
+- Review fixes: the ingredient and step lists on the detail page use stable keys (the text plus how many identical lines came before it) instead of the array index, and tests cover source links with a web scheme but an address that does not parse (`https://%`) and repeated lines.
 - `docs/Technical_documentation.md` (data model, new section 8.9), the development plan (M3 items) and this changelog describe the new state. Tests build recipes with `makeRecipeInput` (`__tests__/recipe-fixtures.ts`), so a new optional field only needs adding in one place.
 
 ### Not in 0.0.9

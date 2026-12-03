@@ -130,6 +130,9 @@ describe('isHttpUrl', () => {
     'ftp://example.com',
     'example.com',
     '//example.com',
+    // A web scheme with an address that does not parse: `new URL` throws.
+    'https://%',
+    'http://',
     '',
   ])('rejects %j', value => {
     expect(isHttpUrl(value)).toBe(false);

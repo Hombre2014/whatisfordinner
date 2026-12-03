@@ -146,23 +146,48 @@ describe('RecipeDetail', () => {
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     });
 
-    it('never makes a link out of an address that is not a web link', () => {
+    it.each(['javascript:alert(1)', 'https://%'])(
+      'never makes a link out of %j and still renders',
+      address => {
+        renderWithIntl(
+          <RecipeDetail
+            {...actions}
+            recipe={{
+              ...recipe,
+              data: { ...buildRecipeJsonLd(input), isBasedOn: address },
+            }}
+            ingredients={input.ingredients}
+          />
+        );
+
+        expect(
+          screen.getByRole('heading', { level: 1, name: 'Tomato soup' })
+        ).toBeInTheDocument();
+        expect(screen.queryByText('Source:')).toBeNull();
+        expect(screen.queryByRole('link', { name: /new tab/ })).toBeNull();
+      }
+    );
+
+    it('shows repeated ingredient and step lines each time', () => {
+      const repeated = makeRecipeInput({
+        ingredients: ['1 egg', '1 egg'],
+        steps: ['Stir.', 'Stir.'],
+      });
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+
       renderWithIntl(
         <RecipeDetail
           {...actions}
-          recipe={{
-            ...recipe,
-            data: {
-              ...buildRecipeJsonLd(input),
-              isBasedOn: 'javascript:alert(1)',
-            },
-          }}
-          ingredients={input.ingredients}
+          recipe={{ ...recipe, data: buildRecipeJsonLd(repeated) }}
+          ingredients={repeated.ingredients}
         />
       );
 
-      expect(screen.queryByText('Source:')).toBeNull();
-      expect(screen.queryByRole('link', { name: /new tab/ })).toBeNull();
+      expect(screen.getAllByText('1 egg')).toHaveLength(2);
+      expect(screen.getAllByText('Stir.')).toHaveLength(2);
+      // React reports a duplicate key through console.error.
+      expect(errors).not.toHaveBeenCalled();
+      errors.mockRestore();
     });
 
     it('shows nothing extra for a recipe without them', () => {

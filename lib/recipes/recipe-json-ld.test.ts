@@ -249,6 +249,8 @@ describe('readRecipeDetails', () => {
       readRecipeDetails({ isBasedOn: 'javascript:alert(1)' }).sourceUrl
     ).toBeNull();
     expect(readRecipeDetails({ isBasedOn: 'not a link' }).sourceUrl).toBeNull();
+    expect(readRecipeDetails({ isBasedOn: 'https://%' }).sourceUrl).toBeNull();
+    expect(readRecipeDetails({ isBasedOn: 'http://' }).sourceUrl).toBeNull();
     expect(
       readRecipeDetails({ isBasedOn: ' http://example.com ' }).sourceUrl
     ).toBe('http://example.com');

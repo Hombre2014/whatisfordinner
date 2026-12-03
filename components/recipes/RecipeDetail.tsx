@@ -1,14 +1,14 @@
+import { Link } from '@/i18n/navigation';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
-import { Link } from '@/i18n/navigation';
+import { FavoriteButton } from './FavoriteButton';
+import { DeleteRecipeButton } from './DeleteRecipeButton';
+import { readRecipeDetails } from '@/lib/recipes/recipe-json-ld';
+import type { RecipeWithIngredients } from '@/lib/recipes/recipe-store';
 import {
   NUTRITION_FIELDS,
   type NutritionField,
 } from '@/lib/recipes/recipe-input';
-import { readRecipeDetails } from '@/lib/recipes/recipe-json-ld';
-import type { RecipeWithIngredients } from '@/lib/recipes/recipe-store';
-import { DeleteRecipeButton } from './DeleteRecipeButton';
-import { FavoriteButton } from './FavoriteButton';
 
 type RecipeDetailProps = RecipeWithIngredients & {
   /** Server actions, passed in so tests can fake them. */
@@ -30,6 +30,20 @@ const NUTRITION_UNITS = {
 
 /** The site name of a link, for its text. The link was validated as a URL. */
 const siteName = (url: string) => new URL(url).hostname.replace(/^www\./, '');
+
+/**
+ * Pairs each line with a stable React key: the text plus how many identical
+ * lines came before it. The lines have no ids, may repeat, and are read-only,
+ * so this stays the same when the list is re-rendered.
+ */
+const withKeys = (lines: string[]) => {
+  const seen = new Map<string, number>();
+  return lines.map(text => {
+    const count = seen.get(text) ?? 0;
+    seen.set(text, count + 1);
+    return { key: `${text}#${count}`, text };
+  });
+};
 
 /** One recipe: its facts, the ingredient lines, the steps and the extras. */
 export const RecipeDetail = ({
@@ -169,8 +183,8 @@ export const RecipeDetail = ({
       <section className="mt-10">
         <h2 className="text-xl font-bold">{t('ingredients')}</h2>
         <ul className="mt-3 list-disc space-y-1 pl-6">
-          {ingredients.map((line, index) => (
-            <li key={index}>{line}</li>
+          {withKeys(ingredients).map(({ key, text }) => (
+            <li key={key}>{text}</li>
           ))}
         </ul>
       </section>
@@ -178,9 +192,9 @@ export const RecipeDetail = ({
       <section className="mt-10">
         <h2 className="text-xl font-bold">{t('steps')}</h2>
         <ol className="mt-3 list-decimal space-y-3 pl-6">
-          {steps.map((step, index) => (
-            <li key={index} className="whitespace-pre-line">
-              {step}
+          {withKeys(steps).map(({ key, text }) => (
+            <li key={key} className="whitespace-pre-line">
+              {text}
             </li>
           ))}
         </ol>
