@@ -2,6 +2,7 @@
 
 import { notFound } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
 import { redirect } from '@/i18n/navigation';
 import { readFormLocale } from '@/lib/recipes/form-locale';
 import {
@@ -12,13 +13,18 @@ import { readRecipeForm, validateRecipeForm } from '@/lib/recipes/recipe-input';
 import { updateRecipe } from '@/lib/recipes/recipe-store';
 import { requireCurrentUser } from '@/lib/users/require-user';
 
+const recipeIdSchema = z.uuid();
+
 /**
  * Saves the changes to one of the signed-in user's recipes, then opens it. The
  * page binds the recipe id (`updateRecipeAction.bind(null, id)`).
  *
- * Order: authenticate, validate, act, revalidate. The owner is always the
- * signed-in user, and `updateRecipe` only touches a recipe that user owns: a
- * missing recipe and someone else's recipe both show the not-found page.
+ * Order: authenticate, validate, act, revalidate. The bound id is still
+ * untrusted input (a Server Action can be called with any arguments), so it is
+ * checked as a UUID first. The owner is always the signed-in user, and
+ * `updateRecipe` only touches a recipe that user owns: an id that is not a
+ * UUID, a missing recipe and someone else's recipe all show the not-found
+ * page.
  */
 export async function updateRecipeAction(
   recipeId: string,
@@ -26,6 +32,8 @@ export async function updateRecipeAction(
   formData: FormData
 ): Promise<RecipeFormState> {
   const user = await requireCurrentUser();
+
+  if (!recipeIdSchema.safeParse(recipeId).success) notFound();
 
   const values = readRecipeForm(formData);
   const checked = validateRecipeForm(values);

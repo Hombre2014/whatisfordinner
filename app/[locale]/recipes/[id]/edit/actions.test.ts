@@ -108,6 +108,19 @@ describe('updateRecipeAction', () => {
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
 
+  it.each(['not-a-uuid', '', '0b9f5d7e-2d3a-4c36-9b1e'])(
+    'shows the not-found page for the id %j and never calls the store',
+    async badId => {
+      await expect(
+        updateRecipeAction(badId, EMPTY_RECIPE_FORM_STATE, formData())
+      ).rejects.toThrow('NEXT_NOT_FOUND');
+
+      expect(mocks.updateRecipe).not.toHaveBeenCalled();
+      expect(mocks.revalidatePath).not.toHaveBeenCalled();
+      expect(mocks.redirect).not.toHaveBeenCalled();
+    }
+  );
+
   it('sends a visitor to sign in before anything else', async () => {
     mocks.requireCurrentUser.mockRejectedValue(new Error('NEXT_REDIRECT'));
 

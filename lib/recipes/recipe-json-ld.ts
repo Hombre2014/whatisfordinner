@@ -1,24 +1,24 @@
-import type {
-  HowToStep,
-  NutritionInformation,
-  Recipe,
-  RestrictedDiet,
-  WithContext,
-} from 'schema-dts';
 import { z } from 'zod';
+import type {
+  Recipe,
+  HowToStep,
+  WithContext,
+  RestrictedDiet,
+  NutritionInformation,
+} from 'schema-dts';
 import {
   DIETS,
-  NUTRITION_FIELDS,
   isHttpUrl,
   type Diet,
-  type NutritionField,
   type RecipeInput,
+  NUTRITION_FIELDS,
+  type NutritionField,
 } from './recipe-input';
 
 /** `90` becomes `PT1H30M`, the ISO 8601 duration schema.org expects. */
 export const minutesToDuration = (minutes: number): string => {
-  const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
+  const hours = Math.floor(minutes / 60);
   const hourPart = hours > 0 ? `${hours}H` : '';
   const minutePart = rest > 0 || hours === 0 ? `${rest}M` : '';
   return `PT${hourPart}${minutePart}`;
@@ -211,7 +211,7 @@ const parseAmount = (value: string | number | null | undefined) => {
   const amount =
     typeof value === 'number'
       ? value
-      : Number(AMOUNT_PATTERN.exec(value ?? '')?.[0] ?? NaN);
+      : Number(AMOUNT_PATTERN.exec(value ?? '')?.[0] ?? Number.NaN);
   return Number.isFinite(amount) && amount >= 0 ? amount : null;
 };
 
