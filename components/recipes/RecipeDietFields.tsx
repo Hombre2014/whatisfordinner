@@ -16,7 +16,10 @@ export const RecipeDietFields = ({
   labelFor,
   error,
 }: RecipeDietFieldsProps) => (
-  <fieldset aria-describedby={error ? 'diets-error' : undefined}>
+  <fieldset
+    aria-invalid={error ? true : undefined}
+    aria-describedby={error ? 'diets-error' : undefined}
+  >
     <legend className="text-sm font-medium">{legend}</legend>
     <div className="mt-3 grid gap-2 sm:grid-cols-2">
       {DIETS.map(diet => (

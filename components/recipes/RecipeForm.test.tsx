@@ -388,6 +388,9 @@ describe('RecipeForm', () => {
         expect(section(title)).toHaveAttribute('open');
       }
       expect(screen.getByLabelText('Sodium (mg)')).toBeInvalid();
+      const dietGroup = screen.getByRole('group', { name: 'Suitable for' });
+      expect(dietGroup).toHaveAttribute('aria-invalid', 'true');
+      expect(dietGroup).toHaveAccessibleDescription(/not valid/);
       expect(
         screen.getByLabelText('Link to the original recipe')
       ).toHaveAccessibleDescription(
