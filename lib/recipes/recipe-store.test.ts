@@ -1,35 +1,56 @@
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeRecipeInput } from '@/__tests__/recipe-fixtures';
 
 type Query = Promise<unknown[]> & {
   from: () => Query;
-  where: () => Query;
+  where: (condition: unknown) => Query;
   orderBy: (...columns: unknown[]) => Query;
   limit: (count: number) => Query;
   offset: (count: number) => Query;
+  for: (strength: string) => Query;
+  returning: (columns: unknown) => Query;
 };
 
 const holder = vi.hoisted(() => ({ db: undefined as unknown }));
 vi.mock('@/lib/db', () => ({ getDb: () => holder.db }));
 
 const { recipeIngredients, recipes } = await import('@/lib/db/schema');
-const { RECIPE_PAGE_SIZE, createRecipe, getRecipe, listRecipes } =
-  await import('./recipe-store');
+const {
+  RECIPE_PAGE_SIZE,
+  createRecipe,
+  deleteRecipe,
+  getRecipe,
+  listRecipes,
+  setRecipeFavorite,
+  updateRecipe,
+} = await import('./recipe-store');
 const { MAX_PAGE } = await import('./recipe-page');
 
 /** A query builder that ends in `rows` whichever way it is finished. */
 const makeQuery = (rows: unknown[]): Query => {
   const query = Promise.resolve(rows) as Query;
   query.from = () => query;
-  query.where = () => query;
+  query.where = vi.fn(() => query);
   query.orderBy = vi.fn(() => query);
   query.limit = vi.fn(() => query);
   query.offset = vi.fn(() => query);
+  query.for = vi.fn(() => query);
+  query.returning = vi.fn(() => query);
   return query;
 };
 
 const inserts: { table: unknown; values: unknown }[] = [];
+/** The SQL text and parameters of a condition, to check what it asks for. */
+const render = (condition: unknown) =>
+  new PgDialect().sqlToQuery(
+    condition as Parameters<PgDialect['sqlToQuery']>[0]
+  );
+
 const fake = {
   select: vi.fn(),
+  update: vi.fn(),
+  delete: vi.fn(),
   insert: vi.fn((table: unknown) => ({
     values: (values: unknown) => {
       inserts.push({ table, values });
@@ -40,20 +61,14 @@ const fake = {
 };
 holder.db = fake;
 
-const input = {
-  name: 'Tomato soup',
-  language: 'en' as const,
-  ingredients: ['4 tomatoes', '1 onion'],
-  steps: ['Chop.', 'Simmer.'],
-  prepMinutes: 10,
-  cookMinutes: 20,
-  servings: 4,
-};
+const input = makeRecipeInput({ steps: ['Chop.', 'Simmer.'] });
 
 describe('recipe-store', () => {
   beforeEach(() => {
     inserts.length = 0;
     fake.select.mockReset();
+    fake.update.mockReset();
+    fake.delete.mockReset();
   });
 
   describe('createRecipe', () => {
@@ -162,6 +177,203 @@ describe('recipe-store', () => {
         expect.anything()
       );
     });
+  });
+
+  describe('listRecipes and favorites', () => {
+    it('asks for every recipe of the user by default', async () => {
+      const query = makeQuery([]);
+      fake.select.mockReturnValue(query);
+
+      await listRecipes('user-1');
+
+      const { sql, params } = render(vi.mocked(query.where).mock.calls[0][0]);
+      expect(sql).toContain('"user_id"');
+      expect(sql).not.toContain('"is_favorite"');
+      expect(params).toEqual(['user-1']);
+    });
+
+    it('can ask for the favorites only', async () => {
+      const query = makeQuery([]);
+      fake.select.mockReturnValue(query);
+
+      await listRecipes('user-1', 1, true);
+
+      const { sql, params } = render(vi.mocked(query.where).mock.calls[0][0]);
+      expect(sql).toContain('"user_id"');
+      expect(sql).toContain('"is_favorite"');
+      expect(params).toEqual(['user-1', true]);
+    });
+  });
+
+  describe('updateRecipe', () => {
+    const id = '0b9f5d7e-2d3a-4c36-9b1e-6f4a8c1d2e3f';
+    const edited = makeRecipeInput({
+      name: 'Better soup',
+      language: 'bg',
+      ingredients: ['5 tomatoes', 'salt', 'basil'],
+      steps: ['Cook.'],
+      prepMinutes: 5,
+      cookMinutes: null,
+    });
+
+    const arrange = (existing: unknown[]) => {
+      const selectQuery = makeQuery(existing);
+      const set = vi.fn(() => makeQuery([]));
+      const deleteQuery = makeQuery([]);
+      fake.select.mockReturnValue(selectQuery);
+      fake.update.mockReturnValue({ set });
+      fake.delete.mockReturnValue(deleteQuery);
+      return { selectQuery, set, deleteQuery };
+    };
+
+    it('replaces the row, the JSON-LD and the ingredient lines', async () => {
+      const { set, deleteQuery } = arrange([{ data: {} }]);
+
+      expect(await updateRecipe('user-1', id, edited)).toBe(true);
+
+      expect(fake.update).toHaveBeenCalledWith(recipes);
+      expect(set).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Better soup',
+          language: 'bg',
+          prepMinutes: 5,
+          cookMinutes: null,
+          totalMinutes: 5,
+          updatedAt: expect.any(Date),
+          data: expect.objectContaining({ name: 'Better soup' }),
+        })
+      );
+      expect(fake.delete).toHaveBeenCalledWith(recipeIngredients);
+      expect(deleteQuery.where).toHaveBeenCalledTimes(1);
+      expect(inserts).toEqual([
+        {
+          table: recipeIngredients,
+          values: [
+            { recipeId: id, position: 0, originalText: '5 tomatoes' },
+            { recipeId: id, position: 1, originalText: 'salt' },
+            { recipeId: id, position: 2, originalText: 'basil' },
+          ],
+        },
+      ]);
+    });
+
+    it('keeps JSON-LD the form does not manage and drops what was cleared', async () => {
+      const { set } = arrange([
+        {
+          data: {
+            image: 'https://example.com/soup.jpg',
+            author: { '@type': 'Person', name: 'Gran' },
+            description: 'Old description',
+          },
+        },
+      ]);
+
+      await updateRecipe('user-1', id, edited);
+
+      const [{ data }] = set.mock.calls[0] as unknown as [
+        { data: Record<string, unknown> },
+      ];
+      expect(data.image).toBe('https://example.com/soup.jpg');
+      expect(data.author).toEqual({ '@type': 'Person', name: 'Gran' });
+      // `undefined` is left out when the JSON is stored.
+      expect(JSON.parse(JSON.stringify(data))).not.toHaveProperty(
+        'description'
+      );
+    });
+
+    it('reads the row under a lock, scoped by recipe and owner', async () => {
+      const { selectQuery, set } = arrange([{ data: {} }]);
+
+      await updateRecipe('user-1', id, edited);
+
+      expect(selectQuery.for).toHaveBeenCalledWith('update');
+      const { sql, params } = render(
+        vi.mocked(selectQuery.where).mock.calls[0][0]
+      );
+      expect(sql).toContain('"id"');
+      expect(sql).toContain('"user_id"');
+      expect(params).toEqual([id, 'user-1']);
+      expect(set).toHaveBeenCalledTimes(1);
+    });
+
+    it('changes nothing when the user has no such recipe', async () => {
+      const { set } = arrange([]);
+
+      expect(await updateRecipe('user-1', id, edited)).toBe(false);
+
+      expect(set).not.toHaveBeenCalled();
+      expect(fake.delete).not.toHaveBeenCalled();
+      expect(inserts).toEqual([]);
+    });
+
+    it.each(['abc', '', "' or 1=1 --"])(
+      'rejects the id %j without asking the database',
+      async badId => {
+        expect(await updateRecipe('user-1', badId, edited)).toBe(false);
+        expect(fake.select).not.toHaveBeenCalled();
+      }
+    );
+  });
+
+  describe('deleteRecipe', () => {
+    const id = '0b9f5d7e-2d3a-4c36-9b1e-6f4a8c1d2e3f';
+
+    it('deletes the recipe of the user and says so', async () => {
+      const query = makeQuery([{ id }]);
+      fake.delete.mockReturnValue(query);
+
+      expect(await deleteRecipe('user-1', id)).toBe(true);
+
+      expect(fake.delete).toHaveBeenCalledWith(recipes);
+      const { sql, params } = render(vi.mocked(query.where).mock.calls[0][0]);
+      expect(sql).toContain('"user_id"');
+      expect(params).toEqual([id, 'user-1']);
+    });
+
+    it('says false when there was nothing to delete', async () => {
+      fake.delete.mockReturnValue(makeQuery([]));
+
+      expect(await deleteRecipe('user-1', id)).toBe(false);
+    });
+
+    it.each(['abc', ''])(
+      'rejects the id %j without asking the database',
+      async badId => {
+        expect(await deleteRecipe('user-1', badId)).toBe(false);
+        expect(fake.delete).not.toHaveBeenCalled();
+      }
+    );
+  });
+
+  describe('setRecipeFavorite', () => {
+    const id = '0b9f5d7e-2d3a-4c36-9b1e-6f4a8c1d2e3f';
+
+    it.each([true, false])('sets the favorite mark to %s', async value => {
+      const query = makeQuery([{ id }]);
+      const set = vi.fn(() => query);
+      fake.update.mockReturnValue({ set });
+
+      expect(await setRecipeFavorite('user-1', id, value)).toBe(true);
+
+      // Only the mark changes: a favorite is not an edit of the recipe.
+      expect(set).toHaveBeenCalledWith({ isFavorite: value });
+      const { params } = render(vi.mocked(query.where).mock.calls[0][0]);
+      expect(params).toEqual([id, 'user-1']);
+    });
+
+    it('says false when the user has no such recipe', async () => {
+      fake.update.mockReturnValue({ set: () => makeQuery([]) });
+
+      expect(await setRecipeFavorite('user-1', id, true)).toBe(false);
+    });
+
+    it.each(['abc', ''])(
+      'rejects the id %j without asking the database',
+      async badId => {
+        expect(await setRecipeFavorite('user-1', badId, true)).toBe(false);
+        expect(fake.update).not.toHaveBeenCalled();
+      }
+    );
   });
 
   describe('getRecipe', () => {

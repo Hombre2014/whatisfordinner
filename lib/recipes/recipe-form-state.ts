@@ -1,4 +1,8 @@
-import type { RecipeFormErrors, RecipeFormValues } from './recipe-input';
+import {
+  EMPTY_RECIPE_FORM_VALUES,
+  type RecipeFormErrors,
+  type RecipeFormValues,
+} from './recipe-input';
 
 /** What the form shows after a submit that did not save the recipe. */
 export interface RecipeFormState {
@@ -16,14 +20,6 @@ export interface RecipeFormState {
 export const EMPTY_RECIPE_FORM_STATE: RecipeFormState = {
   errors: {},
   formError: null,
-  values: {
-    name: '',
-    language: '',
-    ingredients: [],
-    steps: [],
-    prepMinutes: '',
-    cookMinutes: '',
-    servings: '',
-  },
+  values: EMPTY_RECIPE_FORM_VALUES,
   attempt: 0,
 };

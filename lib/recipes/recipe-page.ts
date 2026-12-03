@@ -22,3 +22,12 @@ export const parsePage = (value: string | string[] | undefined): number => {
   const parsed = pageSchema.safeParse(value);
   return parsed.success ? parsed.data : 1;
 };
+
+/**
+ * Reads the `favorites` query parameter. Only `?favorites=1` turns the
+ * favorites filter on; anything else (or a repeated parameter) shows all
+ * recipes.
+ */
+export const parseFavoritesFilter = (
+  value: string | string[] | undefined
+): boolean => value === '1';

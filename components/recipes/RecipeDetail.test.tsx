@@ -1,19 +1,14 @@
-import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { makeRecipeInput } from '@/__tests__/recipe-fixtures';
 import { renderWithIntl } from '@/__tests__/render-with-intl';
 import type { RecipeRow } from '@/lib/db/schema';
 import { buildRecipeJsonLd } from '@/lib/recipes/recipe-json-ld';
 import { RecipeDetail } from './RecipeDetail';
 
-const input = {
-  name: 'Tomato soup',
-  language: 'en' as const,
-  ingredients: ['4 tomatoes', '1 onion'],
-  steps: ['Chop everything.', 'Simmer for 20 minutes.'],
-  prepMinutes: 10,
-  cookMinutes: 20,
-  servings: 4,
-};
+const input = makeRecipeInput();
+const actions = { favoriteAction: vi.fn(), deleteAction: vi.fn() };
 
 const recipe: RecipeRow = {
   id: 'a1',
@@ -24,6 +19,7 @@ const recipe: RecipeRow = {
   prepMinutes: 10,
   cookMinutes: 20,
   totalMinutes: 30,
+  isFavorite: false,
   createdAt: new Date(0),
   updatedAt: new Date(0),
 };
@@ -31,7 +27,11 @@ const recipe: RecipeRow = {
 describe('RecipeDetail', () => {
   it('shows the name, the facts, the ingredients and the steps', () => {
     renderWithIntl(
-      <RecipeDetail recipe={recipe} ingredients={input.ingredients} />
+      <RecipeDetail
+        {...actions}
+        recipe={recipe}
+        ingredients={input.ingredients}
+      />
     );
 
     expect(
@@ -61,8 +61,354 @@ describe('RecipeDetail', () => {
     ).toEqual(['Chop everything.', 'Simmer for 20 minutes.']);
   });
 
+  describe('optional facts', () => {
+    const fullInput = makeRecipeInput({
+      description: 'A simple soup.',
+      category: 'Dinner',
+      cuisine: 'Bulgarian',
+      keywords: ['soup', 'easy'],
+      diets: ['VeganDiet', 'GlutenFreeDiet'],
+      calories: 250,
+      protein: 12.5,
+      sodium: 1300,
+      sourceUrl: 'https://www.example.com/soups/tomato',
+    });
+    const fullRecipe: RecipeRow = {
+      ...recipe,
+      data: buildRecipeJsonLd(fullInput),
+    };
+
+    it('shows the description, category, cuisine, diets and keywords', () => {
+      renderWithIntl(
+        <RecipeDetail
+          {...actions}
+          recipe={fullRecipe}
+          ingredients={input.ingredients}
+        />
+      );
+
+      expect(screen.getByText('A simple soup.')).toBeInTheDocument();
+      expect(screen.getByText('Category')).toBeInTheDocument();
+      expect(screen.getByText('Dinner')).toBeInTheDocument();
+      expect(screen.getByText('Cuisine')).toBeInTheDocument();
+      expect(screen.getByText('Bulgarian')).toBeInTheDocument();
+
+      const diets = screen.getByRole('region', { name: 'Suitable for' });
+      expect(
+        within(diets)
+          .getAllByRole('listitem')
+          .map(item => item.textContent)
+      ).toEqual(['Vegan', 'Gluten-free']);
+      const keywords = screen.getByRole('region', { name: 'Keywords' });
+      expect(
+        within(keywords)
+          .getAllByRole('listitem')
+          .map(item => item.textContent)
+      ).toEqual(['soup', 'easy']);
+    });
+
+    it('shows only the nutrition facts that were given, with units', () => {
+      renderWithIntl(
+        <RecipeDetail
+          {...actions}
+          recipe={fullRecipe}
+          ingredients={input.ingredients}
+        />
+      );
+
+      expect(
+        screen.getByRole('heading', { name: 'Nutrition per serving' })
+      ).toBeInTheDocument();
+      expect(screen.getByText('250 kcal')).toBeInTheDocument();
+      expect(screen.getByText('12.5 g')).toBeInTheDocument();
+      expect(screen.getByText('1,300 mg')).toBeInTheDocument();
+      expect(screen.getByText('Calories')).toBeInTheDocument();
+      expect(screen.queryByText('Fat')).toBeNull();
+    });
+
+    it('links to the source in a new tab, showing the site name', () => {
+      renderWithIntl(
+        <RecipeDetail
+          {...actions}
+          recipe={fullRecipe}
+          ingredients={input.ingredients}
+        />
+      );
+
+      const link = screen.getByRole('link', {
+        name: 'example.com (opens in a new tab)',
+      });
+      expect(link).toHaveAttribute(
+        'href',
+        'https://www.example.com/soups/tomato'
+      );
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    });
+
+    it.each(['javascript:alert(1)', 'https://%'])(
+      'never makes a link out of %j and still renders',
+      address => {
+        renderWithIntl(
+          <RecipeDetail
+            {...actions}
+            recipe={{
+              ...recipe,
+              data: { ...buildRecipeJsonLd(input), isBasedOn: address },
+            }}
+            ingredients={input.ingredients}
+          />
+        );
+
+        expect(
+          screen.getByRole('heading', { level: 1, name: 'Tomato soup' })
+        ).toBeInTheDocument();
+        expect(screen.queryByText('Source:')).toBeNull();
+        expect(screen.queryByRole('link', { name: /new tab/ })).toBeNull();
+      }
+    );
+
+    it('shows repeated ingredient and step lines each time', () => {
+      const repeated = makeRecipeInput({
+        ingredients: ['1 egg', '1 egg'],
+        steps: ['Stir.', 'Stir.'],
+      });
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      renderWithIntl(
+        <RecipeDetail
+          {...actions}
+          recipe={{ ...recipe, data: buildRecipeJsonLd(repeated) }}
+          ingredients={repeated.ingredients}
+        />
+      );
+
+      expect(screen.getAllByText('1 egg')).toHaveLength(2);
+      expect(screen.getAllByText('Stir.')).toHaveLength(2);
+      // React reports a duplicate key through console.error.
+      expect(errors).not.toHaveBeenCalled();
+      errors.mockRestore();
+    });
+
+    it('shows nothing extra for a recipe without them', () => {
+      renderWithIntl(
+        <RecipeDetail
+          {...actions}
+          recipe={recipe}
+          ingredients={input.ingredients}
+        />
+      );
+
+      for (const heading of [
+        'Suitable for',
+        'Keywords',
+        'Nutrition per serving',
+      ]) {
+        expect(screen.queryByRole('heading', { name: heading })).toBeNull();
+      }
+      expect(screen.queryByText('Category')).toBeNull();
+      expect(screen.queryByText('Cuisine')).toBeNull();
+      expect(screen.queryByText(/Source/)).toBeNull();
+    });
+
+    it('shows the Bulgarian texts and number format', () => {
+      renderWithIntl(
+        <RecipeDetail
+          {...actions}
+          recipe={fullRecipe}
+          ingredients={input.ingredients}
+        />,
+        'bg'
+      );
+
+      expect(
+        screen.getByRole('heading', { name: 'Хранителна стойност на порция' })
+      ).toBeInTheDocument();
+      expect(screen.getByText('250 ккал')).toBeInTheDocument();
+      expect(screen.getByText('12,5 г')).toBeInTheDocument();
+      expect(screen.getByText('Веган')).toBeInTheDocument();
+      expect(screen.getByText('Без глутен')).toBeInTheDocument();
+      expect(
+        screen.getByRole('link', {
+          name: 'example.com (отваря се в нов раздел)',
+        })
+      ).toBeInTheDocument();
+    });
+  });
+
+  describe('actions', () => {
+    const submitted = (action: ReturnType<typeof vi.fn>) =>
+      action.mock.calls[0][0] as FormData;
+
+    it('links to the edit form', () => {
+      renderWithIntl(
+        <RecipeDetail
+          {...actions}
+          recipe={recipe}
+          ingredients={input.ingredients}
+        />
+      );
+
+      expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
+        'href',
+        '/en/recipes/a1/edit'
+      );
+    });
+
+    it('marks a recipe as a favorite', async () => {
+      const user = userEvent.setup();
+      const favoriteAction = vi.fn();
+      renderWithIntl(
+        <RecipeDetail
+          recipe={recipe}
+          ingredients={input.ingredients}
+          favoriteAction={favoriteAction}
+          deleteAction={vi.fn()}
+        />
+      );
+
+      const heart = screen.getByRole('button', {
+        name: 'Favorite: Tomato soup',
+      });
+      expect(heart).toHaveAttribute('aria-pressed', 'false');
+      await user.click(heart);
+
+      await waitFor(() => expect(favoriteAction).toHaveBeenCalledTimes(1));
+      const data = submitted(favoriteAction);
+      expect(data.get('recipeId')).toBe('a1');
+      expect(data.get('favorite')).toBe('true');
+      expect(data.get('locale')).toBe('en');
+    });
+
+    it('removes the mark from a favorite', async () => {
+      const user = userEvent.setup();
+      const favoriteAction = vi.fn();
+      renderWithIntl(
+        <RecipeDetail
+          recipe={{ ...recipe, isFavorite: true }}
+          ingredients={input.ingredients}
+          favoriteAction={favoriteAction}
+          deleteAction={vi.fn()}
+        />
+      );
+
+      const heart = screen.getByRole('button', {
+        name: 'Favorite: Tomato soup',
+      });
+      expect(heart).toHaveAttribute('aria-pressed', 'true');
+      await user.click(heart);
+
+      await waitFor(() => expect(favoriteAction).toHaveBeenCalledTimes(1));
+      expect(submitted(favoriteAction).get('favorite')).toBe('false');
+    });
+
+    it('asks before deleting, and deletes nothing when canceled', async () => {
+      const user = userEvent.setup();
+      const deleteAction = vi.fn();
+      renderWithIntl(
+        <RecipeDetail
+          recipe={recipe}
+          ingredients={input.ingredients}
+          favoriteAction={vi.fn()}
+          deleteAction={deleteAction}
+        />
+      );
+
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Delete' }));
+
+      const dialog = await screen.findByRole('alertdialog', {
+        name: 'Delete “Tomato soup”?',
+      });
+      expect(dialog).toHaveAccessibleDescription(
+        'This deletes the recipe and its ingredients for good. It cannot be undone.'
+      );
+      // Focus starts on the safe choice.
+      expect(screen.getByRole('button', { name: 'Keep recipe' })).toHaveFocus();
+
+      await user.click(screen.getByRole('button', { name: 'Keep recipe' }));
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(deleteAction).not.toHaveBeenCalled();
+    });
+
+    it('deletes the recipe once the user confirms', async () => {
+      const user = userEvent.setup();
+      const deleteAction = vi.fn();
+      renderWithIntl(
+        <RecipeDetail
+          recipe={recipe}
+          ingredients={input.ingredients}
+          favoriteAction={vi.fn()}
+          deleteAction={deleteAction}
+        />
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Delete' }));
+      await user.click(
+        await screen.findByRole('button', { name: 'Delete recipe' })
+      );
+
+      await waitFor(() => expect(deleteAction).toHaveBeenCalledTimes(1));
+      const data = submitted(deleteAction);
+      expect(data.get('recipeId')).toBe('a1');
+      expect(data.get('locale')).toBe('en');
+    });
+
+    it('closes the dialog with the Escape key without deleting', async () => {
+      const user = userEvent.setup();
+      const deleteAction = vi.fn();
+      renderWithIntl(
+        <RecipeDetail
+          recipe={recipe}
+          ingredients={input.ingredients}
+          favoriteAction={vi.fn()}
+          deleteAction={deleteAction}
+        />
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Delete' }));
+      await screen.findByRole('alertdialog');
+      await user.keyboard('{Escape}');
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(deleteAction).not.toHaveBeenCalled();
+    });
+
+    it('shows the Bulgarian texts', async () => {
+      const user = userEvent.setup();
+      renderWithIntl(
+        <RecipeDetail
+          {...actions}
+          recipe={recipe}
+          ingredients={input.ingredients}
+        />,
+        'bg'
+      );
+
+      expect(screen.getByRole('link', { name: 'Редактирай' })).toHaveAttribute(
+        'href',
+        '/bg/recipes/a1/edit'
+      );
+      expect(
+        screen.getByRole('button', { name: 'Любима: Tomato soup' })
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Изтрий' }));
+      expect(
+        await screen.findByRole('alertdialog', {
+          name: 'Да изтрия ли „Tomato soup“?',
+        })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Изтрий рецептата' })
+      ).toBeInTheDocument();
+    });
+  });
+
   it('links back to the list', () => {
-    renderWithIntl(<RecipeDetail recipe={recipe} ingredients={['salt']} />);
+    renderWithIntl(
+      <RecipeDetail {...actions} recipe={recipe} ingredients={['salt']} />
+    );
 
     expect(
       screen.getByRole('link', { name: 'Back to recipes' })
@@ -72,6 +418,7 @@ describe('RecipeDetail', () => {
   it('leaves out the facts that were not given', () => {
     renderWithIntl(
       <RecipeDetail
+        {...actions}
         recipe={{
           ...recipe,
           prepMinutes: null,
@@ -97,6 +444,7 @@ describe('RecipeDetail', () => {
   it('copes with stored data it cannot read', () => {
     renderWithIntl(
       <RecipeDetail
+        {...actions}
         recipe={{ ...recipe, data: null as unknown as RecipeRow['data'] }}
         ingredients={['salt']}
       />
@@ -111,7 +459,11 @@ describe('RecipeDetail', () => {
 
   it('shows the Bulgarian texts', () => {
     renderWithIntl(
-      <RecipeDetail recipe={recipe} ingredients={input.ingredients} />,
+      <RecipeDetail
+        {...actions}
+        recipe={recipe}
+        ingredients={input.ingredients}
+      />,
       'bg'
     );
 

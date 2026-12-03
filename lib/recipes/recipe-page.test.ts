@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_PAGE, parsePage } from './recipe-page';
+import { MAX_PAGE, parseFavoritesFilter, parsePage } from './recipe-page';
 
 describe('parsePage', () => {
   it.each([
@@ -28,4 +28,17 @@ describe('parsePage', () => {
   ])('falls back to the first page for %j', value => {
     expect(parsePage(value)).toBe(1);
   });
+});
+
+describe('parseFavoritesFilter', () => {
+  it('turns the filter on for 1', () => {
+    expect(parseFavoritesFilter('1')).toBe(true);
+  });
+
+  it.each([undefined, '', '0', 'true', 'yes', '11', ['1'], ['1', '1']])(
+    'leaves the filter off for %j',
+    value => {
+      expect(parseFavoritesFilter(value)).toBe(false);
+    }
+  );
 });

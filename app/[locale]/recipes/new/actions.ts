@@ -1,9 +1,8 @@
 'use server';
 
-import { hasLocale } from 'next-intl';
 import { revalidatePath } from 'next/cache';
 import { redirect } from '@/i18n/navigation';
-import { routing } from '@/i18n/routing';
+import { readFormLocale } from '@/lib/recipes/form-locale';
 import {
   EMPTY_RECIPE_FORM_STATE,
   type RecipeFormState,
@@ -49,11 +48,7 @@ export async function createRecipeAction(
     };
   }
 
-  // The page language comes from the form, but only a supported one is used.
-  const submitted = formData.get('locale');
-  const locale = hasLocale(routing.locales, submitted)
-    ? submitted
-    : routing.defaultLocale;
+  const locale = readFormLocale(formData);
 
   revalidatePath(`/${locale}/recipes`);
   // Returned, not just called: TypeScript only knows `never` this way here.

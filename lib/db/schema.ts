@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   index,
   integer,
   jsonb,
@@ -82,6 +83,12 @@ export const recipes = pgTable(
     prepMinutes: integer('prep_minutes'),
     cookMinutes: integer('cook_minutes'),
     totalMinutes: integer('total_minutes'),
+    /**
+     * The owner marked the recipe as a favorite. A plain column is enough
+     * while only the owner's own recipes can be favorites; a friend's shared
+     * recipe (M8) would need its own table.
+     */
+    isFavorite: boolean('is_favorite').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

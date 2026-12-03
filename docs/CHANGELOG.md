@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.9] - 2026-12-02
+
+### Added in 0.0.9
+
+- **Edit a recipe.** `/recipes/[id]/edit` shows the same form as `/recipes/new`, filled in with the stored recipe (`RecipeEditContent`, `recipeToFormValues`). `updateRecipeAction` (`app/[locale]/recipes/[id]/edit/actions.ts`) authenticates, validates with Zod and calls `updateRecipe`, which locks the row (`SELECT ... FOR UPDATE`, scoped by recipe and owner), merges the new JSON-LD into the stored one (`mergeRecipeJsonLd`: fields the form does not manage are kept, cleared ones are dropped), updates the row and `updated_at`, and replaces the ingredient lines, all in one transaction. A missing recipe, or one that belongs to someone else, shows the not-found page.
+- **Delete a recipe with a confirmation.** The detail page has a "Delete" button that opens a dialog (new shadcn `alert-dialog`, with focus on "Keep recipe"). Confirming sends `deleteRecipeAction` (`app/[locale]/recipes/actions.ts`), which deletes `WHERE id AND user_id` (the ingredient lines go with it through `ON DELETE CASCADE`) and opens the library. Deleting a recipe that is already gone is not an error.
+- **Favorites.** New column `recipes.is_favorite` (migration `drizzle/0004_add-recipe-is-favorite.sql`, default `false`, so existing recipes are unaffected). A heart button on every card and on the detail page (`FavoriteButton`, a plain form, so it works without JavaScript; `aria-pressed` tells whether it is on). `setFavoriteAction` validates the recipe id and the new state and does not change `updated_at`. The list has an "All recipes / Favorites" filter (`/recipes?favorites=1`, parsed by `parseFavoritesFilter`) that stays on while moving between pages, and its own message when there are no favorites.
+- **More schema.org fields, all optional** (stored in `recipes.data`, no new columns): description, category (`recipeCategory`), cuisine (`recipeCuisine`), keywords (comma-separated in the form, a list in the data), the diets a recipe is suitable for (`suitableForDiet`, the 11 schema.org `RestrictedDiet` values), nutrition per serving (calories, protein, carbohydrates, fat, saturated fat, fiber, sugar, sodium, stored as text with a unit such as "12 g"), and a link to the original recipe (`isBasedOn`, web links only: `http` or `https`, never fetched). The form keeps diet, nutrition and source in folded sections that open when they hold a value or an error. The detail page shows them (description, category and cuisine facts, diet and keyword badges, a nutrition table, the source link in a new tab with `rel="noopener noreferrer"`).
+- `RecipeTextField`, `RecipeFormSection` and `RecipeDietFields` (form building blocks), `readFormLocale` (shared by the three actions), `readRecipeDetails` now reads every stored fact with validation (other tools and later importers write the same column; a link that is not a web link is dropped).
+- `Recipes` messages in both languages for all of the above (draft Bulgarian wording, to be reviewed). New shadcn component `alert-dialog`.
+- Tests: input validation of the new fields, the JSON-LD builder, merge and validated reader, the store (update, delete, favorite, filter; the SQL of the owner checks is rendered and compared), the three server actions (owner from the session, bad ids, bad locale, not found, failed save), the form (edit mode, folded sections, error handling), the detail page (facts, dialog, heart), the list (heart, filter, pagination with the filter). 381 tests in total, coverage 91%.
+
+### Changed in 0.0.9
+
+- `RecipeForm` takes an optional `recipe` (id and starting values) to become the edit form; the add form is unchanged. Both use the shared fields.
+- `listRecipes(userId, page, favoritesOnly)` and `RecipeSummary` now carry `isFavorite`.
+- Review fixes: the ingredient and step lists on the detail page use stable keys (the text plus how many identical lines came before it) instead of the array index, and tests cover source links with a web scheme but an address that does not parse (`https://%`) and repeated lines. The nutrition reader takes the whole number token (sign, decimals, exponent), so a small value stored as `"1e-7 g"` is no longer read back as 1 and changed by an untouched save; negative values are dropped. The diet group of the form is marked `aria-invalid` when it has an error. `updateRecipeAction` checks the bound recipe id as a UUID after authentication and shows the not-found page for anything else, before the store is called.
+- `docs/Technical_documentation.md` (data model, new section 8.9), the development plan (M3 items) and this changelog describe the new state. Tests build recipes with `makeRecipeInput` (`__tests__/recipe-fixtures.ts`), so a new optional field only needs adding in one place.
+
+### Not in 0.0.9
+
+Images (Cloudinary), search and the other filters (time, diet, cuisine, equipment, ingredients), servings scaling, and the ingredient dictionary. Category and cuisine are free text for now; they get normalized when the filters are built.
+
 ## [0.0.8] - 2026-12-02
 
 ### Added in 0.0.8
@@ -175,6 +198,7 @@ Editing a recipe, favorites, images (Cloudinary), search and filters, servings s
   - `Technical_documentation.md` (placeholder)
   - `CHANGELOG.md`
 
+[0.0.9]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.6...v0.0.7
 [0.0.6]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.5...v0.0.6
