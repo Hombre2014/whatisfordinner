@@ -261,6 +261,33 @@ describe('readRecipeDetails', () => {
       readRecipeDetails({ nutrition: { calories: -5, fatContent: 'lots' } })
         .nutrition
     ).toMatchObject({ calories: null, fat: null });
+    expect(
+      readRecipeDetails({
+        nutrition: { proteinContent: '-5 g', fatContent: '-1e3 g' },
+      }).nutrition
+    ).toMatchObject({ protein: null, fat: null });
+  });
+
+  it('reads the whole number, including an exponent', () => {
+    const tiny = buildRecipeJsonLd(
+      makeRecipeInput({ protein: 0.0000001, sodium: 1.5e21 })
+    );
+
+    // The builder writes small and huge numbers in exponent form...
+    expect(tiny.nutrition).toMatchObject({
+      proteinContent: '1e-7 g',
+      sodiumContent: '1.5e+21 mg',
+    });
+    // ...so reading them back must not stop at the first digits.
+    expect(readRecipeDetails(tiny).nutrition).toMatchObject({
+      protein: 0.0000001,
+      sodium: 1.5e21,
+    });
+    expect(
+      readRecipeDetails({
+        nutrition: { fatContent: '12.5 g', sugarContent: '.5 g' },
+      }).nutrition
+    ).toMatchObject({ fat: 12.5, sugar: 0.5 });
   });
 
   it('does not trust the stored data', () => {

@@ -199,13 +199,20 @@ const EMPTY_DETAILS: RecipeDetails = {
   sourceUrl: null,
 };
 
-/** The first number in "12 g" or "250 calories", or `null`. */
+/**
+ * The first whole number token (sign, decimals and exponent) in "12 g" or
+ * "250 calories". Small values are stored in exponent form ("1e-7 g"), so
+ * reading only the leading digits would turn them into 1.
+ */
+const AMOUNT_PATTERN = /[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/i;
+
+/** The first number in the text, or `null` if it is missing or not allowed. */
 const parseAmount = (value: string | number | null | undefined) => {
-  if (typeof value === 'number') {
-    return Number.isFinite(value) && value >= 0 ? value : null;
-  }
-  const match = /\d+(?:\.\d+)?/.exec(value ?? '');
-  return match ? Number(match[0]) : null;
+  const amount =
+    typeof value === 'number'
+      ? value
+      : Number(AMOUNT_PATTERN.exec(value ?? '')?.[0] ?? NaN);
+  return Number.isFinite(amount) && amount >= 0 ? amount : null;
 };
 
 /** Trimmed text, or `null` when there is none (`||` on purpose: "" is none). */
