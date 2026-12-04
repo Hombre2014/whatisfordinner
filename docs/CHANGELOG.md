@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.10] - 2026-12-04
+
+### Added in 0.0.10
+
+- **Search the library.** A search box on `/recipes`: every word must appear in the recipe name or in an ingredient line (`ILIKE`, case-insensitive for Latin and Cyrillic, with `\`, `%` and `_` escaped so a word is plain text). At most 5 words of 50 characters are used.
+- **Filters:** maximum total time (15, 30, 60 or 120 minutes; recipes without a time are hidden while it is on), diet (the 11 schema.org diets), and cuisine (a select filled with the user's own cuisines, compared without regard to case). They combine with each other, with the search and with the existing favorites tab.
+- **All state is in the URL** (`q`, `time`, `diet`, `cuisine`, `favorites`, `page`), so a result can be bookmarked or shared. `parseRecipeFilters` ignores anything that is not a known value or is repeated. `libraryHref` builds every link (tabs, pages, "Clear"), so each keeps the search and the filters.
+- `RecipeSearchForm`: a plain `<form method="get">` with no `action` (works without JavaScript and needs no locale handling), a Search button and a "Clear search and filters" link. A cuisine from the link that no recipe uses is still shown in the select.
+- A "No recipes match" message that is separate from "No recipes yet" and "No favorites yet".
+- **New columns** `recipes.cuisine` (`text`, null when empty) and `recipes.diets` (`text[]`, not null, default empty), migration `drizzle/0005_add-recipe-cuisine-and-diets.sql`. `createRecipe` and `updateRecipe` write them in the same statement as the JSON-LD. There is no backfill; recipes saved before 0.0.10 get them when edited and saved again.
+- `listCuisines(userId)` for the cuisine select.
+- `Recipes.list` messages in both languages for all of the above (draft Bulgarian wording, to be reviewed).
+- **Roadmap:** a controlled vocabulary (keys with English and Bulgarian labels, synonyms mapped on import) for cuisine, category and similar labels, to be done with the URL importer and the ingredient dictionary; and an equipment filter.
+- Tests: parsing and links of the filters (including invalid, repeated and oversized values, and reading a link back), the SQL of every condition (rendered and compared) and of the cuisine list, the new columns on create and update, and the list with the search form (fields, selected values, links that keep the filters, the three empty states, Bulgarian texts). The real queries were also run once against the Neon database inside a rolled-back transaction (Cyrillic case, escaping, time, diet, cuisine).
+
+### Changed in 0.0.10
+
+- `listRecipes(userId, page, filters)` takes a `RecipeFilters` object instead of the `favoritesOnly` flag; `RecipeList` takes `filters` and `cuisines` instead of `favoritesOnly`. `RecipeListContent` and the page accept the new query parameters.
+- `docs/Technical_documentation.md` (data model, new section 8.10), the development plan (M3 items) and the roadmap describe the new state.
+
+### Not in 0.0.10
+
+Images (Cloudinary), servings scaling, the ingredient dictionary, an equipment filter, a category filter, sorting options and a result count. Cuisine and category stay free text, so "Bulgarian" and "Българска" are separate entries in the cuisine select until the vocabulary is built.
+
 ## [0.0.9] - 2026-12-02
 
 ### Added in 0.0.9
@@ -198,6 +222,7 @@ Editing a recipe, favorites, images (Cloudinary), search and filters, servings s
   - `Technical_documentation.md` (placeholder)
   - `CHANGELOG.md`
 
+[0.0.10]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.9...v0.0.10
 [0.0.9]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.6...v0.0.7

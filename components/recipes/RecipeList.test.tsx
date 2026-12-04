@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/__tests__/render-with-intl';
 import type { RecipeSummary } from '@/lib/recipes/recipe-store';
+import { NO_FILTERS } from '@/lib/recipes/recipe-filters';
 import { RecipeList } from './RecipeList';
 
 const recipes: RecipeSummary[] = [
@@ -33,7 +34,8 @@ const renderList = (
       recipes={recipes}
       page={1}
       hasNextPage={false}
-      favoritesOnly={false}
+      filters={NO_FILTERS}
+      cuisines={[]}
       favoriteAction={vi.fn()}
       {...props}
     />,
@@ -126,7 +128,10 @@ describe('RecipeList', () => {
     });
 
     it('marks the favorites filter when it is on', () => {
-      renderList({ favoritesOnly: true, recipes: [recipes[1]] });
+      renderList({
+        filters: { ...NO_FILTERS, favoritesOnly: true },
+        recipes: [recipes[1]],
+      });
 
       const nav = screen.getByRole('navigation', { name: 'Filter recipes' });
       expect(
@@ -139,7 +144,11 @@ describe('RecipeList', () => {
     });
 
     it('keeps the filter while moving between pages', () => {
-      renderList({ favoritesOnly: true, page: 2, hasNextPage: true });
+      renderList({
+        filters: { ...NO_FILTERS, favoritesOnly: true },
+        page: 2,
+        hasNextPage: true,
+      });
 
       expect(screen.getByRole('link', { name: 'Previous' })).toHaveAttribute(
         'href',
@@ -157,7 +166,10 @@ describe('RecipeList', () => {
     });
 
     it('explains an empty favorites list instead of the empty library', () => {
-      renderList({ favoritesOnly: true, recipes: [] });
+      renderList({
+        filters: { ...NO_FILTERS, favoritesOnly: true },
+        recipes: [],
+      });
 
       expect(screen.getByText('No favorites yet')).toBeInTheDocument();
       expect(screen.queryByText('No recipes yet')).toBeNull();
@@ -167,7 +179,10 @@ describe('RecipeList', () => {
     });
 
     it('shows the Bulgarian texts', () => {
-      renderList({ favoritesOnly: true, recipes: [] }, 'bg');
+      renderList(
+        { filters: { ...NO_FILTERS, favoritesOnly: true }, recipes: [] },
+        'bg'
+      );
 
       expect(
         screen.getByRole('navigation', { name: 'Филтър на рецептите' })
@@ -177,6 +192,186 @@ describe('RecipeList', () => {
         '/bg/recipes?favorites=1'
       );
       expect(screen.getByText('Още няма любими')).toBeInTheDocument();
+    });
+  });
+
+  describe('search and filters', () => {
+    const searching = {
+      ...NO_FILTERS,
+      terms: ['tomato', 'soup'],
+      maxMinutes: 30 as const,
+      diet: 'VeganDiet' as const,
+      cuisine: 'italian',
+    };
+
+    it('offers an empty search form and no way to clear it', () => {
+      renderList({ cuisines: ['Bulgarian', 'Italian'] });
+
+      const form = screen.getByRole('search', { name: 'Search recipes' });
+      expect(form).toHaveAttribute('method', 'get');
+      // No action: the form sends the user back to the same page.
+      expect(form).not.toHaveAttribute('action');
+      expect(
+        screen.getByRole('searchbox', { name: 'Search recipes' })
+      ).toHaveValue('');
+      expect(screen.getByRole('combobox', { name: 'Time' })).toHaveValue('');
+      expect(screen.getByRole('combobox', { name: 'Diet' })).toHaveValue('');
+      expect(screen.getByRole('combobox', { name: 'Cuisine' })).toHaveValue('');
+      expect(
+        screen.getByRole('button', { name: 'Search' })
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('link', { name: 'Clear search and filters' })
+      ).toBeNull();
+      expect(form.querySelector('input[name="favorites"]')).toBeNull();
+    });
+
+    it('names the fields the way the page reads them', () => {
+      renderList({ cuisines: ['Bulgarian', 'Italian'] });
+
+      expect(
+        screen.getByRole('searchbox', { name: 'Search recipes' })
+      ).toHaveAttribute('name', 'q');
+      expect(
+        within(screen.getByRole('combobox', { name: 'Time' }))
+          .getAllByRole('option')
+          .map(option => [option.textContent, option.getAttribute('value')])
+      ).toEqual([
+        ['Any time', ''],
+        ['Up to 15 min', '15'],
+        ['Up to 30 min', '30'],
+        ['Up to 60 min', '60'],
+        ['Up to 120 min', '120'],
+      ]);
+      const diets = within(
+        screen.getByRole('combobox', { name: 'Diet' })
+      ).getAllByRole('option');
+      expect(diets).toHaveLength(12);
+      expect(diets[1]).toHaveTextContent('Vegan');
+      expect(diets[1]).toHaveValue('VeganDiet');
+      expect(
+        within(screen.getByRole('combobox', { name: 'Cuisine' }))
+          .getAllByRole('option')
+          .map(option => option.textContent)
+      ).toEqual(['Any cuisine', 'Bulgarian', 'Italian']);
+    });
+
+    it('shows the search and the filters that are on', () => {
+      renderList({ filters: searching, cuisines: ['Bulgarian', 'Italian'] });
+
+      expect(
+        screen.getByRole('searchbox', { name: 'Search recipes' })
+      ).toHaveValue('tomato soup');
+      expect(screen.getByRole('combobox', { name: 'Time' })).toHaveValue('30');
+      expect(screen.getByRole('combobox', { name: 'Diet' })).toHaveValue(
+        'VeganDiet'
+      );
+      // The link said "italian"; the list's spelling is the one selected.
+      expect(screen.getByRole('combobox', { name: 'Cuisine' })).toHaveValue(
+        'Italian'
+      );
+    });
+
+    it('keeps a cuisine from the link that no recipe uses', () => {
+      renderList({
+        filters: { ...NO_FILTERS, cuisine: 'Greek' },
+        cuisines: ['Italian'],
+      });
+
+      const select = screen.getByRole('combobox', { name: 'Cuisine' });
+      expect(select).toHaveValue('Greek');
+      expect(within(select).getAllByRole('option')).toHaveLength(3);
+    });
+
+    it('keeps the favorites tab on when the form is sent', () => {
+      renderList({ filters: { ...NO_FILTERS, favoritesOnly: true } });
+
+      expect(
+        screen.getByRole('search').querySelector('input[name="favorites"]')
+      ).toHaveValue('1');
+    });
+
+    it('clears the search and the filters but not the favorites tab', () => {
+      renderList({ filters: { ...searching, favoritesOnly: true } });
+
+      expect(
+        screen.getByRole('link', { name: 'Clear search and filters' })
+      ).toHaveAttribute('href', '/en/recipes?favorites=1');
+    });
+
+    it('keeps the search when switching between all and favorites', () => {
+      renderList({ filters: searching });
+
+      const nav = screen.getByRole('navigation', { name: 'Filter recipes' });
+      const query = 'q=tomato+soup&time=30&diet=VeganDiet&cuisine=italian';
+      expect(
+        within(nav).getByRole('link', { name: 'All recipes' })
+      ).toHaveAttribute('href', `/en/recipes?${query}`);
+      expect(
+        within(nav).getByRole('link', { name: 'Favorites' })
+      ).toHaveAttribute('href', `/en/recipes?${query}&favorites=1`);
+    });
+
+    it('keeps the search while moving between pages', () => {
+      renderList({ filters: searching, page: 2, hasNextPage: true });
+
+      const query = 'q=tomato+soup&time=30&diet=VeganDiet&cuisine=italian';
+      expect(screen.getByRole('link', { name: 'Previous' })).toHaveAttribute(
+        'href',
+        `/en/recipes?${query}`
+      );
+      expect(screen.getByRole('link', { name: 'Next' })).toHaveAttribute(
+        'href',
+        `/en/recipes?${query}&page=3`
+      );
+    });
+
+    it('says that nothing matches, not that the library is empty', () => {
+      renderList({ filters: searching, recipes: [] });
+
+      expect(screen.getByText('No recipes match')).toBeInTheDocument();
+      expect(screen.queryByText('No recipes yet')).toBeNull();
+      expect(screen.queryByText('No favorites yet')).toBeNull();
+      expect(screen.queryByRole('list')).toBeNull();
+    });
+
+    it('says that nothing matches among the favorites too', () => {
+      renderList({
+        filters: { ...searching, favoritesOnly: true },
+        recipes: [],
+      });
+
+      expect(screen.getByText('No recipes match')).toBeInTheDocument();
+      expect(screen.queryByText('No favorites yet')).toBeNull();
+    });
+
+    it('shows the Bulgarian texts', () => {
+      renderList(
+        { filters: searching, recipes: [], cuisines: ['Българска'] },
+        'bg'
+      );
+
+      expect(
+        screen.getByRole('search', { name: 'Търсене на рецепти' })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('combobox', { name: 'Време' })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('combobox', { name: 'Диета' })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('combobox', { name: 'Кухня' })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('option', { name: 'До 30 мин' })
+      ).toBeInTheDocument();
+      expect(screen.getByRole('option', { name: 'Веган' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Търси' })).toBeInTheDocument();
+      expect(
+        screen.getByRole('link', { name: 'Изчисти търсенето и филтрите' })
+      ).toBeInTheDocument();
+      expect(screen.getByText('Няма подходящи рецепти')).toBeInTheDocument();
     });
   });
 

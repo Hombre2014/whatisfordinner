@@ -52,7 +52,8 @@ Status: **draft for review.** Technical details (architecture, data model, APIs)
   - [ ] Duplicate URLs are detected.
   - [ ] When a site blocks the server, the user can paste the page HTML instead.
 - [ ] **Add manually:** a form covering all fields of the schema.org `Recipe` type, with sensible grouping so it is not overwhelming (basics, ingredients, steps, times, nutrition, media). (M3; the add and edit forms with every field except media are done in v0.0.8 and v0.0.9; the images come with the Cloudinary upload)
-- [ ] Favorites, search, and filters (time, diet, cuisine, equipment, ingredients). (M3; favorites and the favorites filter are done in v0.0.9, search and the other filters follow)
+- [x] Favorites, search, and filters (time, diet, cuisine, ingredients). (M3; favorites and the favorites filter in v0.0.9, search by name and ingredient and the time, diet and cuisine filters in v0.0.10)
+- [ ] Equipment filter in the library. (needs the recipe equipment table; with the kitchen in M5)
 - [ ] A rich recipe page: large photo, ingredient list with servings scaling, numbered steps, times, nutrition, and source link. Video is a later feature. (M3)
 - [ ] Nutrition for each recipe (imported, or calculated from ingredients). (M9)
 
@@ -145,7 +146,7 @@ Each milestone is small enough to review and merge on its own. After a merge, th
 - [x] `.env.example` (Clerk keys in v0.0.6, database and webhook variables in v0.0.7)
 - [x] Bulgarian spell-check dictionary (`@cspell/dict-bg-bg`) installed and configured (v0.0.5)
 
-### M3: Recipe library (manual) (in progress: v0.0.8 and v0.0.9 are done, the image upload remains)
+### M3: Recipe library (manual) (in progress: v0.0.8, v0.0.9 and v0.0.10 are done, the image upload remains)
 
 - [x] Wire the first-sign-in fallback (`getOrCreateCurrentUser()`) into the first handler or page that needs the signed-in user's `users` row (v0.0.8: `requireCurrentUser()` in the recipe pages and the add-recipe action)
 - [x] Recipes and ingredients tables (v0.0.8: ingredients as free text; the dictionary columns come with M5 and M7)
@@ -153,6 +154,7 @@ Each milestone is small enough to review and merge on its own. After a merge, th
 - [x] List and detail pages (v0.0.8; the rich recipe page with photo and servings scaling follows)
 - [x] Favorites (v0.0.9: `is_favorite`, the heart on cards and the detail page, the favorites-only filter)
 - [x] Delete a recipe, with a confirmation dialog (v0.0.9)
+- [x] Search the library by name and ingredient, and filter by time, diet and cuisine (v0.0.10: `cuisine` and `diets` columns, all state in the URL)
 - [ ] Cloudinary image upload
 
 ### M4: URL importer
