@@ -1,8 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/__tests__/render-with-intl';
 import type { RecipeSummary } from '@/lib/recipes/recipe-store';
+import en from '@/messages/en.json';
 import { NO_FILTERS } from '@/lib/recipes/recipe-filters';
 import { RecipeList } from './RecipeList';
 
@@ -343,6 +345,42 @@ describe('RecipeList', () => {
 
       expect(screen.getByText('No recipes match')).toBeInTheDocument();
       expect(screen.queryByText('No favorites yet')).toBeNull();
+    });
+
+    it('starts the form again when the applied filters change', async () => {
+      const user = userEvent.setup();
+      const list = (filters: typeof NO_FILTERS) => (
+        <NextIntlClientProvider locale="en" messages={en}>
+          <RecipeList
+            recipes={recipes}
+            page={1}
+            hasNextPage={false}
+            filters={filters}
+            cuisines={['Italian']}
+            favoriteAction={vi.fn()}
+          />
+        </NextIntlClientProvider>
+      );
+      const { rerender } = render(
+        list({ ...NO_FILTERS, terms: ['soup'], maxMinutes: 30 })
+      );
+
+      // Edits that were never sent...
+      await user.clear(screen.getByRole('searchbox'));
+      await user.type(screen.getByRole('searchbox'), 'pizza');
+      await user.selectOptions(
+        screen.getByRole('combobox', { name: 'Time' }),
+        '60'
+      );
+      // ...must not survive "Clear search and filters": it is a link, so the
+      // same form stays on the page and only its props change.
+      rerender(list(NO_FILTERS));
+
+      expect(screen.getByRole('searchbox')).toHaveValue('');
+      expect(screen.getByRole('combobox', { name: 'Time' })).toHaveValue('');
+      const sent = new FormData(screen.getByRole('search') as HTMLFormElement);
+      expect(sent.get('q')).toBe('');
+      expect(sent.get('time')).toBe('');
     });
 
     it('shows the Bulgarian texts', () => {

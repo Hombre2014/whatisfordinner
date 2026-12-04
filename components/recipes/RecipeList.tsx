@@ -90,7 +90,14 @@ export const RecipeList = ({
         })}
       </nav>
 
-      <RecipeSearchForm filters={filters} cuisines={cuisines} />
+      {/* The fields are uncontrolled, so a new key (the applied filters) makes
+          the form start again after a link such as "Clear" instead of keeping
+          what the user typed but never sent. */}
+      <RecipeSearchForm
+        key={libraryHref(filters)}
+        filters={filters}
+        cuisines={cuisines}
+      />
 
       {isLibraryEmpty && (
         <div className="mt-10 rounded-xl border border-dashed p-10 text-center">

@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `listRecipes(userId, page, filters)` takes a `RecipeFilters` object instead of the `favoritesOnly` flag; `RecipeList` takes `filters` and `cuisines` instead of `favoritesOnly`. `RecipeListContent` and the page accept the new query parameters.
 - `docs/Technical_documentation.md` (data model, new section 8.10), the development plan (M3 items) and the roadmap describe the new state.
 
+### Fixed in 0.0.10
+
+- Review fix: the search form is keyed by the applied filters (`libraryHref(filters)`), so it starts again when they change. The fields are uncontrolled, and the form stays mounted across query changes, so edits that were never sent used to survive "Clear search and filters" and a later Search would send them. A test checks the displayed values and what the form would submit.
+
 ### Not in 0.0.10
 
 Images (Cloudinary), servings scaling, the ingredient dictionary, an equipment filter, a category filter, sorting options and a result count. Cuisine and category stay free text, so "Bulgarian" and "Българска" are separate entries in the cuisine select until the vocabulary is built.

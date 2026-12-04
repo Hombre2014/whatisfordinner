@@ -1,19 +1,20 @@
+import { Link } from '@/i18n/navigation';
 import { useTranslations } from 'next-intl';
-import { Button } from '@/components/ui/button';
+
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
+import { DIETS } from '@/lib/recipes/recipe-input';
 import {
   NativeSelect,
   NativeSelectOption,
 } from '@/components/ui/native-select';
-import { Link } from '@/i18n/navigation';
 import {
+  libraryHref,
   TIME_OPTIONS,
   hasSearchOrFilters,
-  libraryHref,
   type RecipeFilters,
 } from '@/lib/recipes/recipe-filters';
-import { DIETS } from '@/lib/recipes/recipe-input';
 
 type RecipeSearchFormProps = {
   filters: RecipeFilters;
@@ -48,9 +49,9 @@ export const RecipeSearchForm = ({
 
   return (
     <form
+      method="get"
       role="search"
       aria-label={t('searchLabel')}
-      method="get"
       className="mt-6 flex flex-wrap items-end gap-3"
     >
       {filters.favoritesOnly && (
@@ -59,10 +60,10 @@ export const RecipeSearchForm = ({
       <div className="grid min-w-56 flex-1 gap-1.5">
         <Label htmlFor="recipe-search">{t('searchLabel')}</Label>
         <Input
-          id="recipe-search"
-          type="search"
           name="q"
+          type="search"
           maxLength={100}
+          id="recipe-search"
           placeholder={t('searchPlaceholder')}
           defaultValue={filters.terms.join(' ')}
         />
@@ -70,8 +71,8 @@ export const RecipeSearchForm = ({
       <div className="grid gap-1.5">
         <Label htmlFor="recipe-time">{t('timeLabel')}</Label>
         <NativeSelect
-          id="recipe-time"
           name="time"
+          id="recipe-time"
           defaultValue={filters.maxMinutes ?? ''}
         >
           <NativeSelectOption value="">{t('timeAny')}</NativeSelectOption>
@@ -85,8 +86,8 @@ export const RecipeSearchForm = ({
       <div className="grid gap-1.5">
         <Label htmlFor="recipe-diet">{t('dietLabel')}</Label>
         <NativeSelect
-          id="recipe-diet"
           name="diet"
+          id="recipe-diet"
           defaultValue={filters.diet ?? ''}
         >
           <NativeSelectOption value="">{t('dietAny')}</NativeSelectOption>
@@ -100,8 +101,8 @@ export const RecipeSearchForm = ({
       <div className="grid gap-1.5">
         <Label htmlFor="recipe-cuisine">{t('cuisineLabel')}</Label>
         <NativeSelect
-          id="recipe-cuisine"
           name="cuisine"
+          id="recipe-cuisine"
           defaultValue={selectedCuisine}
         >
           <NativeSelectOption value="">{t('cuisineAny')}</NativeSelectOption>
