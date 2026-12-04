@@ -96,7 +96,20 @@
       "filterAll": "All recipes",
       "filterFavorites": "Favorites",
       "emptyFavoritesTitle": "No favorites yet",
-      "emptyFavoritesText": "Press the heart on a recipe and it will show up here."
+      "emptyFavoritesText": "Press the heart on a recipe and it will show up here.",
+      "searchLabel": "Search recipes",
+      "searchPlaceholder": "Name or ingredient",
+      "searchButton": "Search",
+      "timeLabel": "Time",
+      "timeAny": "Any time",
+      "timeUpTo": "Up to {count} min",
+      "dietLabel": "Diet",
+      "dietAny": "Any diet",
+      "cuisineLabel": "Cuisine",
+      "cuisineAny": "Any cuisine",
+      "clearFilters": "Clear search and filters",
+      "noMatchTitle": "No recipes match",
+      "noMatchText": "Try fewer words or clear the filters."
     },
     "form": {
       "metaTitle": "Add a recipe",

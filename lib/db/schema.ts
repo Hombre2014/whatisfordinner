@@ -12,6 +12,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import type { Recipe, WithContext } from 'schema-dts';
+import type { Diet } from '../recipes/recipe-input';
 
 /**
  * Languages the app supports. Kept in sync by hand with `i18n/routing.ts`:
@@ -89,6 +90,14 @@ export const recipes = pgTable(
      * recipe (M8) would need its own table.
      */
     isFavorite: boolean('is_favorite').notNull().default(false),
+    /**
+     * The cuisine as the author wrote it, or null. A copy of
+     * `data.recipeCuisine` for the library filter; compared without regard to
+     * case until cuisines get a controlled vocabulary (see the roadmap).
+     */
+    cuisine: text(),
+    /** The diets the recipe is suitable for; a copy of `data.suitableForDiet`. */
+    diets: text().array().$type<Diet[]>().notNull().default([]),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

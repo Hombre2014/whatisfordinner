@@ -96,7 +96,20 @@
       "filterAll": "Всички рецепти",
       "filterFavorites": "Любими",
       "emptyFavoritesTitle": "Още няма любими",
-      "emptyFavoritesText": "Натисни сърцето на рецепта и тя ще се появи тук."
+      "emptyFavoritesText": "Натисни сърцето на рецепта и тя ще се появи тук.",
+      "searchLabel": "Търсене на рецепти",
+      "searchPlaceholder": "Име или съставка",
+      "searchButton": "Търси",
+      "timeLabel": "Време",
+      "timeAny": "Всяко време",
+      "timeUpTo": "До {count} мин",
+      "dietLabel": "Диета",
+      "dietAny": "Всякаква диета",
+      "cuisineLabel": "Кухня",
+      "cuisineAny": "Всяка кухня",
+      "clearFilters": "Изчисти търсенето и филтрите",
+      "noMatchTitle": "Няма подходящи рецепти",
+      "noMatchText": "Опитай с по-малко думи или изчисти филтрите."
     },
     "form": {
       "metaTitle": "Добави рецепта",

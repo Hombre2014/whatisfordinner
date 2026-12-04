@@ -2,53 +2,55 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link } from '@/i18n/navigation';
+import {
+  hasSearchOrFilters,
+  libraryHref,
+  type RecipeFilters,
+} from '@/lib/recipes/recipe-filters';
 import type { RecipeSummary } from '@/lib/recipes/recipe-store';
 import { FavoriteButton } from './FavoriteButton';
+import { RecipeSearchForm } from './RecipeSearchForm';
 
 type RecipeListProps = {
   recipes: RecipeSummary[];
   /** The page being shown, starting at 1. */
   page: number;
   hasNextPage: boolean;
-  /** Only the favorites are shown. */
-  favoritesOnly: boolean;
+  /** The search and the filters the list is showing. */
+  filters: RecipeFilters;
+  /** The cuisines the user's recipes use, for the cuisine filter. */
+  cuisines: string[];
   /** The server action that saves the favorite mark (passed in for tests). */
   favoriteAction: (formData: FormData) => void | Promise<void>;
 };
 
 /**
- * The link to a page of the library. The first page needs no `page`, and the
- * filter stays on while the user moves between pages.
- */
-const libraryHref = (page: number, favoritesOnly: boolean) => {
-  const query = [
-    favoritesOnly ? 'favorites=1' : null,
-    page > 1 ? `page=${page}` : null,
-  ].filter(Boolean);
-  return query.length > 0 ? `/recipes?${query.join('&')}` : '/recipes';
-};
-
-/**
- * One page of the user's recipes as cards, with the favorites filter and links
- * to the neighboring pages, or a short invitation when there is nothing to
- * show.
+ * One page of the user's recipes as cards, with the search, the filters and
+ * links to the neighboring pages, or a short invitation when there is nothing
+ * to show.
  */
 export const RecipeList = ({
   recipes,
   page,
   hasNextPage,
-  favoritesOnly,
+  filters,
+  cuisines,
   favoriteAction,
 }: RecipeListProps) => {
   const tPage = useTranslations('Pages.recipes');
   const t = useTranslations('Recipes.list');
   const tNames = useTranslations('Recipes.languageNames');
   const isEmpty = recipes.length === 0;
-  const isLibraryEmpty = isEmpty && page === 1 && !favoritesOnly;
-  const isFavoritesEmpty = isEmpty && page === 1 && favoritesOnly;
+  const { favoritesOnly } = filters;
+  const isFiltered = hasSearchOrFilters(filters);
+  const isFirstPageEmpty = isEmpty && page === 1;
+  // A search or a filter that finds nothing is not an empty library.
+  const isNoMatch = isFirstPageEmpty && isFiltered;
+  const isLibraryEmpty = isFirstPageEmpty && !isFiltered && !favoritesOnly;
+  const isFavoritesEmpty = isFirstPageEmpty && !isFiltered && favoritesOnly;
   const isPastTheEnd = isEmpty && page > 1;
 
-  const filters = [
+  const tabs = [
     { label: t('filterAll'), favorites: false },
     { label: t('filterFavorites'), favorites: true },
   ];
@@ -66,7 +68,7 @@ export const RecipeList = ({
       </div>
 
       <nav aria-label={t('filterLabel')} className="mt-6 flex gap-2">
-        {filters.map(filter => {
+        {tabs.map(filter => {
           const active = filter.favorites === favoritesOnly;
           return (
             <Button
@@ -75,7 +77,10 @@ export const RecipeList = ({
               variant={active ? 'secondary' : 'ghost'}
             >
               <Link
-                href={libraryHref(1, filter.favorites)}
+                href={libraryHref({
+                  ...filters,
+                  favoritesOnly: filter.favorites,
+                })}
                 aria-current={active ? 'page' : undefined}
               >
                 {filter.label}
@@ -85,10 +90,25 @@ export const RecipeList = ({
         })}
       </nav>
 
+      {/* The fields are uncontrolled, so a new key (the applied filters) makes
+          the form start again after a link such as "Clear" instead of keeping
+          what the user typed but never sent. */}
+      <RecipeSearchForm
+        key={libraryHref(filters)}
+        filters={filters}
+        cuisines={cuisines}
+      />
+
       {isLibraryEmpty && (
         <div className="mt-10 rounded-xl border border-dashed p-10 text-center">
           <p className="text-lg font-semibold">{t('emptyTitle')}</p>
           <p className="mt-2 text-muted-foreground">{t('emptyText')}</p>
+        </div>
+      )}
+      {isNoMatch && (
+        <div className="mt-10 rounded-xl border border-dashed p-10 text-center">
+          <p className="text-lg font-semibold">{t('noMatchTitle')}</p>
+          <p className="mt-2 text-muted-foreground">{t('noMatchText')}</p>
         </div>
       )}
       {isFavoritesEmpty && (
@@ -145,7 +165,7 @@ export const RecipeList = ({
         >
           {page > 1 ? (
             <Button asChild variant="outline">
-              <Link href={libraryHref(page - 1, favoritesOnly)} rel="prev">
+              <Link href={libraryHref(filters, page - 1)} rel="prev">
                 {t('previous')}
               </Link>
             </Button>
@@ -157,7 +177,7 @@ export const RecipeList = ({
           </span>
           {hasNextPage ? (
             <Button asChild variant="outline">
-              <Link href={libraryHref(page + 1, favoritesOnly)} rel="next">
+              <Link href={libraryHref(filters, page + 1)} rel="next">
                 {t('next')}
               </Link>
             </Button>

@@ -5,6 +5,7 @@ import { makeRecipeInput } from '@/__tests__/recipe-fixtures';
 type Query = Promise<unknown[]> & {
   from: () => Query;
   where: (condition: unknown) => Query;
+  groupBy: (...columns: unknown[]) => Query;
   orderBy: (...columns: unknown[]) => Query;
   limit: (count: number) => Query;
   offset: (count: number) => Query;
@@ -21,17 +22,20 @@ const {
   createRecipe,
   deleteRecipe,
   getRecipe,
+  listCuisines,
   listRecipes,
   setRecipeFavorite,
   updateRecipe,
 } = await import('./recipe-store');
 const { MAX_PAGE } = await import('./recipe-page');
+const { NO_FILTERS } = await import('./recipe-filters');
 
 /** A query builder that ends in `rows` whichever way it is finished. */
 const makeQuery = (rows: unknown[]): Query => {
   const query = Promise.resolve(rows) as Query;
   query.from = () => query;
   query.where = vi.fn(() => query);
+  query.groupBy = vi.fn(() => query);
   query.orderBy = vi.fn(() => query);
   query.limit = vi.fn(() => query);
   query.offset = vi.fn(() => query);
@@ -81,6 +85,8 @@ describe('recipe-store', () => {
         userId: 'user-1',
         name: 'Tomato soup',
         language: 'en',
+        cuisine: null,
+        diets: [],
         prepMinutes: 10,
         cookMinutes: 20,
         totalMinutes: 30,
@@ -97,6 +103,19 @@ describe('recipe-store', () => {
         { recipeId: 'recipe-1', position: 0, originalText: '4 tomatoes' },
         { recipeId: 'recipe-1', position: 1, originalText: '1 onion' },
       ]);
+    });
+
+    it('copies the cuisine and the diets to the columns the filters use', async () => {
+      await createRecipe('user-1', {
+        ...input,
+        cuisine: 'Bulgarian',
+        diets: ['VegetarianDiet', 'GlutenFreeDiet'],
+      });
+
+      expect(inserts[0].values).toMatchObject({
+        cuisine: 'Bulgarian',
+        diets: ['VegetarianDiet', 'GlutenFreeDiet'],
+      });
     });
 
     it('stores no total time when neither time was given', async () => {
@@ -192,16 +211,107 @@ describe('recipe-store', () => {
       expect(params).toEqual(['user-1']);
     });
 
-    it('can ask for the favorites only', async () => {
+    /** The SQL and parameters of the conditions for these filters. */
+    const whereFor = async (filters: Partial<typeof NO_FILTERS>) => {
       const query = makeQuery([]);
       fake.select.mockReturnValue(query);
+      await listRecipes('user-1', 1, { ...NO_FILTERS, ...filters });
+      return render(vi.mocked(query.where).mock.calls[0][0]);
+    };
 
-      await listRecipes('user-1', 1, true);
+    it('can ask for the favorites only', async () => {
+      const { sql, params } = await whereFor({ favoritesOnly: true });
 
-      const { sql, params } = render(vi.mocked(query.where).mock.calls[0][0]);
       expect(sql).toContain('"user_id"');
       expect(sql).toContain('"is_favorite"');
       expect(params).toEqual(['user-1', true]);
+    });
+
+    it('matches every search word in the name or an ingredient line', async () => {
+      const { sql, params } = await whereFor({ terms: ['soup', 'basil'] });
+
+      expect(sql.match(/"name" ilike/g)).toHaveLength(2);
+      expect(
+        sql.match(/exists \(select 1 from "recipe_ingredients"/g)
+      ).toHaveLength(2);
+      expect(sql).toContain(
+        '"recipe_ingredients"."recipe_id" = "recipes"."id"'
+      );
+      expect(sql).toContain('"original_text" ilike');
+      expect(params).toEqual([
+        'user-1',
+        '%soup%',
+        '%soup%',
+        '%basil%',
+        '%basil%',
+      ]);
+    });
+
+    it('searches for the text of a word, not for its wildcards', async () => {
+      // The word is 50%_off\ ; each of % _ \ gets a backslash in front.
+      const { params } = await whereFor({ terms: ['50%_off\\'] });
+
+      const pattern = '%50\\%\\_off\\\\%';
+      expect(params).toEqual(['user-1', pattern, pattern]);
+    });
+
+    it('filters by the total time, leaving out recipes without one', async () => {
+      const { sql, params } = await whereFor({ maxMinutes: 30 });
+
+      expect(sql).toContain('"total_minutes" <=');
+      expect(params).toEqual(['user-1', 30]);
+    });
+
+    it('filters by a diet the recipe carries', async () => {
+      const { sql, params } = await whereFor({ diet: 'VeganDiet' });
+
+      expect(sql).toContain('"diets" @>');
+      expect(params).toEqual(['user-1', '{"VeganDiet"}']);
+    });
+
+    it('filters by cuisine without regard to case', async () => {
+      const { sql, params } = await whereFor({ cuisine: 'Italian' });
+
+      expect(sql).toContain('lower("recipes"."cuisine") = lower(');
+      expect(params).toEqual(['user-1', 'Italian']);
+    });
+
+    it('combines the search and the filters with the owner check', async () => {
+      const { sql, params } = await whereFor({
+        terms: ['soup'],
+        maxMinutes: 60,
+        diet: 'GlutenFreeDiet',
+        cuisine: 'Bulgarian',
+        favoritesOnly: true,
+      });
+
+      expect(sql).toContain('"user_id" =');
+      expect(params).toEqual([
+        'user-1',
+        '%soup%',
+        '%soup%',
+        60,
+        '{"GlutenFreeDiet"}',
+        'Bulgarian',
+        true,
+      ]);
+    });
+  });
+
+  describe('listCuisines', () => {
+    it('lists the cuisines of the user, one per spelling ignoring case', async () => {
+      const query = makeQuery([
+        { cuisine: 'Bulgarian' },
+        { cuisine: 'Italian' },
+      ]);
+      fake.select.mockReturnValue(query);
+
+      expect(await listCuisines('user-1')).toEqual(['Bulgarian', 'Italian']);
+
+      const { sql, params } = render(vi.mocked(query.where).mock.calls[0][0]);
+      expect(sql).toContain('"user_id" =');
+      expect(sql).toContain('"cuisine" is not null');
+      expect(params).toEqual(['user-1']);
     });
   });
 
@@ -214,6 +324,8 @@ describe('recipe-store', () => {
       steps: ['Cook.'],
       prepMinutes: 5,
       cookMinutes: null,
+      cuisine: 'Italian',
+      diets: ['VeganDiet'],
     });
 
     const arrange = (existing: unknown[]) => {
@@ -239,6 +351,8 @@ describe('recipe-store', () => {
           prepMinutes: 5,
           cookMinutes: null,
           totalMinutes: 5,
+          cuisine: 'Italian',
+          diets: ['VeganDiet'],
           updatedAt: expect.any(Date),
           data: expect.objectContaining({ name: 'Better soup' }),
         })
@@ -279,6 +393,52 @@ describe('recipe-store', () => {
       expect(JSON.parse(JSON.stringify(data))).not.toHaveProperty(
         'description'
       );
+    });
+
+    describe('cuisine and diets: the columns and the JSON-LD agree', () => {
+      const stored = {
+        recipeCuisine: 'Italian',
+        suitableForDiet: ['https://schema.org/VeganDiet'],
+      };
+
+      /** What the row holds after the update: the columns and the JSON. */
+      const saved = async (changes: Partial<typeof edited>) => {
+        const { set } = arrange([{ data: stored }]);
+        await updateRecipe('user-1', id, { ...edited, ...changes });
+        const [row] = set.mock.calls[0] as unknown as [
+          { cuisine: string | null; diets: string[]; data: unknown },
+        ];
+        return {
+          cuisine: row.cuisine,
+          diets: row.diets,
+          // What the database stores: `undefined` is left out of the JSON.
+          data: JSON.parse(JSON.stringify(row.data)) as Record<string, unknown>,
+        };
+      };
+
+      it('drops both properties when the edit clears them', async () => {
+        const row = await saved({ cuisine: '', diets: [] });
+
+        expect(row.cuisine).toBeNull();
+        expect(row.diets).toEqual([]);
+        expect(row.data).not.toHaveProperty('recipeCuisine');
+        expect(row.data).not.toHaveProperty('suitableForDiet');
+      });
+
+      it('replaces both properties when the edit gives new values', async () => {
+        const row = await saved({
+          cuisine: 'Bulgarian',
+          diets: ['GlutenFreeDiet', 'HalalDiet'],
+        });
+
+        expect(row.cuisine).toBe('Bulgarian');
+        expect(row.diets).toEqual(['GlutenFreeDiet', 'HalalDiet']);
+        expect(row.data.recipeCuisine).toBe('Bulgarian');
+        expect(row.data.suitableForDiet).toEqual([
+          'https://schema.org/GlutenFreeDiet',
+          'https://schema.org/HalalDiet',
+        ]);
+      });
     });
 
     it('reads the row under a lock, scoped by recipe and owner', async () => {

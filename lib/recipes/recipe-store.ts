@@ -1,7 +1,19 @@
-import { and, desc, eq } from 'drizzle-orm';
+import {
+  and,
+  arrayContains,
+  desc,
+  eq,
+  ilike,
+  isNotNull,
+  lte,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '@/lib/db';
 import { recipeIngredients, recipes, type RecipeRow } from '@/lib/db/schema';
+import { NO_FILTERS, type RecipeFilters } from './recipe-filters';
 import type { RecipeInput } from './recipe-input';
 import {
   buildRecipeJsonLd,
@@ -26,6 +38,15 @@ export interface RecipeWithIngredients {
 }
 
 /**
+ * The copies of the cuisine and the diets that the library filters use. They
+ * are written in the same statement as the JSON-LD, so they cannot drift.
+ */
+const filterColumns = (input: RecipeInput) => ({
+  cuisine: input.cuisine === '' ? null : input.cuisine,
+  diets: input.diets,
+});
+
+/**
  * Stores a recipe and its ingredient lines in one transaction, so the table
  * and the JSON-LD copy cannot drift apart. Returns the new recipe id.
  */
@@ -44,6 +65,7 @@ export const createRecipe = async (
         prepMinutes: input.prepMinutes,
         cookMinutes: input.cookMinutes,
         totalMinutes: getTotalMinutes(input.prepMinutes, input.cookMinutes),
+        ...filterColumns(input),
       })
       .returning({ id: recipes.id });
 
@@ -94,6 +116,7 @@ export const updateRecipe = async (
         prepMinutes: input.prepMinutes,
         cookMinutes: input.cookMinutes,
         totalMinutes: getTotalMinutes(input.prepMinutes, input.cookMinutes),
+        ...filterColumns(input),
         updatedAt: new Date(),
       })
       .where(ownRecipe(userId, recipeId));
@@ -155,17 +178,44 @@ export interface RecipePage {
   hasNextPage: boolean;
 }
 
+/** Escapes `\`, `%` and `_`, so a search word is matched as plain text. */
+const escapeLike = (term: string) => term.replace(/[\\%_]/g, '\\$&');
+
 /**
- * One page (1-based) of the user's own recipes, newest first, or only the
- * favorites. It asks for one row more than the page holds: that extra row only
- * tells whether a next page exists, so no count query is needed. The id breaks
- * ties between recipes created at the same moment, so a recipe never moves
- * between pages.
+ * The conditions of one library query. Every search word must be found in the
+ * name or in at least one ingredient line (`ILIKE` folds the case of Latin and
+ * Cyrillic letters alike on this database). Without an index, the scan only
+ * covers the user's own rows.
+ */
+const filterConditions = (filters: RecipeFilters): (SQL | undefined)[] => [
+  ...filters.terms.map(term => {
+    const pattern = `%${escapeLike(term)}%`;
+    return or(
+      ilike(recipes.name, pattern),
+      sql`exists (select 1 from ${recipeIngredients} where ${recipeIngredients.recipeId} = ${recipes.id} and ${recipeIngredients.originalText} ilike ${pattern})`
+    );
+  }),
+  filters.maxMinutes === null
+    ? undefined
+    : lte(recipes.totalMinutes, filters.maxMinutes),
+  filters.diet ? arrayContains(recipes.diets, [filters.diet]) : undefined,
+  filters.cuisine
+    ? sql`lower(${recipes.cuisine}) = lower(${filters.cuisine})`
+    : undefined,
+  filters.favoritesOnly ? eq(recipes.isFavorite, true) : undefined,
+];
+
+/**
+ * One page (1-based) of the user's own recipes that match the search and the
+ * filters, newest first. It asks for one row more than the page holds: that
+ * extra row only tells whether a next page exists, so no count query is
+ * needed. The id breaks ties between recipes created at the same moment, so a
+ * recipe never moves between pages.
  */
 export const listRecipes = async (
   userId: string,
   page = 1,
-  favoritesOnly = false
+  filters: RecipeFilters = NO_FILTERS
 ): Promise<RecipePage> => {
   const rows = await getDb()
     .select({
@@ -177,12 +227,7 @@ export const listRecipes = async (
       createdAt: recipes.createdAt,
     })
     .from(recipes)
-    .where(
-      and(
-        eq(recipes.userId, userId),
-        favoritesOnly ? eq(recipes.isFavorite, true) : undefined
-      )
-    )
+    .where(and(eq(recipes.userId, userId), ...filterConditions(filters)))
     .orderBy(desc(recipes.createdAt), desc(recipes.id))
     .limit(RECIPE_PAGE_SIZE + 1)
     .offset((page - 1) * RECIPE_PAGE_SIZE);
@@ -192,6 +237,25 @@ export const listRecipes = async (
     // No next page past the last supported one, which `parsePage` would refuse.
     hasNextPage: rows.length > RECIPE_PAGE_SIZE && page < MAX_PAGE,
   };
+};
+
+/** The most cuisines the filter offers. */
+const MAX_CUISINE_OPTIONS = 100;
+
+/**
+ * The cuisines the user's recipes use, for the cuisine filter. "Italian" and
+ * "italian" count once (the spelling of one of them is shown), because the
+ * filter ignores case.
+ */
+export const listCuisines = async (userId: string): Promise<string[]> => {
+  const rows = await getDb()
+    .select({ cuisine: sql<string>`min(${recipes.cuisine})` })
+    .from(recipes)
+    .where(and(eq(recipes.userId, userId), isNotNull(recipes.cuisine)))
+    .groupBy(sql`lower(${recipes.cuisine})`)
+    .orderBy(sql`lower(${recipes.cuisine})`)
+    .limit(MAX_CUISINE_OPTIONS);
+  return rows.map(row => row.cuisine);
 };
 
 /**

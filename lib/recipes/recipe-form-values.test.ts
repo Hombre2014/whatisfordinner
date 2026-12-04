@@ -18,6 +18,8 @@ const makeRow = (
   cookMinutes: 20,
   totalMinutes: 30,
   isFavorite: false,
+  cuisine: null,
+  diets: [],
   createdAt: new Date(0),
   updatedAt: new Date(0),
   ...changes,
