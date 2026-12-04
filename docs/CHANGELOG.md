@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Review fix: the search form is keyed by the applied filters (`libraryHref(filters)`), so it starts again when they change. The fields are uncontrolled, and the form stays mounted across query changes, so edits that were never sent used to survive "Clear search and filters" and a later Search would send them. A test checks the displayed values and what the form would submit.
 
+- Review check: when an edit clears the cuisine and the diets, the merge drops `recipeCuisine` and `suitableForDiet` from the stored JSON-LD (the builder leaves them `undefined`, which overrides the stored values and is left out of the JSON), so the columns and the JSON-LD agree. Store tests now trace an Italian/VeganDiet recipe through a clearing edit and a replacing edit.
+
 ### Not in 0.0.10
 
 Images (Cloudinary), servings scaling, the ingredient dictionary, an equipment filter, a category filter, sorting options and a result count. Cuisine and category stay free text, so "Bulgarian" and "Българска" are separate entries in the cuisine select until the vocabulary is built.

@@ -395,6 +395,52 @@ describe('recipe-store', () => {
       );
     });
 
+    describe('cuisine and diets: the columns and the JSON-LD agree', () => {
+      const stored = {
+        recipeCuisine: 'Italian',
+        suitableForDiet: ['https://schema.org/VeganDiet'],
+      };
+
+      /** What the row holds after the update: the columns and the JSON. */
+      const saved = async (changes: Partial<typeof edited>) => {
+        const { set } = arrange([{ data: stored }]);
+        await updateRecipe('user-1', id, { ...edited, ...changes });
+        const [row] = set.mock.calls[0] as unknown as [
+          { cuisine: string | null; diets: string[]; data: unknown },
+        ];
+        return {
+          cuisine: row.cuisine,
+          diets: row.diets,
+          // What the database stores: `undefined` is left out of the JSON.
+          data: JSON.parse(JSON.stringify(row.data)) as Record<string, unknown>,
+        };
+      };
+
+      it('drops both properties when the edit clears them', async () => {
+        const row = await saved({ cuisine: '', diets: [] });
+
+        expect(row.cuisine).toBeNull();
+        expect(row.diets).toEqual([]);
+        expect(row.data).not.toHaveProperty('recipeCuisine');
+        expect(row.data).not.toHaveProperty('suitableForDiet');
+      });
+
+      it('replaces both properties when the edit gives new values', async () => {
+        const row = await saved({
+          cuisine: 'Bulgarian',
+          diets: ['GlutenFreeDiet', 'HalalDiet'],
+        });
+
+        expect(row.cuisine).toBe('Bulgarian');
+        expect(row.diets).toEqual(['GlutenFreeDiet', 'HalalDiet']);
+        expect(row.data.recipeCuisine).toBe('Bulgarian');
+        expect(row.data.suitableForDiet).toEqual([
+          'https://schema.org/GlutenFreeDiet',
+          'https://schema.org/HalalDiet',
+        ]);
+      });
+    });
+
     it('reads the row under a lock, scoped by recipe and owner', async () => {
       const { selectQuery, set } = arrange([{ data: {} }]);
 
