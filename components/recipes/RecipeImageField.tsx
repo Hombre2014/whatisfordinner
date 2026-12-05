@@ -131,10 +131,10 @@ export const RecipeImageField = ({
   const showCurrent = currentPublicId !== null && !removeCurrent && !file;
 
   return (
-    <div role="group" aria-labelledby="photo-title" className="space-y-2">
-      <p id="photo-title" className="text-sm leading-none font-medium">
+    <fieldset className="min-w-0 space-y-2">
+      <legend className="mb-2 text-sm leading-none font-medium">
         {t('photo')}
-      </p>
+      </legend>
       <p id="photo-hint" className="text-sm text-muted-foreground">
         {t('photoHint')}
       </p>
@@ -224,11 +224,7 @@ export const RecipeImageField = ({
             <output className="text-sm text-muted-foreground">
               {t('photoRemovalNote')}
             </output>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onRemoveCurrentChange(false)}
-            >
+            <Button type="button" onClick={() => onRemoveCurrentChange(false)}>
               {t('photoRemovalUndo')}
             </Button>
           </>
@@ -248,6 +244,6 @@ export const RecipeImageField = ({
       {removeCurrent && !file && (
         <input type="hidden" name="removeImage" value="1" />
       )}
-    </div>
+    </fieldset>
   );
 };

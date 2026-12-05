@@ -367,6 +367,10 @@ describe('RecipeImageField', () => {
         })
       );
 
+      // Green like Save, not an outlined button that looks like a text field.
+      expect(screen.getByRole('button', { name: 'Undo' })).toHaveClass(
+        'bg-primary'
+      );
       await user.click(screen.getByRole('button', { name: 'Undo' }));
 
       expect(removeField()).toBeNull();
