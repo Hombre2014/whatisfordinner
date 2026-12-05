@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   createRecipe: vi.fn(),
   prepareRecipePhoto: vi.fn(),
   discardPhoto: vi.fn(),
+  discardUnsavedPhoto: vi.fn(),
   revalidatePath: vi.fn(),
   redirect: vi.fn(),
 }));
@@ -21,6 +22,7 @@ vi.mock('@/lib/recipes/recipe-store', () => ({
 vi.mock('@/lib/recipes/recipe-photo', () => ({
   prepareRecipePhoto: mocks.prepareRecipePhoto,
   discardPhoto: mocks.discardPhoto,
+  discardUnsavedPhoto: mocks.discardUnsavedPhoto,
 }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock('@/i18n/navigation', () => ({ redirect: mocks.redirect }));
@@ -55,6 +57,7 @@ describe('createRecipeAction', () => {
     mocks.createRecipe.mockResolvedValue('recipe-1');
     mocks.prepareRecipePhoto.mockResolvedValue({ ok: true, image: null });
     mocks.discardPhoto.mockResolvedValue(undefined);
+    mocks.discardUnsavedPhoto.mockResolvedValue(undefined);
     // Like the real one, redirect does not return.
     mocks.redirect.mockImplementation(() => {
       throw new Error('NEXT_REDIRECT');
@@ -231,7 +234,7 @@ describe('createRecipeAction', () => {
       expect(mocks.prepareRecipePhoto).not.toHaveBeenCalled();
     });
 
-    it('deletes the uploaded photo when the recipe could not be saved', async () => {
+    it('asks to delete the uploaded photo when the save threw', async () => {
       mocks.prepareRecipePhoto.mockResolvedValue({ ok: true, image });
       mocks.createRecipe.mockRejectedValue(new Error('connection lost'));
 
@@ -241,7 +244,12 @@ describe('createRecipeAction', () => {
       );
 
       expect(state.formError).toBe('saveFailed');
-      expect(mocks.discardPhoto).toHaveBeenCalledWith(image.publicId);
+      // Not discardPhoto: a thrown save may still have been committed.
+      expect(mocks.discardUnsavedPhoto).toHaveBeenCalledWith(
+        'user-1',
+        image.publicId
+      );
+      expect(mocks.discardPhoto).not.toHaveBeenCalled();
     });
   });
 

@@ -128,6 +128,24 @@ export const ownsRecipe = async (
 };
 
 /**
+ * Whether one of the user's recipes points at this photo. A save that failed
+ * with an error may still have been committed (the connection can drop after
+ * the commit, before the answer arrives), so the caller asks this before it
+ * deletes a photo it believes is unused.
+ */
+export const userHasImage = async (
+  userId: string,
+  publicId: string
+): Promise<boolean> => {
+  const [row] = await getDb()
+    .select({ id: recipes.id })
+    .from(recipes)
+    .where(and(eq(recipes.userId, userId), eq(recipes.imagePublicId, publicId)))
+    .limit(1);
+  return row !== undefined;
+};
+
+/**
  * Replaces a recipe's contents (the row, the stored JSON-LD and the ingredient
  * lines) in one transaction, and sets, removes or keeps its photo. Returns
  * `null` when the user has no such recipe (another user's recipe gives `null`

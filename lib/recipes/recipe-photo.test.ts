@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   getCloudinaryConfig: vi.fn(),
   uploadImage: vi.fn(),
   deleteImage: vi.fn(),
+  userHasImage: vi.fn(),
 }));
 
 vi.mock('@/lib/images/cloudinary', () => ({
@@ -13,8 +14,14 @@ vi.mock('@/lib/images/cloudinary', () => ({
   deleteImage: mocks.deleteImage,
 }));
 
-const { discardPhoto, prepareRecipePhoto, readRemovePhoto } =
-  await import('./recipe-photo');
+vi.mock('./recipe-store', () => ({ userHasImage: mocks.userHasImage }));
+
+const {
+  discardPhoto,
+  discardUnsavedPhoto,
+  prepareRecipePhoto,
+  readRemovePhoto,
+} = await import('./recipe-photo');
 
 const config = { cloudName: 'demo', apiKey: 'k', apiSecret: 's' };
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]);
@@ -30,6 +37,7 @@ beforeEach(() => {
   mocks.getCloudinaryConfig.mockReturnValue(config);
   mocks.uploadImage.mockResolvedValue({ publicId: 'folder/abc' });
   mocks.deleteImage.mockResolvedValue(true);
+  mocks.userHasImage.mockResolvedValue(false);
 });
 
 describe('prepareRecipePhoto', () => {
@@ -129,6 +137,40 @@ describe('discardPhoto', () => {
     mocks.getCloudinaryConfig.mockReturnValue(null);
     await discardPhoto('folder/abc');
 
+    expect(mocks.deleteImage).not.toHaveBeenCalled();
+  });
+});
+
+describe('discardUnsavedPhoto', () => {
+  it('deletes the photo when no recipe of the user points at it', async () => {
+    await discardUnsavedPhoto('user-1', 'folder/abc');
+
+    expect(mocks.userHasImage).toHaveBeenCalledWith('user-1', 'folder/abc');
+    expect(mocks.deleteImage).toHaveBeenCalledWith(config, 'folder/abc');
+  });
+
+  it('keeps the photo when the save was committed after all', async () => {
+    mocks.userHasImage.mockResolvedValue(true);
+
+    await discardUnsavedPhoto('user-1', 'folder/abc');
+
+    expect(mocks.deleteImage).not.toHaveBeenCalled();
+  });
+
+  it('keeps the photo when the database cannot say', async () => {
+    mocks.userHasImage.mockRejectedValue(new Error('connection lost'));
+
+    await expect(
+      discardUnsavedPhoto('user-1', 'folder/abc')
+    ).resolves.toBeUndefined();
+
+    expect(mocks.deleteImage).not.toHaveBeenCalled();
+  });
+
+  it('does nothing without a photo', async () => {
+    await discardUnsavedPhoto('user-1', null);
+
+    expect(mocks.userHasImage).not.toHaveBeenCalled();
     expect(mocks.deleteImage).not.toHaveBeenCalled();
   });
 });

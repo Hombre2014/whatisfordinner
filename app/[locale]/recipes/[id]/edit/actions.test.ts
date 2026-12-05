@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   prepareRecipePhoto: vi.fn(),
   readRemovePhoto: vi.fn(),
   discardPhoto: vi.fn(),
+  discardUnsavedPhoto: vi.fn(),
   revalidatePath: vi.fn(),
   redirect: vi.fn(),
   notFound: vi.fn(),
@@ -26,6 +27,7 @@ vi.mock('@/lib/recipes/recipe-photo', () => ({
   prepareRecipePhoto: mocks.prepareRecipePhoto,
   readRemovePhoto: mocks.readRemovePhoto,
   discardPhoto: mocks.discardPhoto,
+  discardUnsavedPhoto: mocks.discardUnsavedPhoto,
 }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
@@ -65,6 +67,7 @@ describe('updateRecipeAction', () => {
     mocks.prepareRecipePhoto.mockResolvedValue({ ok: true, image: null });
     mocks.readRemovePhoto.mockReturnValue(false);
     mocks.discardPhoto.mockResolvedValue(undefined);
+    mocks.discardUnsavedPhoto.mockResolvedValue(undefined);
     // Like the real ones, these do not return.
     mocks.redirect.mockImplementation(() => {
       throw new Error('NEXT_REDIRECT');
@@ -260,7 +263,7 @@ describe('updateRecipeAction', () => {
       expect(mocks.prepareRecipePhoto).not.toHaveBeenCalled();
     });
 
-    it('deletes the new photo when the save fails or the recipe is not found', async () => {
+    it('deletes the new photo when the save threw (after a check) or the recipe is not found', async () => {
       mocks.prepareRecipePhoto.mockResolvedValue({ ok: true, image });
       mocks.updateRecipe.mockRejectedValueOnce(new Error('connection lost'));
       const failed = await updateRecipeAction(
@@ -269,12 +272,18 @@ describe('updateRecipeAction', () => {
         formData()
       );
       expect(failed.formError).toBe('saveFailed');
-      expect(mocks.discardPhoto).toHaveBeenLastCalledWith(image.publicId);
+      // A thrown save may still have been committed, so it is checked first.
+      expect(mocks.discardUnsavedPhoto).toHaveBeenCalledWith(
+        'user-1',
+        image.publicId
+      );
+      expect(mocks.discardPhoto).not.toHaveBeenCalled();
 
+      // "Not found" means nothing was written: no check is needed.
       mocks.updateRecipe.mockResolvedValueOnce(null);
       await run().rejects.toThrow('NEXT_NOT_FOUND');
-      expect(mocks.discardPhoto).toHaveBeenLastCalledWith(image.publicId);
-      expect(mocks.discardPhoto).toHaveBeenCalledTimes(2);
+      expect(mocks.discardPhoto).toHaveBeenCalledOnce();
+      expect(mocks.discardPhoto).toHaveBeenCalledWith(image.publicId);
     });
   });
 

@@ -27,6 +27,7 @@ const {
   ownsRecipe,
   setRecipeFavorite,
   updateRecipe,
+  userHasImage,
 } = await import('./recipe-store');
 const { MAX_PAGE } = await import('./recipe-page');
 const { NO_FILTERS } = await import('./recipe-filters');
@@ -588,6 +589,26 @@ describe('recipe-store', () => {
         expect(fake.select).not.toHaveBeenCalled();
       }
     );
+  });
+
+  describe('userHasImage', () => {
+    it('is true when a recipe of the user has the photo', async () => {
+      const query = makeQuery([{ id: 'r1' }]);
+      fake.select.mockReturnValueOnce(query);
+
+      expect(await userHasImage('user-1', 'folder/abc')).toBe(true);
+
+      const { sql, params } = render(vi.mocked(query.where).mock.calls[0][0]);
+      expect(sql).toContain('"user_id"');
+      expect(sql).toContain('"image_public_id"');
+      expect(params).toEqual(['user-1', 'folder/abc']);
+    });
+
+    it('is false when no recipe of the user has it', async () => {
+      fake.select.mockReturnValueOnce(makeQuery([]));
+
+      expect(await userHasImage('user-1', 'folder/abc')).toBe(false);
+    });
   });
 
   describe('deleteRecipe', () => {

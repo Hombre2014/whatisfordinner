@@ -6,7 +6,7 @@ import {
 import { cloudinaryImageUrl } from '@/lib/images/cloudinary-url';
 import { checkImageFile } from '@/lib/images/image-file';
 import type { PhotoError } from './recipe-form-state';
-import type { StoredImage } from './recipe-store';
+import { userHasImage, type StoredImage } from './recipe-store';
 
 /** The result of reading the photo from a submitted form. */
 export type PhotoResult =
@@ -58,4 +58,24 @@ export const discardPhoto = async (publicId: string | null): Promise<void> => {
   if (publicId === null) return;
   const config = getCloudinaryConfig();
   if (config) await deleteImage(config, publicId);
+};
+
+/**
+ * Deletes a photo whose recipe save threw. A thrown save is not proof that
+ * nothing was stored: the commit can succeed and the answer get lost. So the
+ * database is asked first, and the photo is deleted only when no recipe of the
+ * user points at it. When that question cannot be answered the photo is kept:
+ * an unused file costs nothing, a recipe with a missing picture does.
+ */
+export const discardUnsavedPhoto = async (
+  userId: string,
+  publicId: string | null
+): Promise<void> => {
+  if (publicId === null) return;
+  try {
+    if (await userHasImage(userId, publicId)) return;
+  } catch {
+    return;
+  }
+  await discardPhoto(publicId);
 };

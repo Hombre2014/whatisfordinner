@@ -12,6 +12,7 @@ import {
 import { readRecipeForm, validateRecipeForm } from '@/lib/recipes/recipe-input';
 import {
   discardPhoto,
+  discardUnsavedPhoto,
   prepareRecipePhoto,
   readRemovePhoto,
 } from '@/lib/recipes/recipe-photo';
@@ -82,8 +83,9 @@ export async function updateRecipeAction(
   try {
     result = await updateRecipe(user.id, recipeId, checked.data, image);
   } catch {
-    // The recipe was not saved, so the new photo would have no owner.
-    await discardPhoto(photo.image?.publicId ?? null);
+    // Probably not saved, so the new photo would have no owner. But a commit
+    // can succeed and its answer get lost, so this checks before it deletes.
+    await discardUnsavedPhoto(user.id, photo.image?.publicId ?? null);
     // Never log the error here: it can contain the submitted recipe text.
     return {
       ...EMPTY_RECIPE_FORM_STATE,
