@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { redirect } from '@/i18n/navigation';
 import { readFormLocale } from '@/lib/recipes/form-locale';
+import { discardPhoto } from '@/lib/recipes/recipe-photo';
 import { deleteRecipe, setRecipeFavorite } from '@/lib/recipes/recipe-store';
 import { requireCurrentUser } from '@/lib/users/require-user';
 
@@ -57,7 +58,9 @@ export async function deleteRecipeAction(formData: FormData): Promise<void> {
   const recipeId = readRecipeId(formData);
   const locale = readFormLocale(formData);
   if (recipeId !== null) {
-    await deleteRecipe(user.id, recipeId);
+    const deleted = await deleteRecipe(user.id, recipeId);
+    // After the row is gone, so a recipe never points at a deleted photo.
+    await discardPhoto(deleted?.imagePublicId ?? null);
   }
 
   revalidatePath(`/${locale}/recipes`);

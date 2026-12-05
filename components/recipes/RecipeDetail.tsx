@@ -1,9 +1,12 @@
 import { Link } from '@/i18n/navigation';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
+import { RecipeImage } from './RecipeImage';
 import { FavoriteButton } from './FavoriteButton';
 import { DeleteRecipeButton } from './DeleteRecipeButton';
+import { RecipeIngredients } from './RecipeIngredients';
 import { readRecipeDetails } from '@/lib/recipes/recipe-json-ld';
+import { parseServings } from '@/lib/recipes/scale-ingredient';
 import type { RecipeWithIngredients } from '@/lib/recipes/recipe-store';
 import {
   NUTRITION_FIELDS,
@@ -121,6 +124,16 @@ export const RecipeDetail = ({
           />
         </div>
       </div>
+      {recipe.imagePublicId && (
+        <div className="relative mt-6 aspect-video overflow-hidden rounded-xl bg-muted">
+          <RecipeImage
+            publicId={recipe.imagePublicId}
+            alt={recipe.name}
+            sizes="(min-width: 768px) 768px, 100vw"
+            priority
+          />
+        </div>
+      )}
       {description && (
         <p className="mt-3 whitespace-pre-line text-muted-foreground">
           {description}
@@ -182,11 +195,10 @@ export const RecipeDetail = ({
 
       <section className="mt-10">
         <h2 className="text-xl font-bold">{t('ingredients')}</h2>
-        <ul className="mt-3 list-disc space-y-1 pl-6">
-          {withKeys(ingredients).map(({ key, text }) => (
-            <li key={key}>{text}</li>
-          ))}
-        </ul>
+        <RecipeIngredients
+          items={withKeys(ingredients)}
+          baseServings={parseServings(servings)}
+        />
       </section>
 
       <section className="mt-10">

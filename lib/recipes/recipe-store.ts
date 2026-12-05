@@ -28,8 +28,27 @@ export const RECIPE_PAGE_SIZE = 20;
 /** A recipe as shown in the list. */
 export type RecipeSummary = Pick<
   RecipeRow,
-  'id' | 'name' | 'language' | 'totalMinutes' | 'isFavorite' | 'createdAt'
+  | 'id'
+  | 'name'
+  | 'language'
+  | 'totalMinutes'
+  | 'isFavorite'
+  | 'imagePublicId'
+  | 'createdAt'
 >;
+
+/** A photo that was uploaded and is ready to be attached to a recipe. */
+export interface StoredImage {
+  publicId: string;
+  /** The delivery address, kept in the JSON-LD as `image`. */
+  url: string;
+}
+
+/** What an edit does with the recipe's photo. */
+export type ImageChange =
+  { kind: 'keep' } | { kind: 'remove' } | ({ kind: 'set' } & StoredImage);
+
+const KEEP_IMAGE: ImageChange = { kind: 'keep' };
 
 /** A recipe with its ingredient lines, as shown on the detail page. */
 export interface RecipeWithIngredients {
@@ -48,23 +67,28 @@ const filterColumns = (input: RecipeInput) => ({
 
 /**
  * Stores a recipe and its ingredient lines in one transaction, so the table
- * and the JSON-LD copy cannot drift apart. Returns the new recipe id.
+ * and the JSON-LD copy cannot drift apart. Returns the new recipe id. The
+ * photo, when there is one, was uploaded before this call.
  */
 export const createRecipe = async (
   userId: string,
-  input: RecipeInput
+  input: RecipeInput,
+  image?: StoredImage
 ): Promise<string> =>
   getDb().transaction(async tx => {
     const [created] = await tx
       .insert(recipes)
       .values({
         userId,
-        data: buildRecipeJsonLd(input),
+        data: image
+          ? { ...buildRecipeJsonLd(input), image: image.url }
+          : buildRecipeJsonLd(input),
         name: input.name,
         language: input.language,
         prepMinutes: input.prepMinutes,
         cookMinutes: input.cookMinutes,
         totalMinutes: getTotalMinutes(input.prepMinutes, input.cookMinutes),
+        imagePublicId: image?.publicId ?? null,
         ...filterColumns(input),
       })
       .returning({ id: recipes.id });
@@ -87,30 +111,44 @@ const ownRecipe = (userId: string, recipeId: string) =>
 
 /**
  * Replaces a recipe's contents (the row, the stored JSON-LD and the ingredient
- * lines) in one transaction. Returns `false` when the user has no such recipe;
- * another user's recipe gives `false` too. The row is locked while it is read,
- * so two saves at the same moment cannot mix their JSON-LD.
+ * lines) in one transaction, and sets, removes or keeps its photo. Returns
+ * `null` when the user has no such recipe (another user's recipe gives `null`
+ * too). Otherwise it returns the public id of the photo that was replaced or
+ * removed (or `null`), so the caller can delete it from Cloudinary once the
+ * save is safe. The row is locked while it is read, so two saves at the same
+ * moment cannot mix their JSON-LD.
  */
 export const updateRecipe = async (
   userId: string,
   recipeId: string,
-  input: RecipeInput
-): Promise<boolean> => {
-  if (!uuidSchema.safeParse(recipeId).success) return false;
+  input: RecipeInput,
+  image: ImageChange = KEEP_IMAGE
+): Promise<{ replacedImageId: string | null } | null> => {
+  if (!uuidSchema.safeParse(recipeId).success) return null;
 
   return getDb().transaction(async tx => {
     const [existing] = await tx
-      .select({ data: recipes.data })
+      .select({ data: recipes.data, imagePublicId: recipes.imagePublicId })
       .from(recipes)
       .where(ownRecipe(userId, recipeId))
       .limit(1)
       .for('update');
-    if (!existing) return false;
+    if (!existing) return null;
 
+    const merged = mergeRecipeJsonLd(existing.data, buildRecipeJsonLd(input));
     await tx
       .update(recipes)
       .set({
-        data: mergeRecipeJsonLd(existing.data, buildRecipeJsonLd(input)),
+        // The builder has no `image`, so the stored one stays unless it is
+        // replaced here; `undefined` is left out of the JSON when it is stored.
+        data:
+          image.kind === 'set'
+            ? { ...merged, image: image.url }
+            : image.kind === 'remove'
+              ? { ...merged, image: undefined }
+              : merged,
+        ...(image.kind === 'set' && { imagePublicId: image.publicId }),
+        ...(image.kind === 'remove' && { imagePublicId: null }),
         name: input.name,
         language: input.language,
         prepMinutes: input.prepMinutes,
@@ -131,25 +169,29 @@ export const updateRecipe = async (
         originalText,
       }))
     );
-    return true;
+    return {
+      replacedImageId: image.kind === 'keep' ? null : existing.imagePublicId,
+    };
   });
 };
 
 /**
  * Deletes one of the user's recipes; its ingredient lines go with it
- * (`ON DELETE CASCADE`). Returns `false` when there was nothing to delete.
+ * (`ON DELETE CASCADE`). Returns `null` when there was nothing to delete,
+ * otherwise the public id of the recipe's photo (or `null`), so the caller can
+ * delete it from Cloudinary.
  */
 export const deleteRecipe = async (
   userId: string,
   recipeId: string
-): Promise<boolean> => {
-  if (!uuidSchema.safeParse(recipeId).success) return false;
+): Promise<{ imagePublicId: string | null } | null> => {
+  if (!uuidSchema.safeParse(recipeId).success) return null;
 
-  const deleted = await getDb()
+  const [deleted] = await getDb()
     .delete(recipes)
     .where(ownRecipe(userId, recipeId))
-    .returning({ id: recipes.id });
-  return deleted.length > 0;
+    .returning({ imagePublicId: recipes.imagePublicId });
+  return deleted ?? null;
 };
 
 /**
@@ -224,6 +266,7 @@ export const listRecipes = async (
       language: recipes.language,
       totalMinutes: recipes.totalMinutes,
       isFavorite: recipes.isFavorite,
+      imagePublicId: recipes.imagePublicId,
       createdAt: recipes.createdAt,
     })
     .from(recipes)

@@ -10,7 +10,12 @@ import {
   type RecipeFormState,
 } from '@/lib/recipes/recipe-form-state';
 import { readRecipeForm, validateRecipeForm } from '@/lib/recipes/recipe-input';
-import { updateRecipe } from '@/lib/recipes/recipe-store';
+import {
+  discardPhoto,
+  prepareRecipePhoto,
+  readRemovePhoto,
+} from '@/lib/recipes/recipe-photo';
+import { updateRecipe, type ImageChange } from '@/lib/recipes/recipe-store';
 import { requireCurrentUser } from '@/lib/users/require-user';
 
 const recipeIdSchema = z.uuid();
@@ -19,7 +24,7 @@ const recipeIdSchema = z.uuid();
  * Saves the changes to one of the signed-in user's recipes, then opens it. The
  * page binds the recipe id (`updateRecipeAction.bind(null, id)`).
  *
- * Order: authenticate, validate, act, revalidate. The bound id is still
+ * Order: authenticate, validate, upload the photo, act, revalidate. The bound id is still
  * untrusted input (a Server Action can be called with any arguments), so it is
  * checked as a UUID first. The owner is always the signed-in user, and
  * `updateRecipe` only touches a recipe that user owns: an id that is not a
@@ -47,10 +52,29 @@ export async function updateRecipeAction(
     };
   }
 
-  let found: boolean;
+  // Uploaded only now, so a form with mistakes in it uploads nothing. A new
+  // photo wins over "remove the photo".
+  const photo = await prepareRecipePhoto(formData);
+  if (!photo.ok) {
+    return {
+      ...EMPTY_RECIPE_FORM_STATE,
+      formError: photo.error,
+      values,
+      attempt,
+    };
+  }
+  const image: ImageChange = photo.image
+    ? { kind: 'set', ...photo.image }
+    : readRemovePhoto(formData)
+      ? { kind: 'remove' }
+      : { kind: 'keep' };
+
+  let result: Awaited<ReturnType<typeof updateRecipe>>;
   try {
-    found = await updateRecipe(user.id, recipeId, checked.data);
+    result = await updateRecipe(user.id, recipeId, checked.data, image);
   } catch {
+    // The recipe was not saved, so the new photo would have no owner.
+    await discardPhoto(photo.image?.publicId ?? null);
     // Never log the error here: it can contain the submitted recipe text.
     return {
       ...EMPTY_RECIPE_FORM_STATE,
@@ -59,7 +83,12 @@ export async function updateRecipeAction(
       attempt,
     };
   }
-  if (!found) notFound();
+  if (!result) {
+    await discardPhoto(photo.image?.publicId ?? null);
+    notFound();
+  }
+  // The old photo is deleted only after the change is saved.
+  await discardPhoto(result.replacedImageId);
 
   const locale = readFormLocale(formData);
   revalidatePath(`/${locale}/recipes`);

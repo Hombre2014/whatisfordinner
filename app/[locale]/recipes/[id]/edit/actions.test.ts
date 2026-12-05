@@ -6,6 +6,9 @@ import { EMPTY_RECIPE_FORM_STATE } from '@/lib/recipes/recipe-form-state';
 const mocks = vi.hoisted(() => ({
   requireCurrentUser: vi.fn(),
   updateRecipe: vi.fn(),
+  prepareRecipePhoto: vi.fn(),
+  readRemovePhoto: vi.fn(),
+  discardPhoto: vi.fn(),
   revalidatePath: vi.fn(),
   redirect: vi.fn(),
   notFound: vi.fn(),
@@ -16,6 +19,11 @@ vi.mock('@/lib/users/require-user', () => ({
 }));
 vi.mock('@/lib/recipes/recipe-store', () => ({
   updateRecipe: mocks.updateRecipe,
+}));
+vi.mock('@/lib/recipes/recipe-photo', () => ({
+  prepareRecipePhoto: mocks.prepareRecipePhoto,
+  readRemovePhoto: mocks.readRemovePhoto,
+  discardPhoto: mocks.discardPhoto,
 }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
@@ -50,7 +58,10 @@ describe('updateRecipeAction', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.requireCurrentUser.mockResolvedValue({ id: 'user-1' });
-    mocks.updateRecipe.mockResolvedValue(true);
+    mocks.updateRecipe.mockResolvedValue({ replacedImageId: null });
+    mocks.prepareRecipePhoto.mockResolvedValue({ ok: true, image: null });
+    mocks.readRemovePhoto.mockReturnValue(false);
+    mocks.discardPhoto.mockResolvedValue(undefined);
     // Like the real ones, these do not return.
     mocks.redirect.mockImplementation(() => {
       throw new Error('NEXT_REDIRECT');
@@ -72,7 +83,8 @@ describe('updateRecipeAction', () => {
     expect(mocks.updateRecipe).toHaveBeenCalledWith(
       'user-1',
       recipeId,
-      makeRecipeInput({ steps: ['Chop.', 'Simmer.'] })
+      makeRecipeInput({ steps: ['Chop.', 'Simmer.'] }),
+      { kind: 'keep' }
     );
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/bg/recipes');
     expect(mocks.revalidatePath).toHaveBeenCalledWith(
@@ -98,7 +110,7 @@ describe('updateRecipeAction', () => {
   });
 
   it('shows the not-found page for a recipe the user does not have', async () => {
-    mocks.updateRecipe.mockResolvedValue(false);
+    mocks.updateRecipe.mockResolvedValue(null);
 
     await expect(
       updateRecipeAction(recipeId, EMPTY_RECIPE_FORM_STATE, formData())
@@ -158,6 +170,96 @@ describe('updateRecipeAction', () => {
     expect(result.values.name).toBe('Tomato soup');
     expect(log).not.toHaveBeenCalled();
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  describe('photo', () => {
+    const image = {
+      publicId: 'whatisfordinner/recipes/new',
+      url: 'https://x/new',
+    };
+
+    const run = () =>
+      expect(updateRecipeAction(recipeId, EMPTY_RECIPE_FORM_STATE, formData()));
+
+    it('sets a newly chosen photo and deletes the one it replaces', async () => {
+      mocks.prepareRecipePhoto.mockResolvedValue({ ok: true, image });
+      mocks.updateRecipe.mockResolvedValue({ replacedImageId: 'old/photo' });
+
+      await run().rejects.toThrow('NEXT_REDIRECT');
+
+      expect(mocks.updateRecipe).toHaveBeenCalledWith(
+        'user-1',
+        recipeId,
+        expect.anything(),
+        { kind: 'set', ...image }
+      );
+      expect(mocks.discardPhoto).toHaveBeenCalledWith('old/photo');
+    });
+
+    it('removes the photo when asked, and deletes it after the save', async () => {
+      mocks.readRemovePhoto.mockReturnValue(true);
+      mocks.updateRecipe.mockResolvedValue({ replacedImageId: 'old/photo' });
+
+      await run().rejects.toThrow('NEXT_REDIRECT');
+
+      expect(mocks.updateRecipe.mock.calls[0][3]).toEqual({ kind: 'remove' });
+      expect(mocks.discardPhoto).toHaveBeenCalledWith('old/photo');
+    });
+
+    it('prefers a new photo over "remove"', async () => {
+      mocks.readRemovePhoto.mockReturnValue(true);
+      mocks.prepareRecipePhoto.mockResolvedValue({ ok: true, image });
+
+      await run().rejects.toThrow('NEXT_REDIRECT');
+
+      expect(mocks.updateRecipe.mock.calls[0][3]).toEqual({
+        kind: 'set',
+        ...image,
+      });
+    });
+
+    it('answers a photo error with a form error and saves nothing', async () => {
+      mocks.prepareRecipePhoto.mockResolvedValue({
+        ok: false,
+        error: 'imageTooLarge',
+      });
+
+      const state = await updateRecipeAction(
+        recipeId,
+        EMPTY_RECIPE_FORM_STATE,
+        formData()
+      );
+
+      expect(state.formError).toBe('imageTooLarge');
+      expect(mocks.updateRecipe).not.toHaveBeenCalled();
+    });
+
+    it('uploads nothing when the form has mistakes in it', async () => {
+      await updateRecipeAction(
+        recipeId,
+        EMPTY_RECIPE_FORM_STATE,
+        formData({ name: '' })
+      );
+
+      expect(mocks.prepareRecipePhoto).not.toHaveBeenCalled();
+    });
+
+    it('deletes the new photo when the save fails or the recipe is not found', async () => {
+      mocks.prepareRecipePhoto.mockResolvedValue({ ok: true, image });
+      mocks.updateRecipe.mockRejectedValueOnce(new Error('connection lost'));
+      const failed = await updateRecipeAction(
+        recipeId,
+        EMPTY_RECIPE_FORM_STATE,
+        formData()
+      );
+      expect(failed.formError).toBe('saveFailed');
+      expect(mocks.discardPhoto).toHaveBeenLastCalledWith(image.publicId);
+
+      mocks.updateRecipe.mockResolvedValueOnce(null);
+      await run().rejects.toThrow('NEXT_NOT_FOUND');
+      expect(mocks.discardPhoto).toHaveBeenLastCalledWith(image.publicId);
+      expect(mocks.discardPhoto).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('uses the default language for a locale that is not supported', async () => {

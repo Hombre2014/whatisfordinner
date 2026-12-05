@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.11] - 2026-12-04
+
+### Added in 0.0.11
+
+- **Servings scaling.** On the recipe page, "Fewer servings" and "More servings" buttons (with a "Back to N" button) scale the amounts of the ingredient list. `scaleIngredientLine` (`lib/recipes/scale-ingredient.ts`) multiplies the leading amount of each line and keeps the rest as written. It reads `2`, `1.5`, `1,5`, `1/2`, `1 1/2`, `1½`, `½`, `1,500` and ranges (`2-3`, `2 to 3`, `2 до 3`). Small results become kitchen fractions (`1 ½`), a number written as a decimal stays a decimal, the decimal mark follows the page language, and large amounts are rounded. Lines without a leading amount (`salt to taste`) are left as they are, with a short hint. Nothing is saved; the stored recipe is never changed. `parseServings` reads the starting number from `recipeYield`.
+- **One photo per recipe (Cloudinary).** The add and edit forms have a "Photo" field with a preview. The browser makes the photo smaller first (`shrinkImage`: at most 1,600 px on the long side, a JPEG of a few hundred kilobytes, turned upright, camera metadata dropped), the server checks it again (at most 2 MB; the real type from the first bytes, JPEG, PNG or WebP only, never from the name) and uploads it to Cloudinary with a signed request and a random id made on the server. The edit form can replace or remove the photo. No new package: the signature uses Node's `crypto` and the upload is a plain `fetch` with a timeout.
+- **Photos on the cards and the recipe page.** Cards show a 4:3 photo (a plain placeholder when there is none); the recipe page shows a large photo with the recipe name as its alt text. `next/image` uses a custom Cloudinary loader (`images.loaderFile`), so Cloudinary picks the format, quality and size and Vercel's image optimizer is not used.
+- **Photo and recipe stay together.** New column `recipes.image_public_id` (migration `drizzle/0006_add-recipe-image-public-id.sql`); the delivery address is also stored as `image` in the JSON-LD. A photo is uploaded only after the form's text passed validation; if the recipe then fails to save, the new photo is deleted again. A replaced or removed photo, and the photo of a deleted recipe, is deleted from Cloudinary only after the database change succeeded, and a failed delete is only an unused file.
+- Photos are switched off, with a clear message, while the Cloudinary variables are missing. New variables in `.env.example`: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` and `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`.
+- `Recipes.form` and `Recipes.detail` messages in both languages (draft Bulgarian wording, to be reviewed).
+- **Roadmap:** a photo gallery, cleanup of Cloudinary images when a user is deleted, HEIC support, and servings scaling with unit conversion.
+- Tests: the scaling rules (fractions, decimals with a comma or a dot, ranges, lines that are not scaled, both languages), the scaler component and its use on the recipe page, the Cloudinary signature (checked against the example in Cloudinary's docs), upload and delete with a faked `fetch` (the secret is never sent), the file checks (real type from the first bytes, size limit, a file that lies about its name or type), the browser shrink with a faked canvas, the photo logic of the create, edit and delete actions (nothing uploaded for a form with mistakes in it, cleanup after a failed save, replace, remove), the store (create with a photo, keep, set and remove on update), the form (the small copy is what is sent, the photo survives a submit with mistakes in it, the Save button waits, remove) and the cards and recipe page. 614 tests in total, coverage 94%. One real upload, delivery and delete was also run against the Cloudinary account.
+
+### Changed in 0.0.11
+
+- `createRecipe(userId, input, image?)` and `updateRecipe(userId, recipeId, input, image)` take the photo. `updateRecipe` now returns `{ replacedImageId } | null` (it returned a boolean) and `deleteRecipe` returns `{ imagePublicId } | null`, so the actions can delete the old photo afterwards. `RecipeSummary` has `imagePublicId`; `RecipeForm`'s `recipe` prop has `imagePublicId`; `RecipeFormState.formError` has four new photo errors.
+- `next.config.ts`: `images.loader: 'custom'` with `loaderFile`, and `serverActions.bodySizeLimit: '3mb'` (the default is 1 MB; Vercel allows 4.5 MB). Restart the dev server after pulling this.
+- `vitest.setup.ts` replaces `next/image` with a plain `<img>` in tests.
+- `docs/Technical_documentation.md` (data model, sections 8.7 and the new 8.11, the Cloudinary free-plan numbers), the development plan (M3 is complete) and the roadmap describe the new state.
+- Technical decision: the planned `image_url` column is not added; the address is made from the public id, so there is one source of truth.
+
+### Not in 0.0.11
+
+A photo gallery, HEIC support outside Safari, cleanup of Cloudinary images when a user is deleted, unit conversion in the scaler, and the ingredient dictionary.
+
 ## [0.0.10] - 2026-12-04
 
 ### Added in 0.0.10
@@ -228,6 +253,7 @@ Editing a recipe, favorites, images (Cloudinary), search and filters, servings s
   - `Technical_documentation.md` (placeholder)
   - `CHANGELOG.md`
 
+[0.0.11]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.10...v0.0.11
 [0.0.10]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.9...v0.0.10
 [0.0.9]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.7...v0.0.8

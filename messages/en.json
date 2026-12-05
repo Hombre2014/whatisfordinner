@@ -165,8 +165,19 @@
         "required": "Please fill in this field.",
         "tooLong": "This is too long.",
         "invalid": "This value is not valid.",
-        "saveFailed": "The recipe could not be saved. Please try again."
-      }
+        "saveFailed": "The recipe could not be saved. Please try again.",
+        "imageInvalid": "The photo must be a JPEG, PNG or WebP picture.",
+        "imageTooLarge": "The photo is too large.",
+        "imageUnavailable": "Photos are not available right now, so nothing was saved. Remove the photo to save the recipe without it.",
+        "imageUploadFailed": "The photo could not be uploaded, so nothing was saved. Please try again, or remove the photo."
+      },
+      "photo": "Photo",
+      "photoHint": "A JPEG, PNG or WebP picture. It is made smaller before it is sent.",
+      "photoPreviewAlt": "The photo you chose",
+      "photoPreparing": "Preparing the photo…",
+      "photoUnreadable": "This picture could not be read. Choose a JPEG, PNG or WebP file.",
+      "photoClear": "Clear the chosen photo",
+      "photoRemove": "Remove the current photo"
     },
     "languageNames": {
       "en": "English",
@@ -227,7 +238,13 @@
       "grams": "{value, number} g",
       "milligrams": "{value, number} mg",
       "source": "Source",
-      "sourceLink": "{site} (opens in a new tab)"
+      "sourceLink": "{site} (opens in a new tab)",
+      "servingsControl": "Servings",
+      "fewerServings": "Fewer servings",
+      "moreServings": "More servings",
+      "servingsCount": "{count, plural, one {# serving} other {# servings}}",
+      "resetServings": "Back to {count}",
+      "scaleHint": "Amounts are scaled where a line starts with one. Other lines stay as written."
     }
   }
 }
