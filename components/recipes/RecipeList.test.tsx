@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/__tests__/render-with-intl';
 import type { RecipeSummary } from '@/lib/recipes/recipe-store';
 import en from '@/messages/en.json';
@@ -444,6 +444,22 @@ describe('RecipeList', () => {
       const { container } = renderList();
 
       expect(container.querySelectorAll('img')).toHaveLength(0);
+    });
+
+    describe('while the public cloud name is not set', () => {
+      afterEach(() => {
+        vi.unstubAllEnvs();
+      });
+
+      it('shows the placeholder, not a broken image', () => {
+        vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '');
+
+        const { container } = renderList({ recipes: withPhoto });
+
+        // A public id as `src` would be an application-relative address.
+        expect(container.querySelectorAll('img')).toHaveLength(0);
+        expect(screen.getByRole('link', { name: 'Tomato soup' })).toBeVisible();
+      });
     });
   });
 

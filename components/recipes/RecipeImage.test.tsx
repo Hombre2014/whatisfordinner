@@ -1,8 +1,21 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RecipeImage } from './RecipeImage';
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe('RecipeImage', () => {
+  it('shows nothing, not a broken image, while the cloud name is not set', () => {
+    vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '');
+
+    render(<RecipeImage publicId="folder/abc" alt="Soup" sizes="100vw" />);
+
+    // A public id used as `src` would be an application-relative address.
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
+
   it('shows the whole photo, never cropped to fill its box', () => {
     render(<RecipeImage publicId="folder/abc" alt="Soup" sizes="100vw" />);
 

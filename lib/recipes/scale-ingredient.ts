@@ -45,12 +45,16 @@ const FRACTION_TOLERANCE = 0.04;
  * `1/2`, `1,500` (thousands), `1.125` (a dot and any digits) or `1,5` (a
  * comma and one or two digits), `2`, or a lone `½`.
  *
- * A number must end where the token ends: `(?![.,]?\d)` refuses to stop in the
- * middle of one. Without it `1.125` would match as `1` and its rest would be
- * left behind (`2.125` for double, not `2.25`). A line that starts with a
- * number this does not read whole (`1,2,3` or `1,5555`) is left unchanged.
+ * An amount must end where its token ends. The lookahead at the end refuses to
+ * stop in the middle of a number, or before a fraction that the number could
+ * have been part of: without it `1.125` would match as `1` and its rest would
+ * be left behind (`2.125` for double, not `2.25`), and `1/2.5` would match as
+ * `1/2`, or as `1` before a `/2.5`. A line that starts with something this
+ * does not read whole (`1,5555`, `1,2,3`, `1/2.5`, `1 1/2.5`, `1½.5`) is left
+ * unchanged. Complete forms such as `1 1/2` and `1½` match their own
+ * alternatives first, so they are not affected.
  */
-const AMOUNT = String.raw`\d+\s+\d+/\d+|\d+\s*[${GLYPHS}]|\d+/\d+|\d{1,3}(?:,\d{3})+(?:\.\d+)?(?![.,]?\d)|\d+(?:\.\d+|,\d{1,2})?(?![.,]?\d)|[${GLYPHS}]`;
+const AMOUNT = String.raw`(?:\d+\s+\d+/\d+|\d+\s*[${GLYPHS}]|\d+/\d+|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+|,\d{1,2})?|[${GLYPHS}])(?![.,]?\d|/\d|\s*[${GLYPHS}]|\s+\d+/\d)`;
 
 /** The start of a line: an amount, or a range of two (`2-3`, `2 to 3`). */
 const LEADING_AMOUNT = new RegExp(
@@ -61,7 +65,12 @@ const LEADING_AMOUNT = new RegExp(
 /** The number an amount's text stands for, or `null` when it is not one. */
 const readAmount = (text: string): number | null => {
   const mixed = /^(\d+)\s+(\d+)\/(\d+)$/.exec(text);
-  if (mixed) return Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
+  if (mixed) {
+    // `1 1/0` is not an amount; without this it would scale to infinity.
+    return Number(mixed[3]) === 0
+      ? null
+      : Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
+  }
 
   const withGlyph = new RegExp(String.raw`^(\d+)\s*([${GLYPHS}])$`, 'u').exec(
     text
@@ -128,6 +137,9 @@ const formatAmount = (
   return value < 1 ? small(value) : format(value, 2);
 };
 
+/** Whether an amount was written with a decimal mark (`1.5`, `1,5`). */
+const isDecimal = (amount: string): boolean => /^\d+[.,]\d+$/.test(amount);
+
 /** The scalable amount at the start of a line, and where it ends. */
 type LeadingAmount = {
   /** White space before the amount. */
@@ -136,6 +148,8 @@ type LeadingAmount = {
   first: string;
   /** The text between the ends of a range (`-`, ` to `), when there is one. */
   joiner: string | undefined;
+  /** The second end of a range as written, when there is one. */
+  second: string | undefined;
   from: number;
   /** The second end of a range, or `null`. */
   to: number | null;
@@ -152,12 +166,23 @@ const readLeadingAmount = (line: string): LeadingAmount | null => {
   const match = LEADING_AMOUNT.exec(line);
   if (!match) return null;
   const [whole, space, first, joiner, second] = match;
-  if (/^\s*%/.test(line.slice(whole.length))) return null;
+  const rest = line.slice(whole.length);
+  if (/^\s*%/.test(rest)) return null;
+  // A range whose second end cannot be read (`1-1,5555 kg`) must not be
+  // scaled at its first end only: the optional range group gave up, so the
+  // line would come back as `2-1,5555 kg`.
+  if (
+    second === undefined &&
+    (new RegExp(String.raw`^\s*[-–—]\s*[\d${GLYPHS}]`, 'u').test(rest) ||
+      /^\s+(?:to|до)\s+\d/iu.test(rest))
+  ) {
+    return null;
+  }
 
   const from = readAmount(first);
   const to = second === undefined ? null : readAmount(second);
   if (from === null || (second !== undefined && to === null)) return null;
-  return { space, first, joiner, from, to, length: whole.length };
+  return { space, first, joiner, second, from, to, length: whole.length };
 };
 
 /** Whether a line starts with an amount that can be scaled. */
@@ -180,13 +205,14 @@ export const scaleIngredientLine = (
 
   const amount = readLeadingAmount(line);
   if (!amount) return line;
-  const { space, first, joiner, from, to, length } = amount;
+  const { space, first, joiner, second, from, to, length } = amount;
 
-  const asDecimal = /^\d+[.,]\d+$/.test(first);
-  const scaled = formatAmount(from * factor, locale, asDecimal);
+  // Each end keeps its own style: `1-1.5` doubles to `2-3`, with the decimal
+  // end staying a decimal, and `1.5-2` to `3-4`.
+  const scaled = formatAmount(from * factor, locale, isDecimal(first));
   const range =
-    joiner !== undefined && to !== null
-      ? `${joiner}${formatAmount(to * factor, locale, asDecimal)}`
+    joiner !== undefined && second !== undefined && to !== null
+      ? `${joiner}${formatAmount(to * factor, locale, isDecimal(second))}`
       : '';
   return `${space}${scaled}${range}${line.slice(length)}`;
 };

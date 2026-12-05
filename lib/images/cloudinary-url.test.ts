@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import cloudinaryLoader from './cloudinary-loader';
-import { cloudinaryImageUrl } from './cloudinary-url';
+import {
+  canShowPhotos,
+  cloudinaryImageUrl,
+  publicCloudName,
+} from './cloudinary-url';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -27,9 +31,28 @@ describe('cloudinaryLoader', () => {
     );
   });
 
-  it('gives the id back when the cloud name is not set', () => {
+  it('never hands back the public id as an address when the cloud name is not set', () => {
     vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '');
 
-    expect(cloudinaryLoader({ src: 'a/b', width: 750 })).toBe('a/b');
+    // The id would be an application-relative path, a broken image.
+    expect(() => cloudinaryLoader({ src: 'a/b', width: 750 })).toThrow(
+      'NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME is not set'
+    );
+  });
+});
+
+describe('publicCloudName and canShowPhotos', () => {
+  it('read the public cloud name, trimmed', () => {
+    vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', ' demo ');
+
+    expect(publicCloudName()).toBe('demo');
+    expect(canShowPhotos()).toBe(true);
+  });
+
+  it.each(['', '   '])('say there are no photos for %j', value => {
+    vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', value);
+
+    expect(publicCloudName()).toBeNull();
+    expect(canShowPhotos()).toBe(false);
   });
 });

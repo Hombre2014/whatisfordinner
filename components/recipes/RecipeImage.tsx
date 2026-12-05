@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import { canShowPhotos } from '@/lib/images/cloudinary-url';
 import { cn } from '@/lib/utils';
 
 type RecipeImageProps = {
@@ -15,7 +16,9 @@ type RecipeImageProps = {
 /**
  * A recipe photo that fits inside its parent, whole: a portrait photo gets empty bars at the sides instead of losing its top and bottom. The parent must be `relative` and have
  * a size (for example an `aspect-*` box); Cloudinary resizes it for each
- * screen (see `lib/images/cloudinary-loader.ts`).
+ * screen (see `lib/images/cloudinary-loader.ts`). Shows nothing while the
+ * public cloud name is not set, since a photo then has no address; callers show
+ * their placeholder for the same condition (`canShowPhotos`).
  */
 export const RecipeImage = ({
   publicId,
@@ -23,13 +26,14 @@ export const RecipeImage = ({
   sizes,
   priority = false,
   className,
-}: RecipeImageProps) => (
-  <Image
-    src={publicId}
-    alt={alt}
-    fill
-    sizes={sizes}
-    priority={priority}
-    className={cn('object-contain', className)}
-  />
-);
+}: RecipeImageProps) =>
+  canShowPhotos() ? (
+    <Image
+      src={publicId}
+      alt={alt}
+      fill
+      sizes={sizes}
+      priority={priority}
+      className={cn('object-contain', className)}
+    />
+  ) : null;

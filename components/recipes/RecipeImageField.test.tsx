@@ -309,6 +309,22 @@ describe('RecipeImageField', () => {
       ).toBeInTheDocument();
     });
 
+    it('shows no broken picture while the public cloud name is not set, but can still delete the photo', () => {
+      vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '');
+      try {
+        renderWithIntl(
+          <Harness shrink={vi.fn()} currentPublicId="folder/abc" />
+        );
+
+        expect(screen.queryByRole('img')).not.toBeInTheDocument();
+        expect(
+          screen.getByRole('button', { name: 'Delete photo' })
+        ).toBeInTheDocument();
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
     const removeField = () =>
       screen.getByTestId('form').querySelector('input[name="removeImage"]');
 

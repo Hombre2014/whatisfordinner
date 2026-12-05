@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { canShowPhotos } from '@/lib/images/cloudinary-url';
 import { IMAGE_ACCEPT } from '@/lib/images/image-file';
 import { shrinkImage } from '@/lib/images/shrink-image';
 import { RecipeImage } from './RecipeImage';
@@ -128,7 +129,8 @@ export const RecipeImageField = ({
     resetInput();
   };
 
-  const showCurrent = currentPublicId !== null && !removeCurrent && !file;
+  const showCurrent =
+    currentPublicId !== null && !removeCurrent && !file && canShowPhotos();
 
   return (
     <fieldset className="min-w-0 space-y-2">

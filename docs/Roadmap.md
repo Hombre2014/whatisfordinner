@@ -11,6 +11,7 @@ Ideas and features beyond version 1. Everything in the agreed v1 scope lives in 
 - Equipment filter in the library (needs the `recipe_equipment` table, with the kitchen in M5)
 - **Photo gallery:** several photos per recipe (schema.org `image` already allows a list), with a main photo for the cards and an alt text for each.
 - **Clean up Cloudinary images when a user is deleted** (the Clerk webhook removes the recipe rows by cascade, which leaves their photos behind), and ask Cloudinary to invalidate the CDN copy when a photo is deleted.
+- **Private photos:** today a photo is reachable by anyone who has its address (a documented exception, see the security instructions). If photos ever need to be private, move the folder to Cloudinary's authenticated delivery and sign short-lived addresses on the server after an ownership check.
 - **HEIC photos** in browsers that cannot decode them (convert on the server, or in the browser with a library).
 - **Servings scaling with units:** convert units (1,000 g to 1 kg, 16 tbsp to 1 cup) and scale amounts in the middle of a line, once ingredients have structured quantities and units (M4 and M5).
 

@@ -91,6 +91,23 @@ describe('RecipeDetail', () => {
 
       expect(screen.queryByRole('img')).not.toBeInTheDocument();
     });
+
+    it('shows no broken picture while the public cloud name is not set', () => {
+      vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '');
+      try {
+        renderWithIntl(
+          <RecipeDetail
+            {...actions}
+            recipe={{ ...recipe, imagePublicId: 'folder/abc' }}
+            ingredients={input.ingredients}
+          />
+        );
+
+        expect(screen.queryByRole('img')).not.toBeInTheDocument();
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
   });
 
   describe('servings scaling', () => {

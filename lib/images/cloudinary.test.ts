@@ -17,14 +17,27 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const stubFetch = (response: Partial<Response> | Error) => {
+type Outcome = Partial<Response> | Error;
+
+/** A fetch that answers with each outcome in turn (the last one repeats). */
+const stubFetch = (...outcomes: Outcome[]) => {
+  let call = 0;
   const fetchMock = vi.fn(async () => {
-    if (response instanceof Error) throw response;
-    return response as Response;
+    const outcome = outcomes[Math.min(call++, outcomes.length - 1)];
+    if (outcome instanceof Error) throw outcome;
+    return outcome as Response;
   });
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 };
+
+/** A real response, so the body is read the way it is in production. */
+const jsonResponse = (value: unknown, init?: ResponseInit) =>
+  new Response(JSON.stringify(value), init);
+
+type FetchCall = [string, RequestInit];
+const callsOf = (fetchMock: ReturnType<typeof stubFetch>) =>
+  fetchMock.mock.calls as unknown as FetchCall[];
 
 describe('getCloudinaryConfig', () => {
   const full = {
@@ -78,20 +91,19 @@ describe('signParams', () => {
 
 describe('uploadImage', () => {
   it('posts the signed file to the account and returns the public id', async () => {
-    const fetchMock = stubFetch({
-      ok: true,
-      json: async () => ({ public_id: `${CLOUDINARY_FOLDER}/abc` }),
-    });
+    const fetchMock = stubFetch(
+      jsonResponse({ public_id: `${CLOUDINARY_FOLDER}/abc` })
+    );
 
     const result = await uploadImage(config, bytes, 'image/jpeg');
 
     expect(result).toEqual({ publicId: `${CLOUDINARY_FOLDER}/abc` });
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [
-      string,
-      RequestInit,
-    ];
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = callsOf(fetchMock)[0];
     expect(url).toBe('https://api.cloudinary.com/v1_1/demo/image/upload');
     expect(init.method).toBe('POST');
+    // The API does not redirect, so a redirect is refused.
+    expect(init.redirect).toBe('error');
     const body = init.body as FormData;
     expect(body.get('api_key')).toBe('key-1');
     expect(body.get('folder')).toBe(CLOUDINARY_FOLDER);
@@ -108,23 +120,141 @@ describe('uploadImage', () => {
     expect([...body.values()].map(String)).not.toContain('secret-1');
   });
 
-  it.each([
-    ['an error status', { ok: false } as Partial<Response>],
-    ['no public id', { ok: true, json: async () => ({}) }],
-    ['an empty public id', { ok: true, json: async () => ({ public_id: '' }) }],
-    ['a body that is not an object', { ok: true, json: async () => 'x' }],
-  ])('throws a generic error for %s', async (_name, response) => {
-    stubFetch(response);
+  it('throws a generic error for an error status, and deletes nothing', async () => {
+    const fetchMock = stubFetch({ ok: false } as Partial<Response>);
 
     await expect(uploadImage(config, bytes, 'image/png')).rejects.toThrow(
       'Image upload failed'
     );
+
+    // An error answer means nothing was stored: no clean-up call.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('lets a network failure through for the caller to handle', async () => {
-    stubFetch(new Error('network down'));
+  describe('when the outcome is uncertain', () => {
+    /** The id the upload asked for, and the id the clean-up deleted. */
+    const requestedAndDeleted = (fetchMock: ReturnType<typeof stubFetch>) => {
+      const [upload, destroy] = callsOf(fetchMock);
+      const requested = (upload[1].body as FormData).get('public_id');
+      return {
+        requested: `${CLOUDINARY_FOLDER}/${requested}`,
+        destroyUrl: destroy[0],
+        deleted: (destroy[1].body as URLSearchParams).get('public_id'),
+      };
+    };
 
-    await expect(uploadImage(config, bytes, 'image/png')).rejects.toThrow();
+    it.each([
+      ['no public id', jsonResponse({})],
+      ['an empty public id', jsonResponse({ public_id: '' })],
+      ['a body that is not an object', jsonResponse('x')],
+      ['a body that is not JSON', new Response('<html>oops</html>')],
+      ['a body that cannot be read', new Response(null, { status: 200 })],
+    ])('deletes the requested photo for %s', async (_name, response) => {
+      const fetchMock = stubFetch(response, { ok: true } as Partial<Response>);
+
+      await expect(uploadImage(config, bytes, 'image/png')).rejects.toThrow(
+        'Image upload failed'
+      );
+
+      // Cloudinary may have stored the photo: the id that was asked for is
+      // deleted, so it does not stay behind without a recipe.
+      const { requested, deleted, destroyUrl } = requestedAndDeleted(fetchMock);
+      expect(destroyUrl).toBe(
+        'https://api.cloudinary.com/v1_1/demo/image/destroy'
+      );
+      expect(deleted).toBe(requested);
+    });
+
+    it.each([
+      ['a network failure', new Error('network down')],
+      ['a timeout', new DOMException('timed out', 'TimeoutError')],
+    ])('deletes the requested photo after %s', async (_name, failure) => {
+      const fetchMock = stubFetch(
+        failure as Error,
+        {
+          ok: true,
+        } as Partial<Response>
+      );
+
+      await expect(uploadImage(config, bytes, 'image/png')).rejects.toThrow(
+        'Image upload failed'
+      );
+
+      const { requested, deleted } = requestedAndDeleted(fetchMock);
+      expect(deleted).toBe(requested);
+    });
+
+    it('still throws the generic error when the clean-up fails too', async () => {
+      const fetchMock = stubFetch(new Error('network down'));
+
+      await expect(uploadImage(config, bytes, 'image/png')).rejects.toThrow(
+        'Image upload failed'
+      );
+
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('the size of the answer', () => {
+    it('refuses an answer that says it is too large, without reading it', async () => {
+      const fetchMock = stubFetch(
+        jsonResponse(
+          { public_id: `${CLOUDINARY_FOLDER}/abc` },
+          { headers: { 'content-length': String(10 * 1024 * 1024) } }
+        ),
+        { ok: true } as Partial<Response>
+      );
+
+      await expect(uploadImage(config, bytes, 'image/png')).rejects.toThrow(
+        'Image upload failed'
+      );
+
+      // It was treated as unreadable, so the photo is cleaned up.
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops reading an answer that grows past the limit', async () => {
+      let sent = 0;
+      let canceled = false;
+      const endless = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          sent += 16 * 1024;
+          controller.enqueue(new Uint8Array(16 * 1024));
+        },
+        cancel() {
+          canceled = true;
+        },
+      });
+      const fetchMock = stubFetch(new Response(endless), {
+        ok: true,
+      } as Partial<Response>);
+
+      await expect(uploadImage(config, bytes, 'image/png')).rejects.toThrow(
+        'Image upload failed'
+      );
+
+      expect(canceled).toBe(true);
+      // About the limit (64 KB) plus what was already in flight, never all of it.
+      expect(sent).toBeLessThan(512 * 1024);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('reads an answer made of several chunks', async () => {
+      const text = JSON.stringify({ public_id: `${CLOUDINARY_FOLDER}/abc` });
+      const encoded = new TextEncoder().encode(text);
+      const chunked = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoded.slice(0, 10));
+          controller.enqueue(encoded.slice(10));
+          controller.close();
+        },
+      });
+      stubFetch(new Response(chunked));
+
+      expect(await uploadImage(config, bytes, 'image/png')).toEqual({
+        publicId: `${CLOUDINARY_FOLDER}/abc`,
+      });
+    });
   });
 });
 

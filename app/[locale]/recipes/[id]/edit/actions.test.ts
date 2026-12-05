@@ -126,6 +126,29 @@ describe('updateRecipeAction', () => {
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
 
+  it('answers a failed owner check like a failed save, and uploads nothing', async () => {
+    mocks.ownsRecipe.mockRejectedValue(new Error('secret recipe text'));
+    mocks.prepareRecipePhoto.mockResolvedValue({
+      ok: true,
+      image: { publicId: 'folder/new', url: 'https://x/new' },
+    });
+
+    const result = await updateRecipeAction(
+      recipeId,
+      { ...EMPTY_RECIPE_FORM_STATE, attempt: 1 },
+      formData({ name: 'Soup' })
+    );
+
+    // The form is shown again with what was typed, not an error page.
+    expect(result.formError).toBe('saveFailed');
+    expect(result.values.name).toBe('Soup');
+    expect(result.attempt).toBe(2);
+    expect(mocks.notFound).not.toHaveBeenCalled();
+    expect(mocks.prepareRecipePhoto).not.toHaveBeenCalled();
+    expect(mocks.updateRecipe).not.toHaveBeenCalled();
+    expect(mocks.discardPhoto).not.toHaveBeenCalled();
+  });
+
   it('checks the owner before uploading anything for someone else', async () => {
     mocks.ownsRecipe.mockResolvedValue(false);
 

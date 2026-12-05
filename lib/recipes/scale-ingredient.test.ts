@@ -122,6 +122,22 @@ describe('scaleIngredientLine', () => {
     });
   });
 
+  describe('the ends of a range keep their own style', () => {
+    it.each([
+      ['1-1.5 cups flour', 3, '3-4.5 cups flour'],
+      ['1.5-2 cups flour', 2, '3-4 cups flour'],
+      ['1,5-2,5 кг картофи', 2, '3-5 кг картофи'],
+      ['1/2-1.5 cups flour', 3, '1 ½-4.5 cups flour'],
+      ['1/2-1 tsp salt', 3, '1 ½-3 tsp salt'],
+    ])('scales %j by %d to %j', (line, factor, expected) => {
+      expect(scale(line, factor)).toBe(expected);
+    });
+
+    it('writes a decimal end with the decimal mark of the page language', () => {
+      expect(scale('1-1,5 кг картофи', 3, 'bg')).toBe('3-4,5 кг картофи');
+    });
+  });
+
   describe('ranges', () => {
     it.each([
       ['2-3 cloves garlic', 2, '4-6 cloves garlic'],
@@ -158,17 +174,47 @@ describe('scaleIngredientLine', () => {
       expect(scale(line, 2)).toBe(line);
     });
 
+    it.each([
+      '1-1,5555 kg flour',
+      '1 - 1.2.3 kg flour',
+      '1 to 1,5555 kg flour',
+      '2 до 1,5555 кг брашно',
+      '½-1,5555 kg flour',
+    ])('leaves a range with an unreadable end alone: %j', line => {
+      // Scaling only the first end would give `2-1,5555 kg flour`.
+      expect(scale(line, 2)).toBe(line);
+    });
+
+    it.each(['1 1/0 cups milk', '1 0/0 cups milk', '2 3/0 tsp salt'])(
+      'leaves %j alone: a zero denominator is no amount',
+      line => {
+        expect(scale(line, 2)).toBe(line);
+        expect(scale(line, 0.5)).toBe(line);
+      }
+    );
+
+    it('scales a dash that is not a range', () => {
+      expect(scale('1-inch piece ginger', 2)).toBe('2-inch piece ginger');
+      expect(scale('2 tomatoes', 2)).toBe('4 tomatoes');
+    });
+
     it('still scales an ordinary quantity that has a unit', () => {
       expect(scale('100 g sugar', 2)).toBe('200 g sugar');
       expect(scale('100 %', 2)).toBe('100 %');
     });
 
-    it.each(['1,5555 kg flour', '1,2,3 eggs', '1.2.3 eggs', '1,5.5 kg flour'])(
-      'leaves %j alone, since its number cannot be read whole',
-      line => {
-        expect(scale(line, 2)).toBe(line);
-      }
-    );
+    it.each([
+      '1,5555 kg flour',
+      '1,2,3 eggs',
+      '1.2.3 eggs',
+      '1,5.5 kg flour',
+      '1/2.5 tsp salt',
+      '1 1/2.5 cups milk',
+      '1/2/3 cup',
+      '1½.5 cups',
+    ])('leaves %j alone, since its number cannot be read whole', line => {
+      expect(scale(line, 2)).toBe(line);
+    });
 
     it.each([
       ['500g flour', 2, '1000g flour'],
@@ -232,6 +278,9 @@ describe('hasLeadingAmount', () => {
     'щипка сол',
     '',
     '1/0 something',
+    '1 1/0 cups',
+    '1/2.5 tsp salt',
+    '1-1,5555 kg flour',
     '100% juice',
     '100 % juice',
     '1,5555 kg flour',

@@ -10,6 +10,7 @@ import {
 } from '@/lib/recipes/recipe-filters';
 import type { RecipeSummary } from '@/lib/recipes/recipe-store';
 import { FavoriteButton } from './FavoriteButton';
+import { canShowPhotos } from '@/lib/images/cloudinary-url';
 import { RecipeImage } from './RecipeImage';
 import { RecipeSearchForm } from './RecipeSearchForm';
 
@@ -132,7 +133,7 @@ export const RecipeList = ({
               <Card className="relative h-full transition-colors hover:bg-muted/50">
                 {/* Pulled up over the card's top padding to reach its edge. */}
                 <div className="relative -mt-(--card-spacing) aspect-4/3 w-full bg-muted">
-                  {recipe.imagePublicId ? (
+                  {recipe.imagePublicId && canShowPhotos() ? (
                     <RecipeImage
                       publicId={recipe.imagePublicId}
                       alt=""

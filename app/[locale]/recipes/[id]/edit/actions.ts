@@ -60,7 +60,21 @@ export async function updateRecipeAction(
 
   // Authorize before the upload, so a request for someone else's recipe costs
   // no upload. `updateRecipe` checks the owner again in the write itself.
-  if (!(await ownsRecipe(user.id, recipeId))) notFound();
+  let owns: boolean;
+  try {
+    owns = await ownsRecipe(user.id, recipeId);
+  } catch {
+    // Same recoverable answer as a failed save: the form keeps what was typed.
+    // Never log the error here: it can contain the submitted recipe text.
+    return {
+      ...EMPTY_RECIPE_FORM_STATE,
+      formError: 'saveFailed',
+      values,
+      attempt,
+    };
+  }
+  // Outside the `try`: a recipe that is not the user's is not an error to retry.
+  if (!owns) notFound();
 
   // Uploaded only now, so a form with mistakes in it uploads nothing. A new
   // photo wins over "remove the photo".

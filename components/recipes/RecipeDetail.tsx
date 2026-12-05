@@ -1,6 +1,7 @@
 import { Link } from '@/i18n/navigation';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
+import { canShowPhotos } from '@/lib/images/cloudinary-url';
 import { RecipeImage } from './RecipeImage';
 import { FavoriteButton } from './FavoriteButton';
 import { DeleteRecipeButton } from './DeleteRecipeButton';
@@ -124,7 +125,7 @@ export const RecipeDetail = ({
           />
         </div>
       </div>
-      {recipe.imagePublicId && (
+      {recipe.imagePublicId && canShowPhotos() && (
         <div className="relative mt-6 aspect-4/3 max-w-2xl overflow-hidden rounded-xl bg-muted">
           <RecipeImage
             publicId={recipe.imagePublicId}
