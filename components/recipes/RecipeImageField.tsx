@@ -1,5 +1,6 @@
 'use client';
 
+import { UploadIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -13,9 +14,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { IMAGE_ACCEPT } from '@/lib/images/image-file';
 import { shrinkImage } from '@/lib/images/shrink-image';
 import { RecipeImage } from './RecipeImage';
@@ -131,8 +131,10 @@ export const RecipeImageField = ({
   const showCurrent = currentPublicId !== null && !removeCurrent && !file;
 
   return (
-    <div className="space-y-2">
-      <Label htmlFor="photo">{t('photo')}</Label>
+    <div role="group" aria-labelledby="photo-title" className="space-y-2">
+      <p id="photo-title" className="text-sm leading-none font-medium">
+        {t('photo')}
+      </p>
       <p id="photo-hint" className="text-sm text-muted-foreground">
         {t('photoHint')}
       </p>
@@ -158,17 +160,81 @@ export const RecipeImageField = ({
         </div>
       )}
 
-      <Input
-        ref={inputRef}
-        id="photo"
-        type="file"
-        // Sent only as a fallback; the form replaces it with the small copy.
-        name="image"
-        accept={IMAGE_ACCEPT}
-        aria-describedby="photo-hint"
-        aria-invalid={unreadable ? true : undefined}
-        onChange={event => void choose(event.target.files?.[0])}
-      />
+      <div className="flex flex-wrap items-center gap-3">
+        {/* The real file input is hidden: a bare one looks like a text field.
+            The button next to it is its label, so a click or a tap opens the
+            picker, and the input still takes the keyboard focus. */}
+        <input
+          ref={inputRef}
+          id="photo"
+          type="file"
+          // Sent only as a fallback; the form replaces it with the small copy.
+          name="image"
+          accept={IMAGE_ACCEPT}
+          aria-describedby="photo-hint"
+          aria-invalid={unreadable ? true : undefined}
+          onChange={event => void choose(event.target.files?.[0])}
+          className="peer sr-only"
+        />
+        <label
+          htmlFor="photo"
+          className={cn(
+            buttonVariants(),
+            'cursor-pointer peer-focus-visible:border-ring peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50'
+          )}
+        >
+          <UploadIcon aria-hidden="true" />
+          {file || showCurrent ? t('photoChooseAnother') : t('photoChoose')}
+        </label>
+
+        {file && (
+          <Button type="button" variant="destructive" onClick={clear}>
+            {t('photoClear')}
+          </Button>
+        )}
+        {currentPublicId !== null && !file && !removeCurrent && (
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button type="button" variant="destructive">
+                {t('photoDelete')}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t('photoDeleteTitle')}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {t('photoDeleteDescription')}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t('photoDeleteCancel')}</AlertDialogCancel>
+                {/* Only marks the photo; it is deleted when the form is saved. */}
+                <AlertDialogAction
+                  variant="destructive"
+                  onClick={() => onRemoveCurrentChange(true)}
+                >
+                  {t('photoDelete')}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
+        {currentPublicId !== null && !file && removeCurrent && (
+          <>
+            <output className="text-sm text-muted-foreground">
+              {t('photoRemovalNote')}
+            </output>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onRemoveCurrentChange(false)}
+            >
+              {t('photoRemovalUndo')}
+            </Button>
+          </>
+        )}
+      </div>
+
       {busy && (
         <output className="block text-sm text-muted-foreground">
           {t('photoPreparing')}
@@ -178,53 +244,6 @@ export const RecipeImageField = ({
         <p role="alert" className="text-sm text-destructive">
           {t('photoUnreadable')}
         </p>
-      )}
-
-      {file && (
-        <Button type="button" variant="outline" onClick={clear}>
-          {t('photoClear')}
-        </Button>
-      )}
-      {currentPublicId !== null && !file && !removeCurrent && (
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button type="button" variant="destructive">
-              {t('photoDelete')}
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t('photoDeleteTitle')}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {t('photoDeleteDescription')}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t('photoDeleteCancel')}</AlertDialogCancel>
-              {/* Only marks the photo; it is deleted when the form is saved. */}
-              <AlertDialogAction
-                variant="destructive"
-                onClick={() => onRemoveCurrentChange(true)}
-              >
-                {t('photoDelete')}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      )}
-      {currentPublicId !== null && !file && removeCurrent && (
-        <div className="flex flex-wrap items-center gap-3">
-          <output className="text-sm text-muted-foreground">
-            {t('photoRemovalNote')}
-          </output>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onRemoveCurrentChange(false)}
-          >
-            {t('photoRemovalUndo')}
-          </Button>
-        </div>
       )}
       {removeCurrent && !file && (
         <input type="hidden" name="removeImage" value="1" />

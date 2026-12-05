@@ -176,6 +176,8 @@
       "photoPreviewAlt": "Избраната от теб снимка",
       "photoPreparing": "Снимката се подготвя…",
       "photoUnreadable": "Тази снимка не можа да бъде прочетена. Избери файл JPEG, PNG или WebP.",
+      "photoChoose": "Избери снимка",
+      "photoChooseAnother": "Избери друга снимка",
       "photoClear": "Махни избраната снимка",
       "photoDelete": "Изтрий снимката",
       "photoDeleteTitle": "Да изтрием ли снимката?",

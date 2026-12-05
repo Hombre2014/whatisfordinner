@@ -444,7 +444,7 @@ describe('RecipeForm', () => {
       const action = vi.fn(async () => failed({}));
       renderWithIntl(<RecipeForm action={action} />);
 
-      await user.upload(screen.getByLabelText('Photo'), bigPhoto);
+      await user.upload(screen.getByLabelText('Choose photo'), bigPhoto);
       await screen.findByRole('img', { name: 'The photo you chose' });
       await fillAndSave(user);
 
@@ -479,7 +479,7 @@ describe('RecipeForm', () => {
         .mockResolvedValue(failed({}));
       renderWithIntl(<RecipeForm action={action} />);
 
-      await user.upload(screen.getByLabelText('Photo'), bigPhoto);
+      await user.upload(screen.getByLabelText('Choose photo'), bigPhoto);
       await screen.findByRole('img', { name: 'The photo you chose' });
       await user.click(screen.getByRole('button', { name: 'Save recipe' }));
       await screen.findByText('Please fill in this field.');
@@ -535,7 +535,7 @@ describe('RecipeForm', () => {
       );
       renderWithIntl(<RecipeForm action={vi.fn()} />);
 
-      await user.upload(screen.getByLabelText('Photo'), bigPhoto);
+      await user.upload(screen.getByLabelText('Choose photo'), bigPhoto);
 
       expect(
         screen.getByRole('button', { name: 'Save recipe' })

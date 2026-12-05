@@ -176,6 +176,8 @@
       "photoPreviewAlt": "The photo you chose",
       "photoPreparing": "Preparing the photo…",
       "photoUnreadable": "This picture could not be read. Choose a JPEG, PNG or WebP file.",
+      "photoChoose": "Choose photo",
+      "photoChooseAnother": "Choose another photo",
       "photoClear": "Clear the chosen photo",
       "photoDelete": "Delete photo",
       "photoDeleteTitle": "Delete the photo?",

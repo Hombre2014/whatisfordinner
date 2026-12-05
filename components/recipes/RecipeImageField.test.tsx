@@ -50,12 +50,49 @@ describe('RecipeImageField', () => {
   it('offers a labeled file input for pictures only', () => {
     renderWithIntl(<Harness shrink={vi.fn()} />);
 
-    const input = screen.getByLabelText('Photo');
+    const input = screen.getByLabelText('Choose photo');
     expect(input).toHaveAttribute('type', 'file');
     expect(input).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp');
     expect(input).toHaveAttribute('name', 'image');
     expect(input).toHaveAccessibleDescription(/JPEG, PNG or WebP/);
+    expect(screen.getByRole('group', { name: 'Photo' })).toContainElement(
+      input
+    );
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
+
+  it('shows a button, not a bare file input that looks like a text field', () => {
+    renderWithIntl(<Harness shrink={vi.fn()} />);
+
+    // The native input is visually hidden; its label is the visible button.
+    expect(screen.getByLabelText('Choose photo')).toHaveClass('sr-only');
+    const button = screen.getByText('Choose photo').closest('label');
+    expect(button).toHaveAttribute('for', 'photo');
+    expect(button).toHaveClass('bg-primary');
+  });
+
+  it('offers to choose another photo once there is one', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<Harness shrink={async () => small} />);
+
+    await user.upload(screen.getByLabelText('Choose photo'), picked);
+
+    expect(
+      await screen.findByLabelText('Choose another photo')
+    ).toHaveAttribute('type', 'file');
+  });
+
+  it('makes the clear button red, like the other delete buttons', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(<Harness shrink={async () => small} />);
+    await user.upload(screen.getByLabelText('Choose photo'), picked);
+
+    expect(
+      await screen.findByRole('button', { name: 'Clear the chosen photo' })
+    ).toHaveClass('text-destructive');
+    expect(
+      screen.queryByRole('button', { name: 'Delete photo' })
+    ).not.toBeInTheDocument();
   });
 
   it('makes the picked photo smaller and previews the small copy', async () => {
@@ -64,7 +101,7 @@ describe('RecipeImageField', () => {
     const onFileChange = vi.fn();
     renderWithIntl(<Harness shrink={shrink} onFileChange={onFileChange} />);
 
-    await user.upload(screen.getByLabelText('Photo'), picked);
+    await user.upload(screen.getByLabelText('Choose photo'), picked);
 
     expect(shrink).toHaveBeenCalledWith(picked);
     await waitFor(() => expect(onFileChange).toHaveBeenCalledWith(small));
@@ -84,7 +121,7 @@ describe('RecipeImageField', () => {
     const onBusyChange = vi.fn();
     renderWithIntl(<Harness shrink={shrink} onBusyChange={onBusyChange} />);
 
-    await user.upload(screen.getByLabelText('Photo'), picked);
+    await user.upload(screen.getByLabelText('Choose photo'), picked);
 
     expect(onBusyChange).toHaveBeenLastCalledWith(true);
     expect(screen.getByRole('status')).toHaveTextContent('Preparing the photo');
@@ -106,13 +143,13 @@ describe('RecipeImageField', () => {
       />
     );
 
-    await user.upload(screen.getByLabelText('Photo'), picked);
+    await user.upload(screen.getByLabelText('Choose photo'), picked);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'This picture could not be read'
     );
     expect(onFileChange).toHaveBeenLastCalledWith(null);
-    expect(screen.getByLabelText('Photo')).toHaveAttribute(
+    expect(screen.getByLabelText('Choose photo')).toHaveAttribute(
       'aria-invalid',
       'true'
     );
@@ -122,7 +159,7 @@ describe('RecipeImageField', () => {
   it('clears the chosen photo', async () => {
     const user = userEvent.setup();
     renderWithIntl(<Harness shrink={async () => small} />);
-    await user.upload(screen.getByLabelText('Photo'), picked);
+    await user.upload(screen.getByLabelText('Choose photo'), picked);
 
     await user.click(
       await screen.findByRole('button', { name: 'Clear the chosen photo' })
@@ -138,7 +175,7 @@ describe('RecipeImageField', () => {
     renderWithIntl(
       <Harness shrink={async () => small} onFileChange={onFileChange} />
     );
-    const input = screen.getByLabelText<HTMLInputElement>('Photo');
+    const input = screen.getByLabelText<HTMLInputElement>('Choose photo');
     await user.upload(input, picked);
     await user.click(
       await screen.findByRole('button', { name: 'Clear the chosen photo' })
@@ -183,7 +220,7 @@ describe('RecipeImageField', () => {
           onBusyChange={onBusyChange}
         />
       );
-      const input = screen.getByLabelText('Photo');
+      const input = screen.getByLabelText('Choose photo');
       await user.upload(input, first);
       await user.upload(input, second);
 
@@ -210,7 +247,7 @@ describe('RecipeImageField', () => {
       const { shrink, release } = manualShrink();
       const onBusyChange = vi.fn();
       renderWithIntl(<Harness shrink={shrink} onBusyChange={onBusyChange} />);
-      const input = screen.getByLabelText('Photo');
+      const input = screen.getByLabelText('Choose photo');
       await user.upload(input, first);
       await user.upload(input, second);
 
@@ -242,7 +279,7 @@ describe('RecipeImageField', () => {
           onBusyChange={onBusyChange}
         />
       );
-      const input = screen.getByLabelText<HTMLInputElement>('Photo');
+      const input = screen.getByLabelText<HTMLInputElement>('Choose photo');
       await user.upload(input, first);
       // A photo is chosen and then the selection is emptied (the picker was
       // opened again and canceled).
@@ -347,7 +384,7 @@ describe('RecipeImageField', () => {
         <Harness shrink={async () => small} currentPublicId="folder/abc" />
       );
 
-      await user.upload(screen.getByLabelText('Photo'), picked);
+      await user.upload(screen.getByLabelText('Choose another photo'), picked);
 
       expect(
         await screen.findByRole('img', { name: 'The photo you chose' })
@@ -368,7 +405,7 @@ describe('RecipeImageField', () => {
       'bg'
     );
 
-    expect(screen.getByLabelText('Снимка')).toBeInTheDocument();
+    expect(screen.getByLabelText('Избери друга снимка')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Изтрий снимката' })
     ).toBeInTheDocument();
