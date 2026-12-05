@@ -109,6 +109,12 @@ describe('scaleIngredientLine', () => {
       expect(scale('1,500 g flour', 2)).toBe('3000 g flour');
     });
 
+    it('reads a decimal with more than two digits as one number', () => {
+      expect(scale('1.125 kg flour', 2)).toBe('2.25 kg flour');
+      expect(scale('1.125 kg flour', 4)).toBe('4.5 kg flour');
+      expect(scale('0.125 l oil', 2)).toBe('0.25 l oil');
+    });
+
     it('rounds large amounts', () => {
       expect(scale('125 g butter', 1.5)).toBe('188 g butter');
       expect(scale('15 g yeast', 1.5)).toBe('22.5 g yeast');
@@ -142,8 +148,34 @@ describe('scaleIngredientLine', () => {
       expect(scale(line, 2)).toBe(line);
     });
 
-    it('leaves a percentage as it is', () => {
-      expect(scale('100% orange juice', 2)).toBe('100% orange juice');
+    it.each([
+      '100% orange juice',
+      '100 % orange juice',
+      '100 % orange juice',
+      '50  % cream',
+      '10-20 % fat cream',
+    ])('leaves the percentage in %j as it is', line => {
+      expect(scale(line, 2)).toBe(line);
+    });
+
+    it('still scales an ordinary quantity that has a unit', () => {
+      expect(scale('100 g sugar', 2)).toBe('200 g sugar');
+      expect(scale('100 %', 2)).toBe('100 %');
+    });
+
+    it.each(['1,5555 kg flour', '1,2,3 eggs', '1.2.3 eggs', '1,5.5 kg flour'])(
+      'leaves %j alone, since its number cannot be read whole',
+      line => {
+        expect(scale(line, 2)).toBe(line);
+      }
+    );
+
+    it.each([
+      ['500g flour', 2, '1000g flour'],
+      ['1.5kg potatoes', 2, '3kg potatoes'],
+      ['250ml milk', 3, '750ml milk'],
+    ])('scales %j, where the unit touches the number', (line, factor, out) => {
+      expect(scale(line, factor)).toBe(out);
     });
 
     it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
@@ -152,6 +184,31 @@ describe('scaleIngredientLine', () => {
         expect(scale('2 cups flour', factor)).toBe('2 cups flour');
       }
     );
+  });
+
+  describe('small amounts', () => {
+    it.each([
+      ['1/8 tsp salt', 0.25, '0.031 tsp salt'],
+      ['1/8 tsp salt', 0.5, '0.063 tsp salt'],
+      ['0.1 tsp pepper', 0.1, '0.01 tsp pepper'],
+      ['1/2 tsp salt', 0.01, '0.005 tsp salt'],
+    ])('never shows zero: %j by %d is %j', (line, factor, expected) => {
+      expect(scale(line, factor)).toBe(expected);
+    });
+
+    it('uses the decimal mark of the page language', () => {
+      expect(scale('1/8 tsp сол', 0.25, 'bg')).toBe('0,031 tsp сол');
+    });
+
+    it('still uses a fraction when one is close', () => {
+      expect(scale('1/2 tsp salt', 0.25)).toBe('⅛ tsp salt');
+    });
+
+    it('still rounds near a positive whole number', () => {
+      expect(scale('1 cup flour', 0.97)).toBe('1 cup flour');
+      expect(scale('2 cups flour', 1.01)).toBe('2 cups flour');
+      expect(scale('1 cup flour', 1.02)).toBe('1 cup flour');
+    });
   });
 
   it('scales only the leading amount and keeps the rest', () => {
@@ -170,10 +227,15 @@ describe('hasLeadingAmount', () => {
     }
   );
 
-  it.each(['salt to taste', 'щипка сол', '', '1/0 something'])(
-    'is false for %j',
-    line => {
-      expect(hasLeadingAmount(line)).toBe(false);
-    }
-  );
+  it.each([
+    'salt to taste',
+    'щипка сол',
+    '',
+    '1/0 something',
+    '100% juice',
+    '100 % juice',
+    '1,5555 kg flour',
+  ])('is false for %j', line => {
+    expect(hasLeadingAmount(line)).toBe(false);
+  });
 });

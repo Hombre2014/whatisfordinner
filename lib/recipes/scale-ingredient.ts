@@ -42,10 +42,15 @@ const FRACTION_TOLERANCE = 0.04;
 
 /**
  * One amount, tried from the most specific form to the least: `1 1/2`, `1½`,
- * `1/2`, `1,500` (thousands), `1.5` or `1,5` (a decimal with one or two
- * digits), `2`, or a lone `½`.
+ * `1/2`, `1,500` (thousands), `1.125` (a dot and any digits) or `1,5` (a
+ * comma and one or two digits), `2`, or a lone `½`.
+ *
+ * A number must end where the token ends: `(?![.,]?\d)` refuses to stop in the
+ * middle of one. Without it `1.125` would match as `1` and its rest would be
+ * left behind (`2.125` for double, not `2.25`). A line that starts with a
+ * number this does not read whole (`1,2,3` or `1,5555`) is left unchanged.
  */
-const AMOUNT = String.raw`\d+\s+\d+/\d+|\d+\s*[${GLYPHS}]|\d+/\d+|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d{1,2})?(?!\d)|[${GLYPHS}]`;
+const AMOUNT = String.raw`\d+\s+\d+/\d+|\d+\s*[${GLYPHS}]|\d+/\d+|\d{1,3}(?:,\d{3})+(?:\.\d+)?(?![.,]?\d)|\d+(?:\.\d+|,\d{1,2})?(?![.,]?\d)|[${GLYPHS}]`;
 
 /** The start of a line: an amount, or a range of two (`2-3`, `2 to 3`). */
 const LEADING_AMOUNT = new RegExp(
@@ -95,12 +100,22 @@ const formatAmount = (
 
   if (value >= 100) return format(value, 0);
   if (value >= 10) return format(value, 1);
+
+  // A small amount keeps two significant digits (`0.031`), so scaling 1/8
+  // down never shows `0` for something that is still in the recipe.
+  const small = (number: number) =>
+    new Intl.NumberFormat(locale, {
+      maximumSignificantDigits: 2,
+      useGrouping: false,
+    }).format(number);
+
   // Someone who wrote 1,5 wants to read 4,5, not 4 ½.
-  if (asDecimal) return format(value, 2);
+  if (asDecimal) return value < 1 ? small(value) : format(value, 2);
 
   const whole = Math.floor(value);
   const rest = value - whole;
-  if (rest < FRACTION_TOLERANCE) return format(whole, 0);
+  // Near a whole number it is rounded, but never down to zero.
+  if (rest < FRACTION_TOLERANCE && whole > 0) return format(whole, 0);
   if (rest > 1 - FRACTION_TOLERANCE) return format(whole + 1, 0);
   const [near] = FRACTIONS.map(fraction => ({
     ...fraction,
@@ -108,14 +123,44 @@ const formatAmount = (
   })).sort((a, b) => a.distance - b.distance);
   if (near.distance < FRACTION_TOLERANCE)
     return whole > 0 ? `${whole} ${near.glyph}` : near.glyph;
-  return format(value, 2);
+  return value < 1 ? small(value) : format(value, 2);
+};
+
+/** The scalable amount at the start of a line, and where it ends. */
+type LeadingAmount = {
+  /** White space before the amount. */
+  space: string;
+  /** The amount as written; for a range, the first end. */
+  first: string;
+  /** The text between the ends of a range (`-`, ` to `), when there is one. */
+  joiner: string | undefined;
+  from: number;
+  /** The second end of a range, or `null`. */
+  to: number | null;
+  /** The length of the text the amount (or range) takes up. */
+  length: number;
+};
+
+/**
+ * Reads the amount a line starts with, or `null` when the line has none that
+ * can be scaled: no number, a number that cannot be read, or a percentage
+ * (`100% juice`, `100 % juice`; 100 % stays 100 % for any number of servings).
+ */
+const readLeadingAmount = (line: string): LeadingAmount | null => {
+  const match = LEADING_AMOUNT.exec(line);
+  if (!match) return null;
+  const [whole, space, first, joiner, second] = match;
+  if (/^\s*%/.test(line.slice(whole.length))) return null;
+
+  const from = readAmount(first);
+  const to = second === undefined ? null : readAmount(second);
+  if (from === null || (second !== undefined && to === null)) return null;
+  return { space, first, joiner, from, to, length: whole.length };
 };
 
 /** Whether a line starts with an amount that can be scaled. */
-export const hasLeadingAmount = (line: string): boolean => {
-  const match = LEADING_AMOUNT.exec(line);
-  return match !== null && readAmount(match[2]) !== null;
-};
+export const hasLeadingAmount = (line: string): boolean =>
+  readLeadingAmount(line) !== null;
 
 /**
  * The ingredient line with its leading amount multiplied by `factor` (a range
@@ -131,20 +176,15 @@ export const scaleIngredientLine = (
 ): string => {
   if (factor === 1 || !Number.isFinite(factor) || factor <= 0) return line;
 
-  const match = LEADING_AMOUNT.exec(line);
-  if (!match) return line;
-  const [whole, space, first, joiner, second] = match;
-  if (line[whole.length] === '%') return line;
+  const amount = readLeadingAmount(line);
+  if (!amount) return line;
+  const { space, first, joiner, from, to, length } = amount;
 
-  const from = readAmount(first);
-  const to = second === undefined ? null : readAmount(second);
-  if (from === null || (second !== undefined && to === null)) return line;
-
-  const asDecimal = /^\d+[.,]\d{1,2}$/.test(first);
+  const asDecimal = /^\d+[.,]\d+$/.test(first);
   const scaled = formatAmount(from * factor, locale, asDecimal);
   const range =
     joiner !== undefined && to !== null
       ? `${joiner}${formatAmount(to * factor, locale, asDecimal)}`
       : '';
-  return `${space}${scaled}${range}${line.slice(whole.length)}`;
+  return `${space}${scaled}${range}${line.slice(length)}`;
 };
