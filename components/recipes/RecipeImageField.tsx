@@ -140,18 +140,18 @@ export const RecipeImageField = ({
       </p>
 
       {previewUrl && (
-        <div className="relative aspect-4/3 max-w-sm overflow-hidden rounded-lg border">
+        <div className="relative aspect-4/3 max-w-sm overflow-hidden rounded-lg border bg-muted">
           {/* A temporary local address, which `next/image` cannot optimize. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={previewUrl}
             alt={t('photoPreviewAlt')}
-            className="size-full object-cover"
+            className="size-full object-contain"
           />
         </div>
       )}
       {showCurrent && (
-        <div className="relative aspect-4/3 max-w-sm overflow-hidden rounded-lg border">
+        <div className="relative aspect-4/3 max-w-sm overflow-hidden rounded-lg border bg-muted">
           <RecipeImage
             publicId={currentPublicId}
             alt={recipeName}

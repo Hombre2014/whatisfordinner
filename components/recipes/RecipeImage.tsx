@@ -13,7 +13,7 @@ type RecipeImageProps = {
 };
 
 /**
- * A recipe photo that fills its parent. The parent must be `relative` and have
+ * A recipe photo that fits inside its parent, whole: a portrait photo gets empty bars at the sides instead of losing its top and bottom. The parent must be `relative` and have
  * a size (for example an `aspect-*` box); Cloudinary resizes it for each
  * screen (see `lib/images/cloudinary-loader.ts`).
  */
@@ -30,6 +30,6 @@ export const RecipeImage = ({
     fill
     sizes={sizes}
     priority={priority}
-    className={cn('object-cover', className)}
+    className={cn('object-contain', className)}
   />
 );

@@ -125,7 +125,7 @@ export const RecipeDetail = ({
         </div>
       </div>
       {recipe.imagePublicId && (
-        <div className="relative mt-6 aspect-video overflow-hidden rounded-xl bg-muted">
+        <div className="relative mt-6 aspect-4/3 max-w-2xl overflow-hidden rounded-xl bg-muted">
           <RecipeImage
             publicId={recipe.imagePublicId}
             alt={recipe.name}
