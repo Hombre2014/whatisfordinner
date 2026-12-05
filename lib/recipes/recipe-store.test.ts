@@ -24,6 +24,7 @@ const {
   getRecipe,
   listCuisines,
   listRecipes,
+  ownsRecipe,
   setRecipeFavorite,
   updateRecipe,
 } = await import('./recipe-store');
@@ -555,6 +556,35 @@ describe('recipe-store', () => {
       'rejects the id %j without asking the database',
       async badId => {
         expect(await updateRecipe('user-1', badId, edited)).toBeNull();
+        expect(fake.select).not.toHaveBeenCalled();
+      }
+    );
+  });
+
+  describe('ownsRecipe', () => {
+    const id = '0b9f5d7e-2d3a-4c36-9b1e-6f4a8c1d2e3f';
+
+    it('is true for a recipe of the user, asked by id and owner', async () => {
+      const query = makeQuery([{ id }]);
+      fake.select.mockReturnValueOnce(query);
+
+      expect(await ownsRecipe('user-1', id)).toBe(true);
+
+      const { sql, params } = render(vi.mocked(query.where).mock.calls[0][0]);
+      expect(sql).toContain('"user_id"');
+      expect(params).toEqual([id, 'user-1']);
+    });
+
+    it('is false when the user has no such recipe', async () => {
+      fake.select.mockReturnValueOnce(makeQuery([]));
+
+      expect(await ownsRecipe('user-1', id)).toBe(false);
+    });
+
+    it.each(['abc', ''])(
+      'rejects the id %j without asking the database',
+      async badId => {
+        expect(await ownsRecipe('user-1', badId)).toBe(false);
         expect(fake.select).not.toHaveBeenCalled();
       }
     );

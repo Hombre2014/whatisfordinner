@@ -110,6 +110,24 @@ const ownRecipe = (userId: string, recipeId: string) =>
   and(eq(recipes.id, recipeId), eq(recipes.userId, userId));
 
 /**
+ * Whether the user owns the recipe. Used to authorize before expensive work
+ * (a photo upload); the write still checks the owner itself.
+ */
+export const ownsRecipe = async (
+  userId: string,
+  recipeId: string
+): Promise<boolean> => {
+  if (!uuidSchema.safeParse(recipeId).success) return false;
+
+  const [row] = await getDb()
+    .select({ id: recipes.id })
+    .from(recipes)
+    .where(ownRecipe(userId, recipeId))
+    .limit(1);
+  return row !== undefined;
+};
+
+/**
  * Replaces a recipe's contents (the row, the stored JSON-LD and the ingredient
  * lines) in one transaction, and sets, removes or keeps its photo. Returns
  * `null` when the user has no such recipe (another user's recipe gives `null`

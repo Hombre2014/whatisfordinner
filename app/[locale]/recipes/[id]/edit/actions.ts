@@ -15,7 +15,11 @@ import {
   prepareRecipePhoto,
   readRemovePhoto,
 } from '@/lib/recipes/recipe-photo';
-import { updateRecipe, type ImageChange } from '@/lib/recipes/recipe-store';
+import {
+  ownsRecipe,
+  updateRecipe,
+  type ImageChange,
+} from '@/lib/recipes/recipe-store';
 import { requireCurrentUser } from '@/lib/users/require-user';
 
 const recipeIdSchema = z.uuid();
@@ -24,7 +28,8 @@ const recipeIdSchema = z.uuid();
  * Saves the changes to one of the signed-in user's recipes, then opens it. The
  * page binds the recipe id (`updateRecipeAction.bind(null, id)`).
  *
- * Order: authenticate, validate, upload the photo, act, revalidate. The bound id is still
+ * Order: authenticate, validate, authorize, upload the photo, act, revalidate.
+ * The bound id is still
  * untrusted input (a Server Action can be called with any arguments), so it is
  * checked as a UUID first. The owner is always the signed-in user, and
  * `updateRecipe` only touches a recipe that user owns: an id that is not a
@@ -51,6 +56,10 @@ export async function updateRecipeAction(
       attempt,
     };
   }
+
+  // Authorize before the upload, so a request for someone else's recipe costs
+  // no upload. `updateRecipe` checks the owner again in the write itself.
+  if (!(await ownsRecipe(user.id, recipeId))) notFound();
 
   // Uploaded only now, so a form with mistakes in it uploads nothing. A new
   // photo wins over "remove the photo".

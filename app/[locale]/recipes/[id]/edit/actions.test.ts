@@ -6,6 +6,7 @@ import { EMPTY_RECIPE_FORM_STATE } from '@/lib/recipes/recipe-form-state';
 const mocks = vi.hoisted(() => ({
   requireCurrentUser: vi.fn(),
   updateRecipe: vi.fn(),
+  ownsRecipe: vi.fn(),
   prepareRecipePhoto: vi.fn(),
   readRemovePhoto: vi.fn(),
   discardPhoto: vi.fn(),
@@ -19,6 +20,7 @@ vi.mock('@/lib/users/require-user', () => ({
 }));
 vi.mock('@/lib/recipes/recipe-store', () => ({
   updateRecipe: mocks.updateRecipe,
+  ownsRecipe: mocks.ownsRecipe,
 }));
 vi.mock('@/lib/recipes/recipe-photo', () => ({
   prepareRecipePhoto: mocks.prepareRecipePhoto,
@@ -59,6 +61,7 @@ describe('updateRecipeAction', () => {
     vi.resetAllMocks();
     mocks.requireCurrentUser.mockResolvedValue({ id: 'user-1' });
     mocks.updateRecipe.mockResolvedValue({ replacedImageId: null });
+    mocks.ownsRecipe.mockResolvedValue(true);
     mocks.prepareRecipePhoto.mockResolvedValue({ ok: true, image: null });
     mocks.readRemovePhoto.mockReturnValue(false);
     mocks.discardPhoto.mockResolvedValue(undefined);
@@ -118,6 +121,19 @@ describe('updateRecipeAction', () => {
 
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
     expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it('checks the owner before uploading anything for someone else', async () => {
+    mocks.ownsRecipe.mockResolvedValue(false);
+
+    await expect(
+      updateRecipeAction(recipeId, EMPTY_RECIPE_FORM_STATE, formData())
+    ).rejects.toThrow('NEXT_NOT_FOUND');
+
+    expect(mocks.ownsRecipe).toHaveBeenCalledWith('user-1', recipeId);
+    expect(mocks.prepareRecipePhoto).not.toHaveBeenCalled();
+    expect(mocks.updateRecipe).not.toHaveBeenCalled();
+    expect(mocks.discardPhoto).not.toHaveBeenCalled();
   });
 
   it.each(['not-a-uuid', '', '0b9f5d7e-2d3a-4c36-9b1e'])(
