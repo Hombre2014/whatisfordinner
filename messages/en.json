@@ -177,7 +177,12 @@
       "photoPreparing": "Preparing the photo…",
       "photoUnreadable": "This picture could not be read. Choose a JPEG, PNG or WebP file.",
       "photoClear": "Clear the chosen photo",
-      "photoRemove": "Remove the current photo"
+      "photoDelete": "Delete photo",
+      "photoDeleteTitle": "Delete the photo?",
+      "photoDeleteDescription": "The photo is removed from the recipe when you save. Until then you can undo this.",
+      "photoDeleteCancel": "Keep photo",
+      "photoRemovalNote": "The photo will be removed when you save.",
+      "photoRemovalUndo": "Undo"
     },
     "languageNames": {
       "en": "English",

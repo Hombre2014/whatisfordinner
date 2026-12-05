@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/__tests__/render-with-intl';
@@ -566,8 +566,11 @@ describe('RecipeForm', () => {
         'src',
         'folder/abc'
       );
+      await user.click(screen.getByRole('button', { name: 'Delete photo' }));
       await user.click(
-        screen.getByRole('checkbox', { name: 'Remove the current photo' })
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'Delete photo',
+        })
       );
       await user.click(screen.getByRole('button', { name: 'Save changes' }));
 

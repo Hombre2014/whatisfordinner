@@ -2,6 +2,17 @@
 
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -159,9 +170,9 @@ export const RecipeImageField = ({
         onChange={event => void choose(event.target.files?.[0])}
       />
       {busy && (
-        <p role="status" className="text-sm text-muted-foreground">
+        <output className="block text-sm text-muted-foreground">
           {t('photoPreparing')}
-        </p>
+        </output>
       )}
       {unreadable && (
         <p role="alert" className="text-sm text-destructive">
@@ -174,16 +185,46 @@ export const RecipeImageField = ({
           {t('photoClear')}
         </Button>
       )}
-      {currentPublicId !== null && !file && (
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={removeCurrent}
-            onChange={event => onRemoveCurrentChange(event.target.checked)}
-            className="size-4 accent-primary"
-          />
-          {t('photoRemove')}
-        </label>
+      {currentPublicId !== null && !file && !removeCurrent && (
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button type="button" variant="destructive">
+              {t('photoDelete')}
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t('photoDeleteTitle')}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('photoDeleteDescription')}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t('photoDeleteCancel')}</AlertDialogCancel>
+              {/* Only marks the photo; it is deleted when the form is saved. */}
+              <AlertDialogAction
+                variant="destructive"
+                onClick={() => onRemoveCurrentChange(true)}
+              >
+                {t('photoDelete')}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
+      {currentPublicId !== null && !file && removeCurrent && (
+        <div className="flex flex-wrap items-center gap-3">
+          <output className="text-sm text-muted-foreground">
+            {t('photoRemovalNote')}
+          </output>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onRemoveCurrentChange(false)}
+          >
+            {t('photoRemovalUndo')}
+          </Button>
+        </div>
       )}
       {removeCurrent && !file && (
         <input type="hidden" name="removeImage" value="1" />

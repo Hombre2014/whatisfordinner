@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -268,22 +268,77 @@ describe('RecipeImageField', () => {
         'folder/abc'
       );
       expect(
-        screen.getByRole('checkbox', { name: 'Remove the current photo' })
-      ).not.toBeChecked();
+        screen.getByRole('button', { name: 'Delete photo' })
+      ).toBeInTheDocument();
     });
 
-    it('asks to remove it, and hides it, with a hidden field', async () => {
+    const removeField = () =>
+      screen.getByTestId('form').querySelector('input[name="removeImage"]');
+
+    it('asks before it deletes, and marks nothing until confirmed', async () => {
       const user = userEvent.setup();
       renderWithIntl(<Harness shrink={vi.fn()} currentPublicId="folder/abc" />);
 
+      await user.click(screen.getByRole('button', { name: 'Delete photo' }));
+
+      const dialog = await screen.findByRole('alertdialog', {
+        name: 'Delete the photo?',
+      });
+      expect(dialog).toHaveTextContent('when you save');
+      expect(removeField()).toBeNull();
+
       await user.click(
-        screen.getByRole('checkbox', { name: 'Remove the current photo' })
+        within(dialog).getByRole('button', { name: 'Keep photo' })
       );
 
-      expect(screen.queryByRole('img')).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      );
+      expect(removeField()).toBeNull();
       expect(
-        screen.getByTestId('form').querySelector('input[name="removeImage"]')
-      ).toHaveValue('1');
+        screen.getByRole('img', { name: 'Tomato soup' })
+      ).toBeInTheDocument();
+    });
+
+    it('marks the photo for removal once confirmed, with a note', async () => {
+      const user = userEvent.setup();
+      renderWithIntl(<Harness shrink={vi.fn()} currentPublicId="folder/abc" />);
+
+      await user.click(screen.getByRole('button', { name: 'Delete photo' }));
+      const dialog = await screen.findByRole('alertdialog');
+      await user.click(
+        within(dialog).getByRole('button', { name: 'Delete photo' })
+      );
+
+      expect(removeField()).toHaveValue('1');
+      expect(screen.queryByRole('img')).not.toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'The photo will be removed when you save.'
+      );
+      expect(
+        screen.queryByRole('button', { name: 'Delete photo' })
+      ).not.toBeInTheDocument();
+    });
+
+    it('can undo the removal before saving', async () => {
+      const user = userEvent.setup();
+      renderWithIntl(<Harness shrink={vi.fn()} currentPublicId="folder/abc" />);
+      await user.click(screen.getByRole('button', { name: 'Delete photo' }));
+      await user.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'Delete photo',
+        })
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Undo' }));
+
+      expect(removeField()).toBeNull();
+      expect(
+        screen.getByRole('img', { name: 'Tomato soup' })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Delete photo' })
+      ).toBeInTheDocument();
     });
 
     it('shows the new photo instead of the current one', async () => {
@@ -302,7 +357,7 @@ describe('RecipeImageField', () => {
       ).not.toBeInTheDocument();
       // Replacing is not removing.
       expect(
-        screen.queryByRole('checkbox', { name: 'Remove the current photo' })
+        screen.queryByRole('button', { name: 'Delete photo' })
       ).not.toBeInTheDocument();
     });
   });
@@ -315,7 +370,7 @@ describe('RecipeImageField', () => {
 
     expect(screen.getByLabelText('Снимка')).toBeInTheDocument();
     expect(
-      screen.getByRole('checkbox', { name: 'Махни текущата снимка' })
+      screen.getByRole('button', { name: 'Изтрий снимката' })
     ).toBeInTheDocument();
   });
 });

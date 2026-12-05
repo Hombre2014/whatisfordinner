@@ -177,7 +177,12 @@
       "photoPreparing": "Снимката се подготвя…",
       "photoUnreadable": "Тази снимка не можа да бъде прочетена. Избери файл JPEG, PNG или WebP.",
       "photoClear": "Махни избраната снимка",
-      "photoRemove": "Махни текущата снимка"
+      "photoDelete": "Изтрий снимката",
+      "photoDeleteTitle": "Да изтрием ли снимката?",
+      "photoDeleteDescription": "Снимката се премахва от рецептата, когато запазиш. Дотогава можеш да върнеш промяната.",
+      "photoDeleteCancel": "Запази снимката",
+      "photoRemovalNote": "Снимката ще бъде премахната, когато запазиш.",
+      "photoRemovalUndo": "Върни"
     },
     "languageNames": {
       "en": "English",
