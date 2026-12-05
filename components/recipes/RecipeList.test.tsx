@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/__tests__/render-with-intl';
 import type { RecipeSummary } from '@/lib/recipes/recipe-store';
 import en from '@/messages/en.json';
@@ -15,6 +15,7 @@ const recipes: RecipeSummary[] = [
     language: 'en',
     totalMinutes: 30,
     isFavorite: false,
+    imagePublicId: null,
     createdAt: new Date(0),
   },
   {
@@ -23,6 +24,7 @@ const recipes: RecipeSummary[] = [
     language: 'bg',
     totalMinutes: null,
     isFavorite: true,
+    imagePublicId: null,
     createdAt: new Date(0),
   },
 ];
@@ -410,6 +412,54 @@ describe('RecipeList', () => {
         screen.getByRole('link', { name: 'Изчисти търсенето и филтрите' })
       ).toBeInTheDocument();
       expect(screen.getByText('Няма подходящи рецепти')).toBeInTheDocument();
+    });
+  });
+
+  describe('photos', () => {
+    const withPhoto: RecipeSummary[] = [
+      { ...recipes[0], imagePublicId: 'folder/abc' },
+      recipes[1],
+    ];
+
+    it('shows the photo of a recipe that has one, without alt text', () => {
+      const { container } = renderList({ recipes: withPhoto });
+
+      // The card's link already names the recipe, so the picture is decorative.
+      const image = container.querySelector('img');
+      expect(image).toHaveAttribute('src', 'folder/abc');
+      expect(image).toHaveAttribute('alt', '');
+      expect(container.querySelectorAll('img')).toHaveLength(1);
+    });
+
+    it('keeps the recipe name as the one name of the card link', () => {
+      renderList({ recipes: withPhoto });
+
+      expect(screen.getByRole('link', { name: 'Tomato soup' })).toHaveAttribute(
+        'href',
+        '/en/recipes/a1'
+      );
+    });
+
+    it('shows no picture for a recipe without a photo', () => {
+      const { container } = renderList();
+
+      expect(container.querySelectorAll('img')).toHaveLength(0);
+    });
+
+    describe('while the public cloud name is not set', () => {
+      afterEach(() => {
+        vi.unstubAllEnvs();
+      });
+
+      it('shows the placeholder, not a broken image', () => {
+        vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '');
+
+        const { container } = renderList({ recipes: withPhoto });
+
+        // A public id as `src` would be an application-relative address.
+        expect(container.querySelectorAll('img')).toHaveLength(0);
+        expect(screen.getByRole('link', { name: 'Tomato soup' })).toBeVisible();
+      });
     });
   });
 

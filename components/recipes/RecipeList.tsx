@@ -1,4 +1,5 @@
 import { useTranslations } from 'next-intl';
+import { ImageIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link } from '@/i18n/navigation';
@@ -9,6 +10,8 @@ import {
 } from '@/lib/recipes/recipe-filters';
 import type { RecipeSummary } from '@/lib/recipes/recipe-store';
 import { FavoriteButton } from './FavoriteButton';
+import { canShowPhotos } from '@/lib/images/cloudinary-url';
+import { RecipeImage } from './RecipeImage';
 import { RecipeSearchForm } from './RecipeSearchForm';
 
 type RecipeListProps = {
@@ -128,6 +131,21 @@ export const RecipeList = ({
           {recipes.map(recipe => (
             <li key={recipe.id}>
               <Card className="relative h-full transition-colors hover:bg-muted/50">
+                {/* Pulled up over the card's top padding to reach its edge. */}
+                <div className="relative -mt-(--card-spacing) aspect-4/3 w-full bg-muted">
+                  {recipe.imagePublicId && canShowPhotos() ? (
+                    <RecipeImage
+                      publicId={recipe.imagePublicId}
+                      alt=""
+                      sizes="(min-width: 1024px) 320px, (min-width: 640px) 45vw, 100vw"
+                    />
+                  ) : (
+                    <ImageIcon
+                      aria-hidden="true"
+                      className="absolute top-1/2 left-1/2 size-8 -translate-x-1/2 -translate-y-1/2 text-muted-foreground/50"
+                    />
+                  )}
+                </div>
                 <CardHeader className="pr-12">
                   <CardTitle className="text-base">
                     {/* The ::after layer makes the whole card the link. */}

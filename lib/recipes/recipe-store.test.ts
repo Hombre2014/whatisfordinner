@@ -24,8 +24,10 @@ const {
   getRecipe,
   listCuisines,
   listRecipes,
+  ownsRecipe,
   setRecipeFavorite,
   updateRecipe,
+  userHasImage,
 } = await import('./recipe-store');
 const { MAX_PAGE } = await import('./recipe-page');
 const { NO_FILTERS } = await import('./recipe-filters');
@@ -103,6 +105,27 @@ describe('recipe-store', () => {
         { recipeId: 'recipe-1', position: 0, originalText: '4 tomatoes' },
         { recipeId: 'recipe-1', position: 1, originalText: '1 onion' },
       ]);
+    });
+
+    it('stores the photo id and keeps the address in the JSON-LD', async () => {
+      await createRecipe('user-1', input, {
+        publicId: 'folder/abc',
+        url: 'https://res.cloudinary.com/demo/image/upload/folder/abc',
+      });
+
+      expect(inserts[0].values).toMatchObject({
+        imagePublicId: 'folder/abc',
+        data: {
+          image: 'https://res.cloudinary.com/demo/image/upload/folder/abc',
+        },
+      });
+    });
+
+    it('stores no photo when there is none', async () => {
+      await createRecipe('user-1', input);
+
+      expect(inserts[0].values).toMatchObject({ imagePublicId: null });
+      expect(inserts[0].values).not.toHaveProperty('data.image');
     });
 
     it('copies the cuisine and the diets to the columns the filters use', async () => {
@@ -341,7 +364,9 @@ describe('recipe-store', () => {
     it('replaces the row, the JSON-LD and the ingredient lines', async () => {
       const { set, deleteQuery } = arrange([{ data: {} }]);
 
-      expect(await updateRecipe('user-1', id, edited)).toBe(true);
+      expect(await updateRecipe('user-1', id, edited)).toEqual({
+        replacedImageId: null,
+      });
 
       expect(fake.update).toHaveBeenCalledWith(recipes);
       expect(set).toHaveBeenCalledWith(
@@ -393,6 +418,68 @@ describe('recipe-store', () => {
       expect(JSON.parse(JSON.stringify(data))).not.toHaveProperty(
         'description'
       );
+    });
+
+    describe('photo', () => {
+      const stored = {
+        data: { image: 'https://old/address', author: 'Gran' },
+        imagePublicId: 'old/photo',
+      };
+      const setOf = (set: ReturnType<typeof vi.fn>) =>
+        set.mock.calls[0] as unknown as [
+          { data: Record<string, unknown>; imagePublicId?: string | null },
+        ];
+
+      it('keeps the stored photo and reports nothing to delete', async () => {
+        const { set } = arrange([stored]);
+
+        expect(await updateRecipe('user-1', id, edited)).toEqual({
+          replacedImageId: null,
+        });
+
+        const [row] = setOf(set);
+        expect(row).not.toHaveProperty('imagePublicId');
+        expect(row.data.image).toBe('https://old/address');
+      });
+
+      it('sets a new photo and returns the one it replaced', async () => {
+        const { set } = arrange([stored]);
+
+        expect(
+          await updateRecipe('user-1', id, edited, {
+            kind: 'set',
+            publicId: 'new/photo',
+            url: 'https://new/address',
+          })
+        ).toEqual({ replacedImageId: 'old/photo' });
+
+        const [row] = setOf(set);
+        expect(row.imagePublicId).toBe('new/photo');
+        expect(row.data.image).toBe('https://new/address');
+        expect(row.data.author).toBe('Gran');
+      });
+
+      it('removes the photo and returns it, dropping it from the JSON-LD', async () => {
+        const { set } = arrange([stored]);
+
+        expect(
+          await updateRecipe('user-1', id, edited, { kind: 'remove' })
+        ).toEqual({ replacedImageId: 'old/photo' });
+
+        const [row] = setOf(set);
+        expect(row.imagePublicId).toBeNull();
+        expect(JSON.parse(JSON.stringify(row.data))).not.toHaveProperty(
+          'image'
+        );
+      });
+
+      it('has nothing to delete when the recipe had no photo', async () => {
+        arrange([{ data: {}, imagePublicId: null }]);
+
+        expect(
+          await updateRecipe('user-1', id, edited, { kind: 'remove' })
+        ).toEqual({ replacedImageId: null });
+      });
     });
 
     describe('cuisine and diets: the columns and the JSON-LD agree', () => {
@@ -459,7 +546,7 @@ describe('recipe-store', () => {
     it('changes nothing when the user has no such recipe', async () => {
       const { set } = arrange([]);
 
-      expect(await updateRecipe('user-1', id, edited)).toBe(false);
+      expect(await updateRecipe('user-1', id, edited)).toBeNull();
 
       expect(set).not.toHaveBeenCalled();
       expect(fake.delete).not.toHaveBeenCalled();
@@ -469,20 +556,71 @@ describe('recipe-store', () => {
     it.each(['abc', '', "' or 1=1 --"])(
       'rejects the id %j without asking the database',
       async badId => {
-        expect(await updateRecipe('user-1', badId, edited)).toBe(false);
+        expect(await updateRecipe('user-1', badId, edited)).toBeNull();
         expect(fake.select).not.toHaveBeenCalled();
       }
     );
   });
 
+  describe('ownsRecipe', () => {
+    const id = '0b9f5d7e-2d3a-4c36-9b1e-6f4a8c1d2e3f';
+
+    it('is true for a recipe of the user, asked by id and owner', async () => {
+      const query = makeQuery([{ id }]);
+      fake.select.mockReturnValueOnce(query);
+
+      expect(await ownsRecipe('user-1', id)).toBe(true);
+
+      const { sql, params } = render(vi.mocked(query.where).mock.calls[0][0]);
+      expect(sql).toContain('"user_id"');
+      expect(params).toEqual([id, 'user-1']);
+    });
+
+    it('is false when the user has no such recipe', async () => {
+      fake.select.mockReturnValueOnce(makeQuery([]));
+
+      expect(await ownsRecipe('user-1', id)).toBe(false);
+    });
+
+    it.each(['abc', ''])(
+      'rejects the id %j without asking the database',
+      async badId => {
+        expect(await ownsRecipe('user-1', badId)).toBe(false);
+        expect(fake.select).not.toHaveBeenCalled();
+      }
+    );
+  });
+
+  describe('userHasImage', () => {
+    it('is true when a recipe of the user has the photo', async () => {
+      const query = makeQuery([{ id: 'r1' }]);
+      fake.select.mockReturnValueOnce(query);
+
+      expect(await userHasImage('user-1', 'folder/abc')).toBe(true);
+
+      const { sql, params } = render(vi.mocked(query.where).mock.calls[0][0]);
+      expect(sql).toContain('"user_id"');
+      expect(sql).toContain('"image_public_id"');
+      expect(params).toEqual(['user-1', 'folder/abc']);
+    });
+
+    it('is false when no recipe of the user has it', async () => {
+      fake.select.mockReturnValueOnce(makeQuery([]));
+
+      expect(await userHasImage('user-1', 'folder/abc')).toBe(false);
+    });
+  });
+
   describe('deleteRecipe', () => {
     const id = '0b9f5d7e-2d3a-4c36-9b1e-6f4a8c1d2e3f';
 
-    it('deletes the recipe of the user and says so', async () => {
-      const query = makeQuery([{ id }]);
+    it('deletes the recipe of the user and returns its photo id', async () => {
+      const query = makeQuery([{ imagePublicId: 'photo/id' }]);
       fake.delete.mockReturnValue(query);
 
-      expect(await deleteRecipe('user-1', id)).toBe(true);
+      expect(await deleteRecipe('user-1', id)).toEqual({
+        imagePublicId: 'photo/id',
+      });
 
       expect(fake.delete).toHaveBeenCalledWith(recipes);
       const { sql, params } = render(vi.mocked(query.where).mock.calls[0][0]);
@@ -490,16 +628,22 @@ describe('recipe-store', () => {
       expect(params).toEqual([id, 'user-1']);
     });
 
-    it('says false when there was nothing to delete', async () => {
+    it('returns no photo id for a recipe without a photo', async () => {
+      fake.delete.mockReturnValue(makeQuery([{ imagePublicId: null }]));
+
+      expect(await deleteRecipe('user-1', id)).toEqual({ imagePublicId: null });
+    });
+
+    it('says null when there was nothing to delete', async () => {
       fake.delete.mockReturnValue(makeQuery([]));
 
-      expect(await deleteRecipe('user-1', id)).toBe(false);
+      expect(await deleteRecipe('user-1', id)).toBeNull();
     });
 
     it.each(['abc', ''])(
       'rejects the id %j without asking the database',
       async badId => {
-        expect(await deleteRecipe('user-1', badId)).toBe(false);
+        expect(await deleteRecipe('user-1', badId)).toBeNull();
         expect(fake.delete).not.toHaveBeenCalled();
       }
     );

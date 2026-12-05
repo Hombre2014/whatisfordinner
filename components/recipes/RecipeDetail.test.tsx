@@ -20,6 +20,7 @@ const recipe: RecipeRow = {
   cookMinutes: 20,
   totalMinutes: 30,
   isFavorite: false,
+  imagePublicId: null,
   cuisine: null,
   diets: [],
   createdAt: new Date(0),
@@ -61,6 +62,94 @@ describe('RecipeDetail', () => {
         .getAllByRole('listitem')
         .map(item => item.textContent)
     ).toEqual(['Chop everything.', 'Simmer for 20 minutes.']);
+  });
+
+  describe('photo', () => {
+    it('shows the photo, with the recipe name as its alt text', () => {
+      renderWithIntl(
+        <RecipeDetail
+          {...actions}
+          recipe={{ ...recipe, imagePublicId: 'folder/abc' }}
+          ingredients={input.ingredients}
+        />
+      );
+
+      const image = screen.getByRole('img', { name: 'Tomato soup' });
+      expect(image).toHaveAttribute('src', 'folder/abc');
+      // The main picture of the page loads first.
+      expect(image).toHaveAttribute('data-priority', 'true');
+    });
+
+    it('shows no picture for a recipe without a photo', () => {
+      renderWithIntl(
+        <RecipeDetail
+          {...actions}
+          recipe={recipe}
+          ingredients={input.ingredients}
+        />
+      );
+
+      expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    });
+
+    it('shows no broken picture while the public cloud name is not set', () => {
+      vi.stubEnv('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME', '');
+      try {
+        renderWithIntl(
+          <RecipeDetail
+            {...actions}
+            recipe={{ ...recipe, imagePublicId: 'folder/abc' }}
+            ingredients={input.ingredients}
+          />
+        );
+
+        expect(screen.queryByRole('img')).not.toBeInTheDocument();
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+  });
+
+  describe('servings scaling', () => {
+    it('offers the scaler and scales the ingredient lines', async () => {
+      const user = userEvent.setup();
+      renderWithIntl(
+        <RecipeDetail
+          {...actions}
+          recipe={recipe}
+          ingredients={input.ingredients}
+        />
+      );
+
+      await user.click(screen.getByRole('button', { name: 'More servings' }));
+      await user.click(screen.getByRole('button', { name: 'More servings' }));
+
+      expect(screen.getByText('6 servings')).toBeInTheDocument();
+      const [ingredients] = screen.getAllByRole('list');
+      expect(
+        within(ingredients)
+          .getAllByRole('listitem')
+          .map(item => item.textContent)
+      ).toEqual(['6 tomatoes', '1 ½ onion']);
+    });
+
+    it('has no scaler when the recipe gives no servings', () => {
+      const noServings: RecipeRow = {
+        ...recipe,
+        data: buildRecipeJsonLd(makeRecipeInput({ servings: null })),
+      };
+      renderWithIntl(
+        <RecipeDetail
+          {...actions}
+          recipe={noServings}
+          ingredients={input.ingredients}
+        />
+      );
+
+      expect(
+        screen.queryByRole('button', { name: 'More servings' })
+      ).not.toBeInTheDocument();
+    });
   });
 
   describe('optional facts', () => {

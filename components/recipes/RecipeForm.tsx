@@ -1,7 +1,7 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
-import { useActionState } from 'react';
+import { useActionState, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import {
@@ -21,6 +21,7 @@ import {
 } from '@/lib/recipes/recipe-input';
 import { RecipeDietFields } from './RecipeDietFields';
 import { RecipeFormSection } from './RecipeFormSection';
+import { RecipeImageField } from './RecipeImageField';
 import { RecipeRowFields } from './RecipeRowFields';
 import { RecipeTextField } from './RecipeTextField';
 
@@ -31,7 +32,12 @@ type RecipeFormProps = {
     formData: FormData
   ) => Promise<RecipeFormState>;
   /** The recipe being edited, for the edit form. Leave out to add a recipe. */
-  recipe?: { id: string; values: RecipeFormValues };
+  recipe?: {
+    id: string;
+    values: RecipeFormValues;
+    /** The recipe's current photo, if it has one. */
+    imagePublicId: string | null;
+  };
 };
 
 /**
@@ -43,10 +49,22 @@ export const RecipeForm = ({ action, recipe }: RecipeFormProps) => {
     ...EMPTY_RECIPE_FORM_STATE,
     values: recipe?.values ?? EMPTY_RECIPE_FORM_STATE.values,
   });
+  // Kept here, outside the fields that are rebuilt after every submit: a file
+  // input cannot be filled in again, so the chosen photo would be lost.
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [removePhoto, setRemovePhoto] = useState(false);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
+
+  const submit = (formData: FormData) => {
+    // The small copy replaces whatever the file input holds.
+    if (photo) formData.set('image', photo);
+    else formData.delete('image');
+    return formAction(formData);
+  };
 
   return (
     <form
-      action={formAction}
+      action={submit}
       // The server validates and answers in the page language; the browser's
       // own messages would follow the browser language instead.
       noValidate
@@ -57,7 +75,19 @@ export const RecipeForm = ({ action, recipe }: RecipeFormProps) => {
         key={state.attempt}
         state={state}
         pending={pending}
+        preparingPhoto={preparingPhoto}
         recipeId={recipe?.id}
+        photoField={
+          <RecipeImageField
+            file={photo}
+            onFileChange={setPhoto}
+            currentPublicId={recipe?.imagePublicId ?? null}
+            removeCurrent={removePhoto}
+            onRemoveCurrentChange={setRemovePhoto}
+            onBusyChange={setPreparingPhoto}
+            recipeName={recipe?.values.name ?? ''}
+          />
+        }
       />
     </form>
   );
@@ -66,11 +96,16 @@ export const RecipeForm = ({ action, recipe }: RecipeFormProps) => {
 const RecipeFormFields = ({
   state,
   pending,
+  preparingPhoto,
   recipeId,
+  photoField,
 }: {
   state: RecipeFormState;
   pending: boolean;
+  /** A photo is being made smaller; saving waits for it. */
+  preparingPhoto: boolean;
   recipeId?: string;
+  photoField: ReactNode;
 }) => {
   const t = useTranslations('Recipes.form');
   const tNames = useTranslations('Recipes.languageNames');
@@ -148,6 +183,8 @@ const RecipeFormFields = ({
         multiline
         error={errorText('description')}
       />
+
+      {photoField}
 
       <div className="space-y-2">
         <Label htmlFor="language">{t('language')}</Label>
@@ -272,7 +309,7 @@ const RecipeFormFields = ({
       </RecipeFormSection>
 
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || preparingPhoto}>
           {pending ? t('saving') : saveLabel}
         </Button>
         <Button asChild variant="outline">

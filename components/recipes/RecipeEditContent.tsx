@@ -35,6 +35,7 @@ export const RecipeEditContent = async ({
       recipe={{
         id,
         values: recipeToFormValues(found.recipe, found.ingredients),
+        imagePublicId: found.recipe.imagePublicId,
       }}
     />
   );

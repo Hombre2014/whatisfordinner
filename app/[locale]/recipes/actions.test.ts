@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   requireCurrentUser: vi.fn(),
   deleteRecipe: vi.fn(),
+  discardPhoto: vi.fn(),
   setRecipeFavorite: vi.fn(),
   revalidatePath: vi.fn(),
   redirect: vi.fn(),
@@ -15,6 +16,9 @@ vi.mock('@/lib/users/require-user', () => ({
 vi.mock('@/lib/recipes/recipe-store', () => ({
   deleteRecipe: mocks.deleteRecipe,
   setRecipeFavorite: mocks.setRecipeFavorite,
+}));
+vi.mock('@/lib/recipes/recipe-photo', () => ({
+  discardPhoto: mocks.discardPhoto,
 }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock('@/i18n/navigation', () => ({ redirect: mocks.redirect }));
@@ -32,7 +36,8 @@ const formData = (fields: Record<string, string>) => {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.requireCurrentUser.mockResolvedValue({ id: 'user-1' });
-  mocks.deleteRecipe.mockResolvedValue(true);
+  mocks.deleteRecipe.mockResolvedValue({ imagePublicId: null });
+  mocks.discardPhoto.mockResolvedValue(undefined);
   mocks.setRecipeFavorite.mockResolvedValue(true);
   // Like the real one, redirect does not return.
   mocks.redirect.mockImplementation(() => {
@@ -116,6 +121,29 @@ describe('setFavoriteAction', () => {
 });
 
 describe('deleteRecipeAction', () => {
+  it('deletes the recipe photo after the recipe is gone', async () => {
+    mocks.deleteRecipe.mockResolvedValue({ imagePublicId: 'photo/id' });
+
+    await expect(deleteRecipeAction(formData({ recipeId }))).rejects.toThrow(
+      'NEXT_REDIRECT'
+    );
+
+    expect(mocks.discardPhoto).toHaveBeenCalledWith('photo/id');
+    expect(mocks.deleteRecipe.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.discardPhoto.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('deletes no photo for a recipe that was already gone', async () => {
+    mocks.deleteRecipe.mockResolvedValue(null);
+
+    await expect(deleteRecipeAction(formData({ recipeId }))).rejects.toThrow(
+      'NEXT_REDIRECT'
+    );
+
+    expect(mocks.discardPhoto).toHaveBeenCalledWith(null);
+  });
+
   it('deletes the recipe of the signed-in user and opens the library', async () => {
     await expect(
       deleteRecipeAction(formData({ recipeId, locale: 'bg' }))
@@ -140,7 +168,7 @@ describe('deleteRecipeAction', () => {
   });
 
   it('still opens the library when the recipe is already gone', async () => {
-    mocks.deleteRecipe.mockResolvedValue(false);
+    mocks.deleteRecipe.mockResolvedValue(null);
 
     await expect(deleteRecipeAction(formData({ recipeId }))).rejects.toThrow(
       'NEXT_REDIRECT'

@@ -18,6 +18,7 @@ applyTo: '**'
 - Check auth in `proxy.ts` for page gating **and again** inside every user-facing Server Action / Route Handler — never rely on the proxy alone. Webhook handlers are the exception: they have no user session and are authenticated by **signature verification** instead.
 - Authorization = ownership check on every read/write. Scope DB queries with the current user id; never accept a user id from the client.
 - Friend sharing: only accepted friends may receive shares; recipients get read access to the snapshot, edits operate on their own copy.
+- **Documented exception: recipe photos.** A photo is delivered by a plain Cloudinary `image/upload` address whose public id is a random UUID made on the server (122 random bits, never listed or guessable). The address is the access key: anyone who holds the link can see that one picture, even without access to the recipe. This was chosen on purpose (free plan, CDN delivery, no per-image server work, simple sharing with friends). The recipe, its text and its place in the library stay behind the ownership check, and the app only puts a photo address on a page the viewer may open. Do not store photos that must stay private. If that ever changes, switch the folder to authenticated delivery with signed, expiring addresses.
 
 ### Input and output
 

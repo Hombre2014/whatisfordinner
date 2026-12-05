@@ -6,6 +6,9 @@ import { EMPTY_RECIPE_FORM_STATE } from '@/lib/recipes/recipe-form-state';
 const mocks = vi.hoisted(() => ({
   requireCurrentUser: vi.fn(),
   createRecipe: vi.fn(),
+  prepareRecipePhoto: vi.fn(),
+  discardPhoto: vi.fn(),
+  discardUnsavedPhoto: vi.fn(),
   revalidatePath: vi.fn(),
   redirect: vi.fn(),
 }));
@@ -15,6 +18,11 @@ vi.mock('@/lib/users/require-user', () => ({
 }));
 vi.mock('@/lib/recipes/recipe-store', () => ({
   createRecipe: mocks.createRecipe,
+}));
+vi.mock('@/lib/recipes/recipe-photo', () => ({
+  prepareRecipePhoto: mocks.prepareRecipePhoto,
+  discardPhoto: mocks.discardPhoto,
+  discardUnsavedPhoto: mocks.discardUnsavedPhoto,
 }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock('@/i18n/navigation', () => ({ redirect: mocks.redirect }));
@@ -47,6 +55,9 @@ describe('createRecipeAction', () => {
     vi.resetAllMocks();
     mocks.requireCurrentUser.mockResolvedValue({ id: 'user-1' });
     mocks.createRecipe.mockResolvedValue('recipe-1');
+    mocks.prepareRecipePhoto.mockResolvedValue({ ok: true, image: null });
+    mocks.discardPhoto.mockResolvedValue(undefined);
+    mocks.discardUnsavedPhoto.mockResolvedValue(undefined);
     // Like the real one, redirect does not return.
     mocks.redirect.mockImplementation(() => {
       throw new Error('NEXT_REDIRECT');
@@ -60,7 +71,8 @@ describe('createRecipeAction', () => {
 
     expect(mocks.createRecipe).toHaveBeenCalledWith(
       'user-1',
-      makeRecipeInput({ steps: ['Chop.', 'Simmer.'] })
+      makeRecipeInput({ steps: ['Chop.', 'Simmer.'] }),
+      undefined
     );
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/bg/recipes');
     expect(mocks.redirect).toHaveBeenCalledWith({
@@ -92,7 +104,8 @@ describe('createRecipeAction', () => {
         diets: ['VeganDiet', 'KosherDiet'],
         calories: 250,
         sourceUrl: 'https://example.com/soup',
-      })
+      }),
+      undefined
     );
   });
 
@@ -167,6 +180,77 @@ describe('createRecipeAction', () => {
     expect(mocks.redirect).not.toHaveBeenCalled();
     expect(log).not.toHaveBeenCalled();
     log.mockRestore();
+  });
+
+  describe('photo', () => {
+    const image = {
+      publicId: 'whatisfordinner/recipes/abc',
+      url: 'https://x/abc',
+    };
+
+    it('saves the uploaded photo with the recipe', async () => {
+      mocks.prepareRecipePhoto.mockResolvedValue({ ok: true, image });
+      const data = formData();
+
+      await expect(
+        createRecipeAction(EMPTY_RECIPE_FORM_STATE, data)
+      ).rejects.toThrow('NEXT_REDIRECT');
+
+      expect(mocks.prepareRecipePhoto).toHaveBeenCalledWith(data);
+      expect(mocks.createRecipe).toHaveBeenCalledWith(
+        'user-1',
+        expect.anything(),
+        image
+      );
+      expect(mocks.discardPhoto).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      'imageInvalid',
+      'imageTooLarge',
+      'imageUnavailable',
+      'imageUploadFailed',
+    ] as const)(
+      'answers %s with a form error and saves nothing',
+      async error => {
+        mocks.prepareRecipePhoto.mockResolvedValue({ ok: false, error });
+
+        const state = await createRecipeAction(
+          EMPTY_RECIPE_FORM_STATE,
+          formData()
+        );
+
+        expect(state.formError).toBe(error);
+        expect(state.values.name).toBe('Tomato soup');
+        expect(state.attempt).toBe(1);
+        expect(mocks.createRecipe).not.toHaveBeenCalled();
+        expect(mocks.redirect).not.toHaveBeenCalled();
+      }
+    );
+
+    it('uploads nothing when the form has mistakes in it', async () => {
+      await createRecipeAction(EMPTY_RECIPE_FORM_STATE, formData({ name: '' }));
+
+      expect(mocks.prepareRecipePhoto).not.toHaveBeenCalled();
+    });
+
+    it('asks to delete the uploaded photo when the save threw', async () => {
+      mocks.prepareRecipePhoto.mockResolvedValue({ ok: true, image });
+      mocks.createRecipe.mockRejectedValue(new Error('connection lost'));
+
+      const state = await createRecipeAction(
+        EMPTY_RECIPE_FORM_STATE,
+        formData()
+      );
+
+      expect(state.formError).toBe('saveFailed');
+      // Not discardPhoto: a thrown save may still have been committed.
+      expect(mocks.discardUnsavedPhoto).toHaveBeenCalledWith(
+        'user-1',
+        image.publicId
+      );
+      expect(mocks.discardPhoto).not.toHaveBeenCalled();
+    });
   });
 
   it('does nothing for a visitor', async () => {

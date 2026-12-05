@@ -95,6 +95,12 @@ export const recipes = pgTable(
      * `data.recipeCuisine` for the library filter; compared without regard to
      * case until cuisines get a controlled vocabulary (see the roadmap).
      */
+    /**
+     * The Cloudinary public id of the recipe's photo, or null. The address is
+     * made from it (`lib/images/cloudinary-url.ts`); the same address is also
+     * in `data.image` for other tools that read the JSON-LD.
+     */
+    imagePublicId: text('image_public_id'),
     cuisine: text(),
     /** The diets the recipe is suitable for; a copy of `data.suitableForDiet`. */
     diets: text().array().$type<Diet[]>().notNull().default([]),

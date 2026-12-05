@@ -1,6 +1,6 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/__tests__/render-with-intl';
 import {
   EMPTY_RECIPE_FORM_STATE,
@@ -8,6 +8,13 @@ import {
 } from '@/lib/recipes/recipe-form-state';
 import { EMPTY_RECIPE_FORM_VALUES } from '@/lib/recipes/recipe-input';
 import { RecipeForm } from './RecipeForm';
+
+// A browser-only step; the form test only needs "a small copy comes back".
+vi.mock('@/lib/images/shrink-image', () => ({
+  shrinkImage: vi.fn(
+    async () => new File(['small'], 'photo.jpg', { type: 'image/jpeg' })
+  ),
+}));
 
 const failed = (changes: Partial<RecipeFormState>): RecipeFormState => ({
   ...EMPTY_RECIPE_FORM_STATE,
@@ -192,6 +199,7 @@ describe('RecipeForm', () => {
   describe('editing a recipe', () => {
     const recipe = {
       id: 'r-1',
+      imagePublicId: null,
       values: {
         ...EMPTY_RECIPE_FORM_VALUES,
         name: 'Tomato soup',
@@ -409,6 +417,166 @@ describe('RecipeForm', () => {
       expect(
         screen.getByText('Източник', { selector: 'summary' })
       ).toBeInTheDocument();
+    });
+  });
+
+  describe('photo', () => {
+    const bigPhoto = new File(['huge original'], 'IMG_0001.jpg', {
+      type: 'image/jpeg',
+    });
+
+    beforeEach(() => {
+      URL.createObjectURL = vi.fn(() => 'blob:preview');
+      URL.revokeObjectURL = vi.fn();
+    });
+
+    /** What the action received in its form data. */
+    const submitted = (action: ReturnType<typeof vi.fn>, call = 0) =>
+      action.mock.calls[call][1] as FormData;
+
+    const fillAndSave = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.type(screen.getByLabelText('Name'), 'Soup');
+      await user.click(screen.getByRole('button', { name: 'Save recipe' }));
+    };
+
+    it('sends the small copy of the photo, not the original', async () => {
+      const user = userEvent.setup();
+      const action = vi.fn(async () => failed({}));
+      renderWithIntl(<RecipeForm action={action} />);
+
+      await user.upload(screen.getByLabelText('Choose photo'), bigPhoto);
+      await screen.findByRole('img', { name: 'The photo you chose' });
+      await fillAndSave(user);
+
+      await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+      const image = submitted(action).get('image') as File;
+      expect(image.name).toBe('photo.jpg');
+      expect(await image.text()).toBe('small');
+    });
+
+    it('sends no photo when none was chosen', async () => {
+      const user = userEvent.setup();
+      const action = vi.fn(async () => failed({}));
+      renderWithIntl(<RecipeForm action={action} />);
+
+      await fillAndSave(user);
+
+      await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+      expect(submitted(action).has('image')).toBe(false);
+      expect(submitted(action).has('removeImage')).toBe(false);
+    });
+
+    it('keeps the chosen photo after a submit with mistakes in it', async () => {
+      const user = userEvent.setup();
+      const action = vi
+        .fn()
+        .mockResolvedValueOnce(
+          failed({
+            errors: { name: 'required' },
+            values: EMPTY_RECIPE_FORM_VALUES,
+          })
+        )
+        .mockResolvedValue(failed({}));
+      renderWithIntl(<RecipeForm action={action} />);
+
+      await user.upload(screen.getByLabelText('Choose photo'), bigPhoto);
+      await screen.findByRole('img', { name: 'The photo you chose' });
+      await user.click(screen.getByRole('button', { name: 'Save recipe' }));
+      await screen.findByText('Please fill in this field.');
+
+      // The fields were rebuilt (a file input cannot be filled in again), but
+      // the photo is still there and is sent again.
+      expect(
+        screen.getByRole('img', { name: 'The photo you chose' })
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Save recipe' }));
+      await waitFor(() => expect(action).toHaveBeenCalledTimes(2));
+      expect(await (submitted(action, 1).get('image') as File).text()).toBe(
+        'small'
+      );
+    });
+
+    it('shows the problem with a photo the server refused', async () => {
+      const user = userEvent.setup();
+      const action = vi.fn(async () => failed({ formError: 'imageTooLarge' }));
+      renderWithIntl(<RecipeForm action={action} />);
+
+      await fillAndSave(user);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'The photo is too large.'
+      );
+    });
+
+    it.each([
+      ['imageInvalid', 'The photo must be a JPEG, PNG or WebP picture.'],
+      ['imageUnavailable', 'Photos are not available right now'],
+      ['imageUploadFailed', 'The photo could not be uploaded'],
+    ] as const)('words the photo error %s', async (formError, text) => {
+      const user = userEvent.setup();
+      renderWithIntl(
+        <RecipeForm action={vi.fn(async () => failed({ formError }))} />
+      );
+
+      await fillAndSave(user);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    });
+
+    it('waits for a photo that is still being made smaller', async () => {
+      const user = userEvent.setup();
+      const { shrinkImage } = await import('@/lib/images/shrink-image');
+      let finish: (file: File) => void = () => undefined;
+      vi.mocked(shrinkImage).mockImplementationOnce(
+        () =>
+          new Promise<File>(resolve => {
+            finish = resolve;
+          })
+      );
+      renderWithIntl(<RecipeForm action={vi.fn()} />);
+
+      await user.upload(screen.getByLabelText('Choose photo'), bigPhoto);
+
+      expect(
+        screen.getByRole('button', { name: 'Save recipe' })
+      ).toBeDisabled();
+      finish(new File(['small'], 'photo.jpg', { type: 'image/jpeg' }));
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Save recipe' })
+        ).toBeEnabled()
+      );
+    });
+
+    it('shows the current photo of a recipe and can ask to remove it', async () => {
+      const user = userEvent.setup();
+      const action = vi.fn(async () => failed({}));
+      renderWithIntl(
+        <RecipeForm
+          action={action}
+          recipe={{
+            id: 'r-1',
+            imagePublicId: 'folder/abc',
+            values: { ...EMPTY_RECIPE_FORM_VALUES, name: 'Tomato soup' },
+          }}
+        />
+      );
+
+      expect(screen.getByRole('img', { name: 'Tomato soup' })).toHaveAttribute(
+        'src',
+        'folder/abc'
+      );
+      await user.click(screen.getByRole('button', { name: 'Delete photo' }));
+      await user.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'Delete photo',
+        })
+      );
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+      await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+      expect(submitted(action).get('removeImage')).toBe('1');
+      expect(submitted(action).has('image')).toBe(false);
     });
   });
 
