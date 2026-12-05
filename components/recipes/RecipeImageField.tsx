@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -65,22 +65,56 @@ export const RecipeImageField = ({
   const [busy, setBusy] = useState(false);
   const previewUrl = useObjectUrl(file);
 
-  const choose = async (picked: File | undefined, input: HTMLInputElement) => {
+  const inputRef = useRef<HTMLInputElement>(null);
+  // Numbers the selections. Only the newest one may change anything: a slow
+  // older photo must not replace a newer choice, or switch the busy state off
+  // while the newer one is still being made smaller.
+  const latest = useRef(0);
+
+  /** Forgets the selection, also in the native input (see `clear`). */
+  const resetInput = () => {
+    if (inputRef.current) inputRef.current.value = '';
+  };
+
+  const choose = async (picked: File | undefined) => {
+    const request = ++latest.current;
     setUnreadable(false);
-    if (!picked) return;
+    if (!picked) {
+      // The picker was emptied or canceled: the input shows no file, so the
+      // form must not keep one either, and work in flight is dropped.
+      setBusy(false);
+      onBusyChange(false);
+      onFileChange(null);
+      return;
+    }
     setBusy(true);
     onBusyChange(true);
     try {
-      onFileChange(await shrink(picked));
+      const small = await shrink(picked);
+      if (request !== latest.current) return;
+      onFileChange(small);
     } catch {
+      if (request !== latest.current) return;
       // An unknown format, or a file that is not a picture at all.
       onFileChange(null);
       setUnreadable(true);
-      input.value = '';
-    } finally {
-      setBusy(false);
-      onBusyChange(false);
+      resetInput();
     }
+    setBusy(false);
+    onBusyChange(false);
+  };
+
+  /**
+   * Clears the photo and drops any work in flight. The native input is reset
+   * too: it would keep the old file, and choosing that same file again would
+   * not fire `change`, so the form would send no photo.
+   */
+  const clear = () => {
+    latest.current++;
+    setBusy(false);
+    onBusyChange(false);
+    onFileChange(null);
+    resetInput();
   };
 
   const showCurrent = currentPublicId !== null && !removeCurrent && !file;
@@ -114,6 +148,7 @@ export const RecipeImageField = ({
       )}
 
       <Input
+        ref={inputRef}
         id="photo"
         type="file"
         // Sent only as a fallback; the form replaces it with the small copy.
@@ -121,9 +156,7 @@ export const RecipeImageField = ({
         accept={IMAGE_ACCEPT}
         aria-describedby="photo-hint"
         aria-invalid={unreadable ? true : undefined}
-        onChange={event =>
-          void choose(event.target.files?.[0], event.currentTarget)
-        }
+        onChange={event => void choose(event.target.files?.[0])}
       />
       {busy && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -137,11 +170,7 @@ export const RecipeImageField = ({
       )}
 
       {file && (
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => onFileChange(null)}
-        >
+        <Button type="button" variant="outline" onClick={clear}>
           {t('photoClear')}
         </Button>
       )}

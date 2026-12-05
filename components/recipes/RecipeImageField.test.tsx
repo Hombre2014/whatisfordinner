@@ -132,6 +132,133 @@ describe('RecipeImageField', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview');
   });
 
+  it('resets the native input, so the same file can be chosen again', async () => {
+    const user = userEvent.setup();
+    const onFileChange = vi.fn();
+    renderWithIntl(
+      <Harness shrink={async () => small} onFileChange={onFileChange} />
+    );
+    const input = screen.getByLabelText<HTMLInputElement>('Photo');
+    await user.upload(input, picked);
+    await user.click(
+      await screen.findByRole('button', { name: 'Clear the chosen photo' })
+    );
+
+    expect(input.files).toHaveLength(0);
+    expect(input.value).toBe('');
+
+    // The same file again: it must arrive as a new choice.
+    await user.upload(input, picked);
+    expect(
+      await screen.findByRole('img', { name: 'The photo you chose' })
+    ).toBeInTheDocument();
+    expect(onFileChange).toHaveBeenLastCalledWith(small);
+  });
+
+  describe('photos chosen one after the other', () => {
+    const first = new File(['a'], 'a.jpg', { type: 'image/jpeg' });
+    const second = new File(['b'], 'b.jpg', { type: 'image/jpeg' });
+    const smallFirst = new File(['sa'], 'small-a.jpg', { type: 'image/jpeg' });
+    const smallSecond = new File(['sb'], 'small-b.jpg', { type: 'image/jpeg' });
+
+    /** A shrink whose answers the test releases by hand, per file name. */
+    const manualShrink = () => {
+      const release: Record<string, (file: File) => void> = {};
+      const shrink = (file: File) =>
+        new Promise<File>(resolve => {
+          release[file.name] = resolve;
+        });
+      return { shrink, release };
+    };
+
+    it('keeps the newest choice when an older photo finishes later', async () => {
+      const user = userEvent.setup();
+      const { shrink, release } = manualShrink();
+      const onFileChange = vi.fn();
+      const onBusyChange = vi.fn();
+      renderWithIntl(
+        <Harness
+          shrink={shrink}
+          onFileChange={onFileChange}
+          onBusyChange={onBusyChange}
+        />
+      );
+      const input = screen.getByLabelText('Photo');
+      await user.upload(input, first);
+      await user.upload(input, second);
+
+      release[second.name](smallSecond);
+      await waitFor(() =>
+        expect(onFileChange).toHaveBeenCalledWith(smallSecond)
+      );
+      onBusyChange.mockClear();
+
+      // The old photo is late: it must neither replace the new one nor touch
+      // the busy state.
+      release[first.name](smallFirst);
+      await new Promise(resolve => setTimeout(resolve, 0));
+
+      expect(onFileChange).toHaveBeenCalledTimes(1);
+      expect(onBusyChange).not.toHaveBeenCalled();
+      expect(
+        vi.mocked(URL.createObjectURL).mock.calls.map(call => call[0])
+      ).not.toContain(smallFirst);
+    });
+
+    it('stays busy until the newest photo is ready', async () => {
+      const user = userEvent.setup();
+      const { shrink, release } = manualShrink();
+      const onBusyChange = vi.fn();
+      renderWithIntl(<Harness shrink={shrink} onBusyChange={onBusyChange} />);
+      const input = screen.getByLabelText('Photo');
+      await user.upload(input, first);
+      await user.upload(input, second);
+
+      // The older photo finishing first must not end the waiting.
+      release[first.name](smallFirst);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(onBusyChange).toHaveBeenLastCalledWith(true);
+      expect(screen.getByRole('status')).toBeInTheDocument();
+
+      release[second.name](smallSecond);
+      await waitFor(() => expect(onBusyChange).toHaveBeenLastCalledWith(false));
+      expect(
+        await screen.findByRole('img', { name: 'The photo you chose' })
+      ).toBeInTheDocument();
+      expect(
+        vi.mocked(URL.createObjectURL).mock.calls.map(call => call[0])
+      ).toEqual([smallSecond]);
+    });
+
+    it('drops the photo in flight when the selection is cleared', async () => {
+      const user = userEvent.setup();
+      const { shrink, release } = manualShrink();
+      const onFileChange = vi.fn();
+      const onBusyChange = vi.fn();
+      renderWithIntl(
+        <Harness
+          shrink={shrink}
+          onFileChange={onFileChange}
+          onBusyChange={onBusyChange}
+        />
+      );
+      const input = screen.getByLabelText<HTMLInputElement>('Photo');
+      await user.upload(input, first);
+      // A photo is chosen and then the selection is emptied (the picker was
+      // opened again and canceled).
+      await user.upload(input, []);
+      onFileChange.mockClear();
+
+      release[first.name](smallFirst);
+      await new Promise(resolve => setTimeout(resolve, 0));
+
+      expect(onFileChange).not.toHaveBeenCalled();
+      expect(onBusyChange).toHaveBeenLastCalledWith(false);
+      expect(screen.queryByRole('img')).not.toBeInTheDocument();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+  });
+
   describe('a recipe that has a photo', () => {
     it('shows it with the recipe name as the alt text', () => {
       renderWithIntl(<Harness shrink={vi.fn()} currentPublicId="folder/abc" />);
