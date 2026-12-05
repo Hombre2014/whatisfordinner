@@ -3,7 +3,7 @@ import { MAX_SERVINGS } from './recipe-input';
 /** The fewest servings the scaler allows. */
 export const MIN_SERVINGS = 1;
 /** The most servings the scaler allows (the same limit as the form). */
-export const MAX_SCALED_SERVINGS = MAX_SERVINGS;
+export { MAX_SERVINGS as MAX_SCALED_SERVINGS } from './recipe-input';
 
 /**
  * The number of servings in a stored yield such as `"4"`, `"4 servings"` or
@@ -54,7 +54,7 @@ const AMOUNT = String.raw`\d+\s+\d+/\d+|\d+\s*[${GLYPHS}]|\d+/\d+|\d{1,3}(?:,\d{
 
 /** The start of a line: an amount, or a range of two (`2-3`, `2 to 3`). */
 const LEADING_AMOUNT = new RegExp(
-  `^(\\s*)(${AMOUNT})(?:(\\s*[-–—]\\s*|\\s+(?:to|до)\\s+)(${AMOUNT}))?`,
+  String.raw`^(\s*)(${AMOUNT})(?:(\s*[-–—]\s*|\s+(?:to|до)\s+)(${AMOUNT}))?`,
   'iu'
 );
 
@@ -63,7 +63,9 @@ const readAmount = (text: string): number | null => {
   const mixed = /^(\d+)\s+(\d+)\/(\d+)$/.exec(text);
   if (mixed) return Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
 
-  const withGlyph = new RegExp(`^(\\d+)\\s*([${GLYPHS}])$`, 'u').exec(text);
+  const withGlyph = new RegExp(String.raw`^(\d+)\s*([${GLYPHS}])$`, 'u').exec(
+    text
+  );
   if (withGlyph) return Number(withGlyph[1]) + GLYPH_VALUES[withGlyph[2]];
 
   const fraction = /^(\d+)\/(\d+)$/.exec(text);
