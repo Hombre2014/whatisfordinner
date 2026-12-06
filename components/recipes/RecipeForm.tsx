@@ -53,7 +53,15 @@ export const RecipeForm = (props: RecipeFormProps) => {
   // hidden; this starts a fresh form from the recipe's current values.
   useEffect(() => () => setSession(value => value + 1), []);
 
-  return <RecipeFormSession key={session} {...props} />;
+  // The fresh values can arrive after that reset (the page is refreshed on its
+  // own schedule), and a form only reads its starting values once. So new
+  // recipe data starts a fresh form too.
+  const { recipe } = props;
+  const dataKey = recipe
+    ? JSON.stringify([recipe.id, recipe.imagePublicId, recipe.values])
+    : '';
+
+  return <RecipeFormSession key={`${session}:${dataKey}`} {...props} />;
 };
 
 const RecipeFormSession = ({ action, recipe }: RecipeFormProps) => {
