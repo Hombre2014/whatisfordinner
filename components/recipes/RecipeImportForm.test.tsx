@@ -163,6 +163,55 @@ describe('RecipeImportForm', () => {
     }
   );
 
+  it('clears the link error as soon as the user edits the field', async () => {
+    const user = userEvent.setup();
+    renderForm(
+      vi.fn().mockResolvedValue(answer({ error: 'invalidUrl', url: 'oops' }))
+    );
+    await user.click(screen.getByRole('button', { name: 'Import recipe' }));
+    const field = await screen.findByLabelText('Link to the recipe page');
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+
+    await user.type(field, 'x');
+
+    expect(field).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('clears a form error while the retry runs and shows the next answer', async () => {
+    const user = userEvent.setup();
+    let finish: (state: ImportFormState) => void = () => {};
+    const action = vi
+      .fn()
+      .mockResolvedValueOnce(answer({ error: 'noRecipe', url: 'https://a.b/' }))
+      .mockImplementationOnce(
+        () =>
+          new Promise<ImportFormState>(resolve => {
+            finish = resolve;
+          })
+      );
+    renderForm(action);
+    await user.click(screen.getByRole('button', { name: 'Import recipe' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No recipe was found on this page.'
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Import recipe' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    );
+    // The paste section does not fold shut while the retry runs.
+    expect(
+      screen.getByText(/paste the page’s html instead/i).closest('details')
+    ).toHaveAttribute('open');
+
+    finish(answer({ error: 'timeout', attempt: 2, url: 'https://a.b/' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The page took too long to answer.'
+    );
+  });
+
   it('links to the recipe the user already has', async () => {
     const user = userEvent.setup();
     renderForm(

@@ -73,17 +73,28 @@ const RecipeImportFields = ({
 }) => {
   const t = useTranslations('Recipes.import');
   const locale = useLocale();
-  const { error } = state;
+  // An error is about what was sent. Once the user edits a field or sends it
+  // again, it is out of date. A new answer remounts these fields (see the key
+  // above), so its error shows again.
+  const [edited, setEdited] = useState(false);
+  const error = edited || pending ? null : state.error;
 
   const linkError = error === 'urlRequired' || error === 'invalidUrl';
   const htmlError = error === 'tooLarge' && state.html !== '';
   // A folded section opens when it holds something or could help.
+  // Based on the answer, not on `error`, so the section does not fold shut
+  // while the user is typing in it or the next import runs.
   const pasteOpen =
-    state.html !== '' || (error !== null && PASTE_HELPS.includes(error));
+    state.html !== '' ||
+    (state.error !== null && PASTE_HELPS.includes(state.error));
 
   return (
     // Locked while importing, which can take several seconds.
-    <fieldset disabled={pending} className="min-w-0 space-y-8">
+    <fieldset
+      disabled={pending}
+      onChange={() => setEdited(true)}
+      className="min-w-0 space-y-8"
+    >
       <input type="hidden" name="locale" value={locale} />
 
       <div>
