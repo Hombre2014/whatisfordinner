@@ -232,21 +232,57 @@ describe('RecipeImportForm', () => {
 
   it('shows too-large pasted HTML next to the paste field and keeps the text', async () => {
     const user = userEvent.setup();
-    renderForm(
-      vi
-        .fn()
-        .mockResolvedValue(
-          answer({ error: 'tooLarge', html: '<html>big</html>' })
-        )
-    );
+    renderForm(vi.fn().mockResolvedValue(answer({ error: 'tooLarge' })));
+
+    await user.click(screen.getByText(/paste the page’s html instead/i));
+    await user.click(screen.getByLabelText('Page HTML'));
+    await user.paste('<html>big</html>');
+    await user.click(screen.getByRole('button', { name: 'Import recipe' }));
+
+    // The text comes from the form itself: the server does not send it back.
+    const field = await screen.findByLabelText('Page HTML');
+    await waitFor(() => expect(field).toBeInvalid());
+    expect(field).toHaveValue('<html>big</html>');
+    expect(field.closest('details')).toHaveAttribute('open');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  it('shows a too-large page from a link as a plain error, not on the paste field', async () => {
+    const user = userEvent.setup();
+    renderForm(vi.fn().mockResolvedValue(answer({ error: 'tooLarge' })));
 
     await user.click(screen.getByRole('button', { name: 'Import recipe' }));
 
-    const field = await screen.findByLabelText('Page HTML');
-    expect(field).toHaveValue('<html>big</html>');
-    expect(field).toBeInvalid();
-    expect(field.closest('details')).toHaveAttribute('open');
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByLabelText('Page HTML')).not.toBeInvalid();
+  });
+
+  it('keeps the pasted HTML after an error, and does not send it back with the next request', async () => {
+    const user = userEvent.setup();
+    const action = vi.fn().mockResolvedValue(answer({ error: 'noRecipe' }));
+    renderForm(action);
+
+    await user.click(screen.getByText(/paste the page’s html instead/i));
+    await user.click(screen.getByLabelText('Page HTML'));
+    await user.paste('<html>pasted</html>');
+    await user.click(screen.getByRole('button', { name: 'Import recipe' }));
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('button', { name: 'Import recipe' }));
+
+    expect(screen.getByLabelText('Page HTML')).toHaveValue(
+      '<html>pasted</html>'
+    );
+    expect(action).toHaveBeenCalledTimes(2);
+    // The state the server returned (the first argument of the second call)
+    // carries no copy of the page.
+    expect(JSON.stringify(action.mock.calls[1][0])).not.toContain('pasted');
+  });
+
+  it('shows the link placeholder in the page language', () => {
+    renderForm(undefined, 'bg');
+    expect(
+      screen.getByLabelText('Връзка към страницата с рецептата')
+    ).toHaveAttribute('placeholder', 'https://');
   });
 
   it('starts fresh when the page is hidden and shown again', async () => {

@@ -192,6 +192,7 @@
       "heading": "Add from a link",
       "intro": "Paste the address of a recipe page. The recipe is saved to your library and opened, so you can change anything you like.",
       "url": "Link to the recipe page",
+      "urlPlaceholder": "https://",
       "urlHint": "Works with recipe sites that describe their recipe for search engines, which most do. The photo is copied too.",
       "submit": "Import recipe",
       "importing": "Importing…",

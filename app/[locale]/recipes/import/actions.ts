@@ -41,7 +41,20 @@ export async function importRecipeAction(
   const fail = (
     error: ImportFormError,
     duplicateId: string | null = null
-  ): ImportFormState => ({ error, duplicateId, ...values, attempt });
+  ): ImportFormState => ({ error, duplicateId, url: values.url, attempt });
+
+  // A failed lookup is an answer the form can show, not an unhandled error
+  // (sign-in redirects happen above, outside this).
+  const findDuplicate = async (
+    address: string
+  ): Promise<{ id: string | null } | null> => {
+    try {
+      return { id: await findRecipeBySourceUrl(user.id, address) };
+    } catch {
+      // Never log the error: it can contain the imported address.
+      return null;
+    }
+  };
 
   const checked = checkImportForm(values);
   if (!checked.ok) return fail(checked.error);
@@ -49,11 +62,16 @@ export async function importRecipeAction(
   const locale = readFormLocale(formData);
 
   // Before any download: a page that is already in the library is not fetched.
-  const existing = await findRecipeBySourceUrl(user.id, checked.url);
-  if (existing) return fail('duplicate', existing);
+  const existing = await findDuplicate(checked.url);
+  if (existing === null) return fail('saveFailed');
+  if (existing.id) return fail('duplicate', existing.id);
 
   let html: string;
   let pageUrl: string | null = checked.url === '' ? null : checked.url;
+  // The link kept with the recipe. For a download it is the address the page
+  // was read from, after redirects, so the stored key is the one the check
+  // below uses and importing that address later is found as a duplicate.
+  let sourceUrl = checked.url;
   if (checked.mode === 'html') {
     html = checked.html;
   } else {
@@ -61,14 +79,16 @@ export async function importRecipeAction(
     if (!page.ok) return fail(page.error);
     html = page.html;
     pageUrl = page.url;
+    sourceUrl = page.url;
     // The address may have changed through redirects.
-    const moved = await findRecipeBySourceUrl(user.id, page.url);
-    if (moved) return fail('duplicate', moved);
+    const moved = await findDuplicate(page.url);
+    if (moved === null) return fail('saveFailed');
+    if (moved.id) return fail('duplicate', moved.id);
   }
 
   const read = readRecipeFromHtml(html, {
     pageUrl,
-    sourceUrl: checked.url,
+    sourceUrl,
     uiLocale: locale,
   });
   if (!read.ok) return fail(read.error);

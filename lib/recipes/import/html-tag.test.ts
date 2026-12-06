@@ -72,6 +72,24 @@ describe('readHtmlLanguage', () => {
     expect(readHtmlLanguage(html)).toBeNull();
   });
 
+  it.each([
+    [
+      'a commented-out tag first',
+      '<!-- <html lang="bg"> --><html lang="en">',
+      'en',
+    ],
+    ['only a commented-out tag', '<!-- <html lang="bg"> -->', null],
+    [
+      'a comment with the tag after it',
+      '<!--x--><!-- y --><html lang="de">',
+      'de',
+    ],
+    ['a comment that never ends', '<!-- <html lang="bg">', null],
+    ['an empty comment', '<!--><html lang="fr">', 'fr'],
+  ])('skips comments: %s', (_name, html, expected) => {
+    expect(readHtmlLanguage(html)).toBe(expected);
+  });
+
   it('is fast on a page of unfinished tags', () => {
     const started = Date.now();
     readHtmlLanguage('<html a="'.repeat(200_000));

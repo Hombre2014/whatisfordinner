@@ -46,6 +46,45 @@ describe('decodePage', () => {
     expect(decodePage(data, 'text/html')).toMatch(/Супа$/);
   });
 
+  it('reads the real charset attribute, not text inside another attribute', () => {
+    const utf8 = new TextEncoder().encode(
+      `<meta name="note" data-x='charset=windows-1251'><p>Супа</p>`
+    );
+    expect(decodePage(utf8, 'text/html')).toBe(
+      `<meta name="note" data-x='charset=windows-1251'><p>Супа</p>`
+    );
+  });
+
+  it('ignores a content attribute that is not a Content-Type declaration', () => {
+    const utf8 = new TextEncoder().encode(
+      '<meta name="x" content="charset=windows-1251"><p>Супа</p>'
+    );
+    expect(decodePage(utf8, 'text/html')).toBe(
+      '<meta name="x" content="charset=windows-1251"><p>Супа</p>'
+    );
+  });
+
+  it('skips a commented-out meta tag', () => {
+    const head = new TextEncoder().encode(
+      '<!-- <meta charset="windows-1251"> --><meta charset="utf-8">'
+    );
+    const data = new Uint8Array([...head, ...new TextEncoder().encode('Супа')]);
+    expect(decodePage(data, 'text/html')).toMatch(/Супа$/);
+  });
+
+  it('takes the first usable meta tag after others that declare nothing', () => {
+    const head = new TextEncoder().encode(
+      '<meta name="a" content="b"><meta http-equiv="refresh" content="5"><meta charset=windows-1251>'
+    );
+    const data = new Uint8Array([...head, ...SOUP_1251]);
+    expect(decodePage(data, 'text/html')).toMatch(/Супа$/);
+  });
+
+  it('gives up on a meta tag that never ends', () => {
+    const data = new TextEncoder().encode('<meta charset="windows-1251"');
+    expect(decodePage(data, 'text/html')).toBe('<meta charset="windows-1251"');
+  });
+
   it('prefers the header to the meta tag', () => {
     const head = new TextEncoder().encode('<meta charset="utf-8">');
     const data = new Uint8Array([...head, ...SOUP_1251]);

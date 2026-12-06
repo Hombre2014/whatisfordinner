@@ -6,7 +6,7 @@
  * validated) like any other outside data.
  */
 
-import { readOpeningTag } from './html-tag';
+import { createTagFinder, readOpeningTag } from './html-tag';
 
 /** Limits so a hostile page cannot make the search expensive. */
 const MAX_BLOCKS = 50;
@@ -55,9 +55,11 @@ export const extractJsonLdBlocks = (html: string): unknown[] => {
   const blocks: unknown[] = [];
   let position = 0;
 
+  // Scripts inside an HTML comment are not part of the page.
+  const nextScript = createTagFinder(html, SCRIPT_START);
+
   while (blocks.length < MAX_BLOCKS) {
-    SCRIPT_START.lastIndex = position;
-    const start = SCRIPT_START.exec(html);
+    const start = nextScript(position);
     if (!start) break;
 
     const tag = readOpeningTag(html, start.index + start[0].length);

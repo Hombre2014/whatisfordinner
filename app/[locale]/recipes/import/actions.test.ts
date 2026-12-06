@@ -155,7 +155,74 @@ describe('importRecipeAction', () => {
     it('gives back what was typed', async () => {
       const state = await run({ url: ' nonsense ', html: '' });
 
-      expect(state).toMatchObject({ url: 'nonsense', html: '' });
+      expect(state).toMatchObject({ url: 'nonsense' });
+    });
+  });
+
+  describe('the address kept with the recipe', () => {
+    it('is the address the page was read from, after redirects', async () => {
+      mocks.fetchRecipePage.mockResolvedValue({
+        ok: true,
+        html: '<html/>',
+        url: 'https://example.com/final',
+      });
+
+      await expect(run()).rejects.toThrow('NEXT_REDIRECT');
+
+      expect(mocks.readRecipeFromHtml).toHaveBeenCalledWith('<html/>', {
+        pageUrl: 'https://example.com/final',
+        sourceUrl: 'https://example.com/final',
+        uiLocale: 'en',
+      });
+    });
+
+    it('is the link that was typed when the HTML was pasted', async () => {
+      await expect(
+        run({ url: 'https://example.com/typed', html: '<html/>' })
+      ).rejects.toThrow('NEXT_REDIRECT');
+
+      expect(mocks.readRecipeFromHtml).toHaveBeenCalledWith('<html/>', {
+        pageUrl: 'https://example.com/typed',
+        sourceUrl: 'https://example.com/typed',
+        uiLocale: 'en',
+      });
+    });
+  });
+
+  describe('when the duplicate lookup fails', () => {
+    it('answers saveFailed with what was typed, before the download', async () => {
+      mocks.findRecipeBySourceUrl.mockRejectedValue(new Error('db down'));
+
+      const state = await run({ attempt: '' });
+
+      expect(state).toMatchObject({
+        error: 'saveFailed',
+        url: LINK,
+        attempt: 1,
+      });
+      expect(mocks.fetchRecipePage).not.toHaveBeenCalled();
+      expect(mocks.createRecipe).not.toHaveBeenCalled();
+    });
+
+    it('answers saveFailed when the lookup after a redirect fails', async () => {
+      mocks.fetchRecipePage.mockResolvedValue({
+        ok: true,
+        html: '<html/>',
+        url: 'https://example.com/final',
+      });
+      mocks.findRecipeBySourceUrl
+        .mockResolvedValueOnce(null)
+        .mockRejectedValueOnce(new Error('db down'));
+
+      expect(await run()).toMatchObject({ error: 'saveFailed', url: LINK });
+      expect(mocks.createRecipe).not.toHaveBeenCalled();
+    });
+
+    it('still needs a signed-in user: a sign-in redirect is not swallowed', async () => {
+      mocks.requireCurrentUser.mockRejectedValue(new Error('NEXT_REDIRECT'));
+      mocks.findRecipeBySourceUrl.mockRejectedValue(new Error('db down'));
+
+      await expect(run()).rejects.toThrow('NEXT_REDIRECT');
     });
   });
 
@@ -259,10 +326,12 @@ describe('importRecipeAction', () => {
         error: 'noRecipe',
       });
 
-      expect(await run({ html: '<p>nothing</p>' })).toMatchObject({
-        error: 'noRecipe',
-        html: '<p>nothing</p>',
-      });
+      const state = await run({ html: '<p>nothing</p>' });
+
+      expect(state).toMatchObject({ error: 'noRecipe' });
+      // The pasted page is not sent back: the form keeps it, and a second copy
+      // would travel with the next request.
+      expect(JSON.stringify(state)).not.toContain('nothing');
     });
   });
 

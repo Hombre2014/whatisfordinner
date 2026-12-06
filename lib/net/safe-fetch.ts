@@ -251,16 +251,24 @@ const requestOnce = (
           return finish({ type: 'error', error: 'badContentType' });
         }
 
-        const declared = Number(response.headers['content-length']);
-        if (Number.isFinite(declared) && declared > options.maxBytes) {
-          return finish({ type: 'error', error: 'tooLarge' });
-        }
-
         const chosen = decoderFor(response.headers['content-encoding']);
         if (chosen === undefined) {
           return finish({ type: 'error', error: 'networkError' });
         }
         decoder = chosen;
+
+        // The limit is on decoded bytes. Without an encoding the header says
+        // how many there will be, so a big body is refused before it is read;
+        // with one, `Content-Length` counts the compressed bytes, which says
+        // nothing about the decoded size, so only the running count decides.
+        const declared = Number(response.headers['content-length']);
+        if (
+          chosen === null &&
+          Number.isFinite(declared) &&
+          declared > options.maxBytes
+        ) {
+          return finish({ type: 'error', error: 'tooLarge' });
+        }
 
         const chunks: Buffer[] = [];
         let total = 0;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_PASTED_HTML_CHARS,
+  MAX_PASTED_HTML_BYTES,
   checkImportForm,
   readImportForm,
 } from './import-form';
@@ -81,10 +81,43 @@ describe('checkImportForm', () => {
 
   it('refuses pasted HTML that is too long, and accepts the longest allowed', () => {
     expect(
-      checkImportForm({ url: '', html: 'x'.repeat(MAX_PASTED_HTML_CHARS + 1) })
+      checkImportForm({ url: '', html: 'x'.repeat(MAX_PASTED_HTML_BYTES + 1) })
     ).toEqual({ ok: false, error: 'tooLarge' });
     expect(
-      checkImportForm({ url: '', html: 'x'.repeat(MAX_PASTED_HTML_CHARS) })
+      checkImportForm({ url: '', html: 'x'.repeat(MAX_PASTED_HTML_BYTES) })
     ).toMatchObject({ ok: true, mode: 'html' });
+  });
+
+  it('counts bytes, not characters: Cyrillic takes two bytes a character', () => {
+    const fits = 'я'.repeat(MAX_PASTED_HTML_BYTES / 2);
+    expect(fits.length).toBe(MAX_PASTED_HTML_BYTES / 2);
+    expect(checkImportForm({ url: '', html: fits })).toMatchObject({
+      ok: true,
+      mode: 'html',
+    });
+    expect(checkImportForm({ url: '', html: fits + 'я' })).toEqual({
+      ok: false,
+      error: 'tooLarge',
+    });
+    // Three bytes a character.
+    expect(
+      checkImportForm({
+        url: '',
+        html: '你'.repeat(Math.floor(MAX_PASTED_HTML_BYTES / 3) + 1),
+      })
+    ).toEqual({ ok: false, error: 'tooLarge' });
+  });
+
+  it('keeps the largest paste well under the 3 MB limit on the form body', () => {
+    expect(MAX_PASTED_HTML_BYTES).toBeLessThan(3 * 1024 * 1024);
+  });
+
+  it('reports a bad link before a too-large paste', () => {
+    expect(
+      checkImportForm({
+        url: 'ftp://x',
+        html: 'x'.repeat(MAX_PASTED_HTML_BYTES + 1),
+      })
+    ).toEqual({ ok: false, error: 'invalidUrl' });
   });
 });

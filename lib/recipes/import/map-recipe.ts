@@ -84,14 +84,22 @@ const firstLine = (value: unknown, max: number): string =>
 
 const SECTION_TYPES = /^(?:https?:\/\/schema\.org\/)?HowToSection$/i;
 
-/** The steps of `recipeInstructions`, which has many shapes. */
-const readSteps = (value: unknown, depth = 0): string[] => {
-  if (depth > 4) return [];
+/** How deep lists of steps may be nested (sections in sections). */
+const MAX_STEP_DEPTH = 4;
+
+/**
+ * The steps of `recipeInstructions`, which has many shapes. `null` when they
+ * are nested deeper than allowed: a recipe is refused then, rather than saved
+ * with only the steps that were reachable. Loops instead of `push(...list)`,
+ * which throws a `RangeError` on a very long list.
+ */
+const readSteps = (value: unknown, depth = 0): string[] | null => {
+  if (depth > MAX_STEP_DEPTH) return toArray(value).length === 0 ? [] : null;
   const steps: string[] = [];
 
   for (const item of toArray(value)) {
     if (typeof item === 'string') {
-      steps.push(...htmlToLines(item));
+      for (const text of htmlToLines(item)) steps.push(text);
       continue;
     }
     if (!isObject(item)) continue;
@@ -99,17 +107,21 @@ const readSteps = (value: unknown, depth = 0): string[] => {
     const nested = item.itemListElement ?? item.steps;
     if (nested !== undefined) {
       const inner = readSteps(nested, depth + 1);
+      if (inner === null) return null;
       const title = SECTION_TYPES.test(asText(item['@type']) ?? '')
         ? line(item.name, MAX_STEP_LENGTH)
         : '';
       // A section's name says what its steps are for ("For the sauce").
       if (title !== '' && inner.length > 0) inner[0] = `${title}: ${inner[0]}`;
-      steps.push(...inner);
+      for (const text of inner) steps.push(text);
       continue;
     }
     // A step's `text` is the instruction; its `name` is often only a title.
-    const own = htmlToLines(asText(item.text) ?? asText(item.name) ?? '');
-    steps.push(...own);
+    for (const text of htmlToLines(
+      asText(item.text) ?? asText(item.name) ?? ''
+    )) {
+      steps.push(text);
+    }
   }
   return steps.map(step => clip(step, MAX_STEP_LENGTH));
 };
@@ -180,26 +192,79 @@ const readKeywords = (value: unknown): string[] => {
 };
 
 const AMOUNT = /[+-]?(?:\d+[.,]?\d*|[.,]\d+)/;
+/** The unit written right after the number: "g", "mg", "kcal", "µg"... */
+const UNIT_AFTER_NUMBER = /^\s*([a-zA-Zµμ%]+)/;
 
-/** The first number in "12 g" or 250, or `null`. */
-const readAmount = (value: unknown): number | null => {
-  const text = asText(value);
-  const found = text === null ? undefined : AMOUNT.exec(text)?.[0];
-  const amount =
-    found === undefined ? Number.NaN : Number(found.replace(',', '.'));
-  return Number.isFinite(amount) && amount >= 0 && amount <= MAX_NUTRITION_VALUE
-    ? amount
-    : null;
+type NutritionUnit = 'g' | 'mg' | 'kcal';
+
+/**
+ * How many of the stored unit one of the written unit is. A bare number is
+ * taken to be in the stored unit. A unit that is not here (ounces, kilojoules
+ * of an unknown kind, percentages) is not guessed at: the fact is left out.
+ */
+const UNIT_FACTORS: Record<NutritionUnit, Record<string, number>> = {
+  g: {
+    '': 1,
+    g: 1,
+    gr: 1,
+    gram: 1,
+    grams: 1,
+    mg: 0.001,
+    milligram: 0.001,
+    milligrams: 0.001,
+    µg: 0.000001,
+    μg: 0.000001,
+    mcg: 0.000001,
+    kg: 1000,
+  },
+  mg: {
+    '': 1,
+    mg: 1,
+    milligram: 1,
+    milligrams: 1,
+    g: 1000,
+    gr: 1000,
+    gram: 1000,
+    grams: 1000,
+    µg: 0.001,
+    μg: 0.001,
+    mcg: 0.001,
+  },
+  kcal: {
+    '': 1,
+    kcal: 1,
+    cal: 1,
+    calorie: 1,
+    calories: 1,
+    kilocalorie: 1,
+    kilocalories: 1,
+    kj: 1 / 4.184,
+    kilojoule: 1 / 4.184,
+    kilojoules: 1 / 4.184,
+  },
 };
 
-/** Sodium is asked in milligrams, but some pages give grams. */
-const readSodium = (value: unknown): number | null => {
-  const amount = readAmount(value);
-  if (amount === null) return null;
-  const text = asText(value) ?? '';
-  const inGrams = /\d\s*(?:g|gr|gram|grams)\b/i.test(text) && !/mg/i.test(text);
-  const result = inGrams ? amount * 1000 : amount;
-  return result <= MAX_NUTRITION_VALUE ? result : null;
+/**
+ * The first number in "12 g" or 250, converted to `unit` (the unit it is
+ * stored in), or `null` when it is missing, out of range or in a unit that is
+ * not known. "500 mg" of protein is 0.5 g, not 500.
+ */
+const readAmount = (value: unknown, unit: NutritionUnit): number | null => {
+  const text = asText(value);
+  const found = text === null ? null : AMOUNT.exec(text);
+  if (text === null || found === null) return null;
+
+  const amount = Number(found[0].replace(',', '.'));
+  const written = UNIT_AFTER_NUMBER.exec(
+    text.slice(found.index + found[0].length)
+  )?.[1];
+  const factor = UNIT_FACTORS[unit][(written ?? '').toLowerCase()];
+  if (factor === undefined) return null;
+
+  const result = Math.round(amount * factor * 100) / 100;
+  return Number.isFinite(result) && result >= 0 && result <= MAX_NUTRITION_VALUE
+    ? result
+    : null;
 };
 
 const NUTRITION_NULL = {
@@ -216,14 +281,14 @@ const NUTRITION_NULL = {
 const readNutrition = (value: unknown) => {
   if (!isObject(value)) return NUTRITION_NULL;
   return {
-    calories: readAmount(value.calories),
-    protein: readAmount(value.proteinContent),
-    carbohydrates: readAmount(value.carbohydrateContent),
-    fat: readAmount(value.fatContent),
-    saturatedFat: readAmount(value.saturatedFatContent),
-    fiber: readAmount(value.fiberContent),
-    sugar: readAmount(value.sugarContent),
-    sodium: readSodium(value.sodiumContent),
+    calories: readAmount(value.calories, 'kcal'),
+    protein: readAmount(value.proteinContent, 'g'),
+    carbohydrates: readAmount(value.carbohydrateContent, 'g'),
+    fat: readAmount(value.fatContent, 'g'),
+    saturatedFat: readAmount(value.saturatedFatContent, 'g'),
+    fiber: readAmount(value.fiberContent, 'g'),
+    sugar: readAmount(value.sugarContent, 'g'),
+    sodium: readAmount(value.sodiumContent, 'mg'),
   };
 };
 
@@ -291,6 +356,9 @@ export const mapRecipe = (node: Json, context: MapContext): MappedRecipe => {
   const total = parseDuration(node.totalTime);
   const onlyTotal = prep === null && cook === null;
 
+  const steps = readSteps(node.recipeInstructions);
+  if (steps === null) return { ok: false, error: 'invalidRecipe' };
+
   const parsed = recipeInputSchema.safeParse({
     name: firstLine(node.name, MAX_NAME_LENGTH),
     language: readLanguage(node, context),
@@ -305,7 +373,7 @@ export const mapRecipe = (node: Json, context: MapContext): MappedRecipe => {
     ingredients: toArray(node.recipeIngredient ?? node.ingredients)
       .map(item => line(item, MAX_INGREDIENT_LENGTH))
       .filter(text => text !== ''),
-    steps: readSteps(node.recipeInstructions),
+    steps,
     prepMinutes: prep,
     cookMinutes: onlyTotal ? total : cook,
     servings: readServings(node.recipeYield),

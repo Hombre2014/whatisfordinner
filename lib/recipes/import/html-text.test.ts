@@ -21,6 +21,28 @@ describe('decodeEntities', () => {
     expect(decodeEntities(input)).toBe(expected);
   });
 
+  it.each([
+    ['&Eacute;clair', 'Éclair'],
+    ['&eacute;clair', 'éclair'],
+    ['&Ouml;l &ouml;l', 'Öl öl'],
+    ['&LT;b&GT;', '<b>'],
+    ['&QUOT;x&QUOT;', '"x"'],
+  ])('keeps the case of the entity name: %j', (input, expected) => {
+    expect(decodeEntities(input)).toBe(expected);
+  });
+
+  it.each([
+    '&constructor;',
+    '&toString;',
+    '&hasOwnProperty;',
+    '&valueOf;',
+    '&__proto__;',
+    '&Amp;',
+    '&EACUTE;',
+  ])('leaves %s as it is: it is not an entity', input => {
+    expect(decodeEntities(input)).toBe(input);
+  });
+
   it('decodes once, so a double-escaped entity stays an entity', () => {
     expect(decodeEntities('&amp;amp;')).toBe('&amp;');
   });
@@ -124,6 +146,34 @@ describe('htmlToLines', () => {
     const started = Date.now();
     htmlToLines((open + close).repeat(300_000));
     htmlToLines(open.repeat(300_000) + close);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  it.each([
+    ['Mix <span title="a > b">well</span>.', 'Mix well.'],
+    ["Mix <span title='a > b'>well</span>.", 'Mix well.'],
+    ['Mix <a href="x?a=1&b=2>3" class="c">well</a>.', 'Mix well.'],
+    ['Mix <span data-x=">">well</span>.', 'Mix well.'],
+  ])('finds the end of a tag outside quoted values: %j', (input, expected) => {
+    expect(htmlToLines(input)).toEqual([expected]);
+  });
+
+  it('keeps comparison text next to a tag with a quoted >', () => {
+    expect(htmlToLines('<b title="a > b">Use < 1 tsp</b> and > 2')).toEqual([
+      'Use < 1 tsp and > 2',
+    ]);
+  });
+
+  it('keeps the rest as text when a quote never closes', () => {
+    expect(htmlToLines('a <b title="oops>text')).toEqual([
+      'a <b title="oops>text',
+    ]);
+  });
+
+  it('stays fast on many tags with unfinished quotes', () => {
+    const started = Date.now();
+    htmlToLines('<b a="'.repeat(200_000));
+    htmlToLines("<b a='x' b=\"".repeat(100_000));
     expect(Date.now() - started).toBeLessThan(1000);
   });
 

@@ -342,6 +342,49 @@ describe('mapRecipe: steps', () => {
     ).toEqual(['Go.']);
   });
 
+  const nest = (inner: unknown, levels: number) => {
+    let value = inner;
+    for (let level = 0; level < levels; level++) {
+      value = [{ '@type': 'HowToSection', name: 'S', itemListElement: value }];
+    }
+    return value;
+  };
+  const refused = (instructions: unknown) =>
+    mapRecipe({ ...FULL, recipeInstructions: instructions }, context);
+
+  it('reads nesting up to the limit', () => {
+    expect(steps(nest(['Bake.'], 4))).toEqual(['S: S: S: S: Bake.']);
+  });
+
+  it('refuses a recipe whose deeper steps would be dropped', () => {
+    // "Prepare." is shallow and "Bake." is too deep: saving only "Prepare."
+    // would be a recipe with half of its steps.
+    expect(refused(['Prepare.', ...(nest(['Bake.'], 5) as unknown[])])).toEqual(
+      { ok: false, error: 'invalidRecipe' }
+    );
+  });
+
+  it.each([
+    ['one text with many lines', 'a\n'.repeat(250_000)],
+    ['a list of many texts', Array.from({ length: 250_000 }, () => 'a')],
+    [
+      'one step with many lines',
+      [{ '@type': 'HowToStep', text: 'a\n'.repeat(250_000) }],
+    ],
+    [
+      'a section with many steps',
+      [
+        {
+          '@type': 'HowToSection',
+          name: 'S',
+          itemListElement: [{ text: 'a\n'.repeat(250_000) }],
+        },
+      ],
+    ],
+  ])('refuses %s with invalidRecipe instead of throwing', (_name, value) => {
+    expect(refused(value)).toEqual({ ok: false, error: 'invalidRecipe' });
+  });
+
   it('stops at very deep nesting', () => {
     let deep: unknown = ['Deep.'];
     for (let level = 0; level < 10; level++) deep = [{ itemListElement: deep }];
@@ -470,6 +513,50 @@ describe('mapRecipe: nutrition', () => {
     expect(nutrition({ sodiumContent: '1200 mg' }).sodium).toBe(1200);
     expect(nutrition({ sodiumContent: '800' }).sodium).toBe(800);
   });
+
+  it.each([
+    ['proteinContent', '500 mg', 'protein', 0.5],
+    ['proteinContent', '500mg', 'protein', 0.5],
+    ['fatContent', '2 kg', 'fat', 2000],
+    ['sugarContent', '3000 µg', 'sugar', 0],
+    ['fiberContent', '12 grams', 'fiber', 12],
+    ['carbohydrateContent', '12g', 'carbohydrates', 12],
+    ['carbohydrateContent', '12', 'carbohydrates', 12],
+    ['saturatedFatContent', '1,5 G', 'saturatedFat', 1.5],
+    ['calories', '250 kcal', 'calories', 250],
+    ['calories', '250 calories', 'calories', 250],
+    ['calories', '250 Cal', 'calories', 250],
+    ['calories', '1046 kJ', 'calories', 250],
+    ['calories', 250, 'calories', 250],
+    ['sodiumContent', '500 mg', 'sodium', 500],
+    ['sodiumContent', '1.2 g', 'sodium', 1200],
+    ['sodiumContent', '2000 µg', 'sodium', 2],
+  ])(
+    'converts %s "%s" into the stored unit',
+    (property, written, field, expected) => {
+      expect(nutrition({ [property]: written })[field as 'calories']).toBe(
+        expected
+      );
+    }
+  );
+
+  it.each([
+    ['proteinContent', '5 oz', 'protein'],
+    ['proteinContent', '5 %', 'protein'],
+    ['proteinContent', '5 per serving', 'protein'],
+    ['fatContent', '2 tablespoons', 'fat'],
+    ['calories', '100 g', 'calories'],
+    ['calories', '5 %', 'calories'],
+    ['sodiumContent', '3 oz', 'sodium'],
+    ['sodiumContent', '3 kg', 'sodium'],
+  ])(
+    'leaves out %s "%s": the unit is not known',
+    (property, written, field) => {
+      expect(
+        nutrition({ [property]: written })[field as 'calories']
+      ).toBeNull();
+    }
+  );
 
   it('drops an impossible sodium amount', () => {
     expect(nutrition({ sodiumContent: '900 g' }).sodium).toBeNull();

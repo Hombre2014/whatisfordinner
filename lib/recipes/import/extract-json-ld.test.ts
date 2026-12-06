@@ -91,6 +91,39 @@ describe('extractJsonLdBlocks', () => {
     expect(Date.now() - started).toBeLessThan(1000);
   });
 
+  it('skips scripts inside an HTML comment', () => {
+    const html =
+      `<!-- ${script('{"old":true}')} -->` +
+      script('{"current":true}') +
+      `<!--${script('{"gone":true}')}-->`;
+
+    expect(extractJsonLdBlocks(html)).toEqual([{ current: true }]);
+  });
+
+  it('keeps comment wrappers inside a script, and reads on after a comment', () => {
+    const html = `<!-- note -->${script('<!-- {"a":1} -->')}<!-- x -->${script('{"b":2}')}`;
+    expect(extractJsonLdBlocks(html)).toEqual([{ a: 1 }, { b: 2 }]);
+  });
+
+  it('treats `<!-->` and `<!--->` as empty comments', () => {
+    const html = `<!-->${script('{"a":1}')}<!--->${script('{"b":2}')}`;
+    expect(extractJsonLdBlocks(html)).toEqual([{ a: 1 }, { b: 2 }]);
+  });
+
+  it('reads nothing after a comment that never ends', () => {
+    expect(
+      extractJsonLdBlocks(`${script('{"a":1}')}<!-- ${script('{"b":2}')}`)
+    ).toEqual([{ a: 1 }]);
+  });
+
+  it('is fast with many comments and many scripts', () => {
+    const started = Date.now();
+    extractJsonLdBlocks('<!-- a -->'.repeat(200_000) + script('{"a":1}'));
+    extractJsonLdBlocks('<script>x</script>'.repeat(100_000));
+    extractJsonLdBlocks('<!-- '.repeat(200_000));
+    expect(Date.now() - started).toBeLessThan(1500);
+  });
+
   it('skips a block that is not JSON and keeps the others', () => {
     const html = script('{oops') + script('{"ok":true}');
     expect(extractJsonLdBlocks(html)).toEqual([{ ok: true }]);

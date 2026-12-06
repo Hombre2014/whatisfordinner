@@ -50,6 +50,10 @@ const RecipeImportFormSession = ({ action }: RecipeImportFormProps) => {
     action,
     EMPTY_IMPORT_FORM_STATE
   );
+  // Kept here, outside the fields that are rebuilt after every submit, and not
+  // sent back by the server: a pasted page is large, and the form state travels
+  // with the next request, so a second copy could push it past the body limit.
+  const [html, setHtml] = useState('');
 
   return (
     <form
@@ -59,7 +63,13 @@ const RecipeImportFormSession = ({ action }: RecipeImportFormProps) => {
       className="mx-auto max-w-3xl px-4 py-10 sm:px-6"
     >
       {/* Remounted on every submit, so the fields are filled in again. */}
-      <RecipeImportFields key={state.attempt} state={state} pending={pending} />
+      <RecipeImportFields
+        key={state.attempt}
+        state={state}
+        pending={pending}
+        html={html}
+        onHtmlChange={setHtml}
+      />
     </form>
   );
 };
@@ -67,9 +77,13 @@ const RecipeImportFormSession = ({ action }: RecipeImportFormProps) => {
 const RecipeImportFields = ({
   state,
   pending,
+  html,
+  onHtmlChange,
 }: {
   state: ImportFormState;
   pending: boolean;
+  html: string;
+  onHtmlChange: (html: string) => void;
 }) => {
   const t = useTranslations('Recipes.import');
   const locale = useLocale();
@@ -80,13 +94,13 @@ const RecipeImportFields = ({
   const error = edited || pending ? null : state.error;
 
   const linkError = error === 'urlRequired' || error === 'invalidUrl';
-  const htmlError = error === 'tooLarge' && state.html !== '';
+  // With pasted HTML the page is not downloaded, so `tooLarge` is about it.
+  const htmlError = error === 'tooLarge' && html.trim() !== '';
   // A folded section opens when it holds something or could help.
   // Based on the answer, not on `error`, so the section does not fold shut
   // while the user is typing in it or the next import runs.
   const pasteOpen =
-    state.html !== '' ||
-    (state.error !== null && PASTE_HELPS.includes(state.error));
+    html !== '' || (state.error !== null && PASTE_HELPS.includes(state.error));
 
   return (
     // Locked while importing, which can take several seconds.
@@ -129,7 +143,7 @@ const RecipeImportFields = ({
           type="url"
           inputMode="url"
           autoComplete="off"
-          placeholder="https://"
+          placeholder={t('urlPlaceholder')}
           defaultValue={state.url}
           aria-invalid={linkError ? true : undefined}
           aria-describedby={linkError ? 'url-error url-hint' : 'url-hint'}
@@ -157,7 +171,8 @@ const RecipeImportFields = ({
             rows={8}
             autoComplete="off"
             spellCheck={false}
-            defaultValue={state.html}
+            value={html}
+            onChange={event => onHtmlChange(event.target.value)}
             aria-invalid={htmlError ? true : undefined}
             aria-describedby={htmlError ? 'html-error' : undefined}
           />

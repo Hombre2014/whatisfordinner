@@ -4,11 +4,17 @@
  * so they do not show up as letters either.
  */
 
+import { readOpeningTag } from './html-tag';
+
 const NAMED_ENTITIES: Record<string, string> = {
   amp: '&',
+  AMP: '&',
   lt: '<',
+  LT: '<',
   gt: '>',
+  GT: '>',
   quot: '"',
+  QUOT: '"',
   apos: "'",
   nbsp: ' ',
   ndash: '–',
@@ -24,22 +30,37 @@ const NAMED_ENTITIES: Record<string, string> = {
   rdquo: '”',
   times: '×',
   eacute: 'é',
+  Eacute: 'É',
   egrave: 'è',
+  Egrave: 'È',
   agrave: 'à',
+  Agrave: 'À',
   ccedil: 'ç',
+  Ccedil: 'Ç',
   ntilde: 'ñ',
+  Ntilde: 'Ñ',
   ouml: 'ö',
+  Ouml: 'Ö',
   uuml: 'ü',
+  Uuml: 'Ü',
   auml: 'ä',
+  Auml: 'Ä',
 };
+
+/**
+ * HTML entity names are case-sensitive (`&eacute;` is é, `&Eacute;` is É), and
+ * only the names listed here count: an inherited property such as
+ * `constructor` is not an entity.
+ */
+const namedEntity = (name: string): string | undefined =>
+  Object.hasOwn(NAMED_ENTITIES, name) ? NAMED_ENTITIES[name] : undefined;
 
 /** Replaces `&amp;`, `&#39;` and `&#x27;` style entities by their characters. */
 export const decodeEntities = (text: string): string =>
   text.replace(
     /&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z][a-z0-9]{1,10}));/gi,
     (match, decimal?: string, hex?: string, name?: string) => {
-      if (name !== undefined)
-        return NAMED_ENTITIES[name.toLowerCase()] ?? match;
+      if (name !== undefined) return namedEntity(name) ?? match;
       const code = decimal !== undefined ? Number(decimal) : parseInt(hex!, 16);
       // Control characters and anything past Unicode are not text.
       return code >= 32 &&
@@ -74,9 +95,12 @@ const stripTags = (value: string): string => {
       from = open + 1;
       continue;
     }
-    const close = value.indexOf('>', open + 1);
-    // No `>` left means no later tag can end either: the rest is text.
-    if (close === -1) break;
+    // The end of the tag is the first `>` outside a quoted attribute value:
+    // in `<b title="a > b">` the quoted `>` belongs to the value.
+    const tag = readOpeningTag(value, open + 1, false);
+    // No end means no later tag can end either: the rest is text.
+    if (!tag) break;
+    const close = tag.end;
 
     result += value.slice(copied, open);
     if (LINE_BREAK_TAG.test(value.slice(open + 1, close).trim())) {

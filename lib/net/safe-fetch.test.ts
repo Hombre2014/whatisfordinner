@@ -2,13 +2,37 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   parseFetchUrl,
   safeFetch,
   type SafeFetchDeps,
   type SafeFetchOptions,
 } from './safe-fetch';
+
+/**
+ * The test server below listens on 127.0.0.1 only, on a free port, and the
+ * names used in these tests are resolved by a fake resolver, so nothing leaves
+ * this machine and no DNS server is asked. That is deliberate: a mocked
+ * transport could not show what `safeFetch` is for (a gzip bomb that is cut
+ * off, a body that never ends being closed, a socket pinned to a checked
+ * address). The one test that uses the real rules and the default resolver
+ * mocks `node:dns` instead.
+ */
+const dns = vi.hoisted(() => ({ lookup: vi.fn() }));
+vi.mock('node:dns', async importOriginal => {
+  const actual = await importOriginal<typeof import('node:dns')>();
+  return { ...actual, default: actual, lookup: dns.lookup };
+});
 
 const HTML: SafeFetchOptions = {
   maxBytes: 100_000,
@@ -136,15 +160,64 @@ describe('safeFetch: addresses that are refused before any request', () => {
 
     expect(result).toMatchObject({ ok: false, error: 'blockedAddress' });
   });
+});
 
-  it('blocks a host name that resolves to this machine', async () => {
-    // The real resolver and the real rules: `localhost` is 127.0.0.1 or ::1.
-    const result = await safeFetch('http://localhost/', HTML);
-
-    expect(result).toMatchObject({ ok: false });
-    expect(['blockedAddress', 'dnsFailed']).toContain(
-      (result as { error: string }).error
+describe('safeFetch: the real rules with a mocked resolver', () => {
+  /** What the (mocked) system resolver answers for any host name. */
+  const resolvesTo = (...addresses: string[]) =>
+    dns.lookup.mockImplementation(
+      (
+        _host: string,
+        _options: unknown,
+        callback: (
+          error: Error | null,
+          answers: { address: string; family: number }[]
+        ) => void
+      ) =>
+        callback(
+          null,
+          addresses.map(address => ({
+            address,
+            family: address.includes(':') ? 6 : 4,
+          }))
+        )
     );
+
+  beforeEach(() => {
+    dns.lookup.mockReset();
+  });
+
+  it.each([
+    ['loopback', ['127.0.0.1']],
+    ['IPv6 loopback', ['::1']],
+    ['the cloud metadata address', ['169.254.169.254']],
+    ['a private address', ['10.0.0.5']],
+    ['one private answer among public ones', ['93.184.216.34', '10.0.0.5']],
+    ['an IPv4 address hidden in IPv6', ['::ffff:127.0.0.1']],
+    ['no answer at all', []],
+  ])('blocks a host name that resolves to %s', async (_name, addresses) => {
+    resolvesTo(...addresses);
+
+    const result = await safeFetch('http://recipes.example/', HTML);
+
+    expect(result).toMatchObject({ ok: false, error: 'blockedAddress' });
+    expect(dns.lookup).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a host name that does not resolve', async () => {
+    dns.lookup.mockImplementation(
+      (
+        _host: string,
+        _options: unknown,
+        callback: (error: Error & { code: string }) => void
+      ) =>
+        callback(Object.assign(new Error('not found'), { code: 'ENOTFOUND' }))
+    );
+
+    expect(await safeFetch('http://nowhere.example/', HTML)).toMatchObject({
+      ok: false,
+      error: 'dnsFailed',
+    });
   });
 });
 
@@ -637,6 +710,46 @@ describe('safeFetch: compressed answers', () => {
     );
 
     expect(result).toMatchObject({ ok: false, error: 'tooLarge' });
+  });
+
+  it('applies the size limit to decoded bytes, not to the Content-Length of a compressed body', async () => {
+    // 11 bytes once decoded, but 31 bytes on the wire (the gzip overhead).
+    const compressed = gzipSync('hello world');
+    expect(compressed.length).toBeGreaterThan(11);
+    handler = (_request, response) => {
+      response.writeHead(200, {
+        'Content-Type': 'text/html',
+        'Content-Encoding': 'gzip',
+        'Content-Length': String(compressed.length),
+      });
+      response.end(compressed);
+    };
+
+    const result = await safeFetch(
+      url('/'),
+      { ...HTML, maxBytes: 11 },
+      testDeps()
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok)
+      expect(new TextDecoder().decode(result.body)).toBe('hello world');
+  });
+
+  it('still refuses a compressed body that is one byte over once decoded', async () => {
+    const compressed = gzipSync('hello world!');
+    handler = (_request, response) => {
+      response.writeHead(200, {
+        'Content-Type': 'text/html',
+        'Content-Encoding': 'gzip',
+        'Content-Length': String(compressed.length),
+      });
+      response.end(compressed);
+    };
+
+    expect(
+      await safeFetch(url('/'), { ...HTML, maxBytes: 11 }, testDeps())
+    ).toMatchObject({ ok: false, error: 'tooLarge' });
   });
 
   it('refuses an encoding it does not know', async () => {
