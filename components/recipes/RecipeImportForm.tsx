@@ -54,6 +54,9 @@ const RecipeImportFormSession = ({ action }: RecipeImportFormProps) => {
   // sent back by the server: a pasted page is large, and the form state travels
   // with the next request, so a second copy could push it past the body limit.
   const [html, setHtml] = useState('');
+  // Whether the paste section is open, kept for the same reason. It follows the
+  // user (and the browser's own toggle), so clearing the text does not fold it.
+  const [pasteOpened, setPasteOpened] = useState(false);
 
   return (
     <form
@@ -69,6 +72,8 @@ const RecipeImportFormSession = ({ action }: RecipeImportFormProps) => {
         pending={pending}
         html={html}
         onHtmlChange={setHtml}
+        pasteOpened={pasteOpened}
+        onPasteOpenedChange={setPasteOpened}
       />
     </form>
   );
@@ -79,11 +84,15 @@ const RecipeImportFields = ({
   pending,
   html,
   onHtmlChange,
+  pasteOpened,
+  onPasteOpenedChange,
 }: {
   state: ImportFormState;
   pending: boolean;
   html: string;
   onHtmlChange: (html: string) => void;
+  pasteOpened: boolean;
+  onPasteOpenedChange: (open: boolean) => void;
 }) => {
   const t = useTranslations('Recipes.import');
   const locale = useLocale();
@@ -96,11 +105,14 @@ const RecipeImportFields = ({
   const linkError = error === 'urlRequired' || error === 'invalidUrl';
   // With pasted HTML the page is not downloaded, so `tooLarge` is about it.
   const htmlError = error === 'tooLarge' && html.trim() !== '';
-  // A folded section opens when it holds something or could help.
-  // Based on the answer, not on `error`, so the section does not fold shut
-  // while the user is typing in it or the next import runs.
+  // A folded section opens when the user opened it, it holds something, or an
+  // error says pasting could help. Based on the answer, not on `error`, so the
+  // section does not fold shut while the user types in it or the next import
+  // runs.
   const pasteOpen =
-    html !== '' || (state.error !== null && PASTE_HELPS.includes(state.error));
+    pasteOpened ||
+    html !== '' ||
+    (state.error !== null && PASTE_HELPS.includes(state.error));
 
   return (
     // Locked while importing, which can take several seconds.
@@ -158,7 +170,11 @@ const RecipeImportFields = ({
         )}
       </div>
 
-      <details open={pasteOpen} className="rounded-lg border p-4">
+      <details
+        open={pasteOpen}
+        onToggle={event => onPasteOpenedChange(event.currentTarget.open)}
+        className="rounded-lg border p-4"
+      >
         <summary className="cursor-pointer font-bold">
           {t('pasteSummary')}
         </summary>

@@ -91,6 +91,19 @@ const stripTags = (value: string): string => {
   for (;;) {
     const open = value.indexOf('<', from);
     if (open === -1) break;
+
+    // A closed comment goes whole, before any tag is read: what is inside it
+    // (a `>`, an odd quote) is not markup. `-->` is looked for from the third
+    // character, so `<!-->` is an empty comment. One that never closes is
+    // left as text, like a tag that never ends.
+    if (value.startsWith('<!--', open)) {
+      const end = value.indexOf('-->', open + 2);
+      if (end === -1) break;
+      result += value.slice(copied, open);
+      copied = from = end + 3;
+      continue;
+    }
+
     if (!TAG_START.test(value.charAt(open + 1))) {
       from = open + 1;
       continue;

@@ -124,6 +124,24 @@ describe('extractJsonLdBlocks', () => {
     expect(Date.now() - started).toBeLessThan(1500);
   });
 
+  it('is not hidden by a comment marker inside a quoted attribute', () => {
+    const html =
+      `<div title="<!--"></div>${script('{"a":1}')}<!-- end -->` +
+      `<p data-note='<!--'>x</p>${script('{"b":2}')}`;
+
+    expect(extractJsonLdBlocks(html)).toEqual([{ a: 1 }, { b: 2 }]);
+  });
+
+  it('ignores scripts inside a style, textarea or title', () => {
+    const html =
+      `<style>/* ${script('{"old":1}')} */</style>` +
+      `<textarea>${script('{"old":2}')}</textarea>` +
+      `<title>${script('{"old":3}')}</title>` +
+      script('{"real":true}');
+
+    expect(extractJsonLdBlocks(html)).toEqual([{ real: true }]);
+  });
+
   it('skips a block that is not JSON and keeps the others', () => {
     const html = script('{oops') + script('{"ok":true}');
     expect(extractJsonLdBlocks(html)).toEqual([{ ok: true }]);

@@ -80,6 +80,11 @@ describe('decodePage', () => {
     expect(decodePage(data, 'text/html')).toMatch(/Супа$/);
   });
 
+  it('ignores a meta tag that is only text inside a script or a quoted value', () => {
+    const page = `<script>var m = '<meta charset="windows-1251">';</script><p title='<meta charset="windows-1251">'></p><meta charset="utf-8"><p>Супа</p>`;
+    expect(decodePage(new TextEncoder().encode(page), 'text/html')).toBe(page);
+  });
+
   it('gives up on a meta tag that never ends', () => {
     const data = new TextEncoder().encode('<meta charset="windows-1251"');
     expect(decodePage(data, 'text/html')).toBe('<meta charset="windows-1251"');

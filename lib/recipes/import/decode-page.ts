@@ -4,7 +4,7 @@
  * charset is read from the header, then from the first bytes of the page.
  */
 
-import { createTagFinder, readOpeningTag } from './html-tag';
+import { findOpeningTag, readOpeningTag } from './html-tag';
 
 const CHARSET_IN_HEADER = /charset\s*=\s*["']?([\w:.-]+)/i;
 /** How far into the page a `<meta charset>` is looked for. */
@@ -28,12 +28,11 @@ const makeDecoder = (label: string | undefined): TextDecoder | null => {
  * text like `data-note="charset=x"` declares nothing.
  */
 const charsetFromMeta = (start: string): string | undefined => {
-  const nextMeta = createTagFinder(start, /<meta\b/gi);
   let position = 0;
   for (let count = 0; count < MAX_META_TAGS; count++) {
-    const meta = nextMeta(position);
+    const meta = findOpeningTag(start, 'meta', position);
     if (!meta) return undefined;
-    const tag = readOpeningTag(start, meta.index + meta[0].length);
+    const tag = readOpeningTag(start, meta.nameEnd);
     if (!tag) return undefined;
     position = tag.end;
 

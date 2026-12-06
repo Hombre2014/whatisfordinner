@@ -164,6 +164,34 @@ describe('htmlToLines', () => {
     ]);
   });
 
+  it.each([
+    ['Salt <!-- it\'s "quoted --> and pepper', 'Salt and pepper'],
+    ['Salt <!-- a > b --> and pepper', 'Salt and pepper'],
+    ['Salt <!-- a="oops --> and pepper', 'Salt and pepper'],
+    ["Salt <!-- a='oops --> and <b>pepper</b>", 'Salt and pepper'],
+    ['Salt <!-- <b>no</b> --> and pepper', 'Salt and pepper'],
+    ['Salt <!--> and pepper', 'Salt and pepper'],
+    ['Salt <!---> and pepper', 'Salt and pepper'],
+    ['Salt <!-- one --> and <!-- two --> pepper', 'Salt and pepper'],
+    ['<!-- a "quote --><b title="x > y">Salt</b>', 'Salt'],
+  ])('removes the whole comment: %j', (input, expected) => {
+    expect(htmlToLines(input)).toEqual([expected]);
+  });
+
+  it('keeps text after a comment that never closes', () => {
+    expect(htmlToLines('Salt <!-- never closed')).toEqual([
+      'Salt <!-- never closed',
+    ]);
+  });
+
+  it('stays fast on many comments', () => {
+    const started = Date.now();
+    htmlToLines('<!-- a -->'.repeat(300_000));
+    htmlToLines('<!-- '.repeat(300_000));
+    htmlToLines('<!--"-->'.repeat(300_000));
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
   it('keeps the rest as text when a quote never closes', () => {
     expect(htmlToLines('a <b title="oops>text')).toEqual([
       'a <b title="oops>text',

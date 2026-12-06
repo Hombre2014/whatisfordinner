@@ -6,14 +6,13 @@
  * validated) like any other outside data.
  */
 
-import { createTagFinder, readOpeningTag } from './html-tag';
+import { findOpeningTag, readOpeningTag } from './html-tag';
 
 /** Limits so a hostile page cannot make the search expensive. */
 const MAX_BLOCKS = 50;
 const MAX_NODES = 5000;
 const MAX_DEPTH = 8;
 
-const SCRIPT_START = /<script\b/gi;
 const SCRIPT_END = /<\/script\s*>/gi;
 /** Whether the attributes say the script holds JSON-LD. */
 const isJsonLd = (attributes: Map<string, string>): boolean =>
@@ -55,14 +54,12 @@ export const extractJsonLdBlocks = (html: string): unknown[] => {
   const blocks: unknown[] = [];
   let position = 0;
 
-  // Scripts inside an HTML comment are not part of the page.
-  const nextScript = createTagFinder(html, SCRIPT_START);
-
   while (blocks.length < MAX_BLOCKS) {
-    const start = nextScript(position);
+    // Scripts in comments, attribute values or other raw text do not count.
+    const start = findOpeningTag(html, 'script', position);
     if (!start) break;
 
-    const tag = readOpeningTag(html, start.index + start[0].length);
+    const tag = readOpeningTag(html, start.nameEnd);
     if (!tag) break;
     const tagEnd = tag.end;
     SCRIPT_END.lastIndex = tagEnd + 1;

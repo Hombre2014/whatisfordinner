@@ -70,40 +70,79 @@ export const readOpeningTag = (
   return null;
 };
 
+/** Elements whose content is text, not markup: tags inside it are not tags. */
+const RAW_TEXT_END: Record<string, RegExp> = {
+  script: /<\/script\b/gi,
+  style: /<\/style\b/gi,
+  textarea: /<\/textarea\b/gi,
+  title: /<\/title\b/gi,
+};
+const LETTER = /[a-z]/i;
+const NAME_CHAR = /[a-z0-9:-]/i;
+
 /**
- * Finds the start of an element (a global `pattern` such as `/<script\b/gi`)
- * that is not inside an HTML comment: text in `<!-- ... -->` is not part of
- * the page, so an old script or tag that was commented out must not be read.
- * Call the returned function with a growing `from`; it remembers where the
- * next match and the next comment are, so the whole search stays linear.
- * `null` when there is no more, or when a comment never ends.
+ * Finds the next opening tag called `name` (`script`, `meta`, `html`...) at or
+ * after `from`, the way a browser would see it: tags are walked in order, so
+ * text inside an HTML comment, inside a quoted attribute value (`title="<!--"`)
+ * or inside a raw-text element (`<style>`, `<textarea>`...) never counts. Gives
+ * where the tag starts and where its name ends (the place to start reading
+ * attributes from). Call again with a larger `from` for the next one; each call
+ * moves forward only, so the whole search is linear. `null` when there is no
+ * more, or when something never ends (a comment, a tag or a quote).
  */
-export const createTagFinder = (html: string, pattern: RegExp) => {
-  let match: RegExpExecArray | null | undefined;
-  let comment: number | undefined;
+export const findOpeningTag = (
+  html: string,
+  name: string,
+  from = 0
+): { index: number; nameEnd: number } | null => {
+  let position = from;
 
-  return (from: number): RegExpExecArray | null => {
-    let position = from;
-    for (;;) {
-      if (match === undefined || (match !== null && match.index < position)) {
-        pattern.lastIndex = position;
-        match = pattern.exec(html);
-      }
-      if (match === null) return null;
+  for (;;) {
+    const open = html.indexOf('<', position);
+    if (open === -1) return null;
 
-      if (comment === undefined || (comment !== -1 && comment < position)) {
-        comment = html.indexOf('<!--', position);
-      }
-      if (comment === -1 || comment > match.index) return match;
-
-      // The match is inside a comment (or the comment comes first): go past
-      // its end. `-->` is looked for from the third character, so `<!-->` and
-      // `<!--->` are the empty comments they are in a browser.
-      const end = html.indexOf('-->', comment + 2);
+    if (html.startsWith('<!--', open)) {
+      // `-->` is looked for from the third character, so `<!-->` and `<!--->`
+      // are the empty comments they are in a browser.
+      const end = html.indexOf('-->', open + 2);
       if (end === -1) return null;
       position = end + 3;
+      continue;
     }
-  };
+
+    const next = html.charAt(open + 1);
+    if (LETTER.test(next)) {
+      let nameEnd = open + 1;
+      while (nameEnd < html.length && NAME_CHAR.test(html[nameEnd])) nameEnd++;
+      const tagName = html.slice(open + 1, nameEnd).toLowerCase();
+      if (tagName === name) return { index: open, nameEnd };
+
+      // Some other tag: step over it, quotes included.
+      const tag = readOpeningTag(html, nameEnd, false);
+      if (!tag) return null;
+      position = tag.end + 1;
+
+      const rawEnd = RAW_TEXT_END[tagName];
+      if (rawEnd) {
+        rawEnd.lastIndex = position;
+        const close = rawEnd.exec(html);
+        if (!close) return null;
+        position = close.index;
+      }
+      continue;
+    }
+
+    if (next === '/' || next === '!' || next === '?') {
+      // An end tag, a doctype or an instruction: nothing to read, skip it.
+      const end = html.indexOf('>', open + 1);
+      if (end === -1) return null;
+      position = end + 1;
+      continue;
+    }
+
+    // A `<` that is only text, such as "1 < 2".
+    position = open + 1;
+  }
 };
 
 const LANGUAGE_TAG = /^[a-z]{2,3}(?:[-_][a-z0-9]+)*$/i;
@@ -115,9 +154,9 @@ const LANGUAGE_TAG = /^[a-z]{2,3}(?:[-_][a-z0-9]+)*$/i;
  * does not look like a language code.
  */
 export const readHtmlLanguage = (html: string): string | null => {
-  const start = createTagFinder(html, /<html\b/gi)(0);
+  const start = findOpeningTag(html, 'html');
   if (!start) return null;
-  const tag = readOpeningTag(html, start.index + start[0].length);
+  const tag = readOpeningTag(html, start.nameEnd);
   if (!tag) return null;
 
   const value = (

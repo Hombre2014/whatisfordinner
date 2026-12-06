@@ -247,6 +247,39 @@ describe('RecipeImportForm', () => {
     expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 
+  it('keeps the paste section open when the user clears its text', async () => {
+    const user = userEvent.setup();
+    renderForm();
+    const details = screen
+      .getByText(/paste the page’s html instead/i)
+      .closest('details');
+    expect(details).not.toHaveAttribute('open');
+
+    await user.click(screen.getByText(/paste the page’s html instead/i));
+    const field = screen.getByLabelText('Page HTML');
+    await user.type(field, 'a');
+    expect(details).toHaveAttribute('open');
+    await user.clear(field);
+
+    expect(field).toHaveValue('');
+    expect(details).toHaveAttribute('open');
+  });
+
+  it('keeps the section open after an error opened it and the user edits the link', async () => {
+    const user = userEvent.setup();
+    renderForm(vi.fn().mockResolvedValue(answer({ error: 'noRecipe' })));
+    await user.click(screen.getByRole('button', { name: 'Import recipe' }));
+    await screen.findByRole('alert');
+    const details = screen
+      .getByText(/paste the page’s html instead/i)
+      .closest('details');
+    expect(details).toHaveAttribute('open');
+
+    await user.type(screen.getByLabelText('Link to the recipe page'), 'x');
+
+    expect(details).toHaveAttribute('open');
+  });
+
   it('shows a too-large page from a link as a plain error, not on the paste field', async () => {
     const user = userEvent.setup();
     renderForm(vi.fn().mockResolvedValue(answer({ error: 'tooLarge' })));
