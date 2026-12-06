@@ -109,7 +109,8 @@
       "cuisineAny": "Any cuisine",
       "clearFilters": "Clear search and filters",
       "noMatchTitle": "No recipes match",
-      "noMatchText": "Try fewer words or clear the filters."
+      "noMatchText": "Try fewer words or clear the filters.",
+      "importRecipe": "Add from a link"
     },
     "form": {
       "metaTitle": "Add a recipe",
@@ -185,6 +186,33 @@
       "photoDeleteCancel": "Keep photo",
       "photoRemovalNote": "The photo will be removed when you save.",
       "photoRemovalUndo": "Undo"
+    },
+    "import": {
+      "metaTitle": "Add from a link",
+      "heading": "Add from a link",
+      "intro": "Paste the address of a recipe page. The recipe is saved to your library and opened, so you can change anything you like.",
+      "url": "Link to the recipe page",
+      "urlHint": "Works with recipe sites that describe their recipe for search engines, which most do. The photo is copied too.",
+      "submit": "Import recipe",
+      "importing": "Importing…",
+      "cancel": "Cancel",
+      "pasteSummary": "The link does not work? Paste the page’s HTML instead",
+      "pasteIntro": "Open the recipe page in your browser, choose “View page source”, copy everything and paste it here. The link above is then only kept as the source, and may be left empty.",
+      "html": "Page HTML",
+      "openExisting": "Open that recipe",
+      "errors": {
+        "urlRequired": "Please enter the link to a recipe page.",
+        "invalidUrl": "This is not a valid web link. It must start with http:// or https://.",
+        "duplicate": "You already have a recipe from this page.",
+        "unreachable": "The page could not be opened. Check the link, or paste the page’s HTML below.",
+        "timeout": "The page took too long to answer. Please try again, or paste the page’s HTML below.",
+        "refused": "The site did not give us the page. You can paste the page’s HTML below instead.",
+        "notHtml": "This link is not a web page.",
+        "tooLarge": "This page is too large to import.",
+        "noRecipe": "No recipe was found on this page. If it has one, paste the page’s HTML below.",
+        "invalidRecipe": "A recipe was found, but it has no name, ingredients or steps we can use.",
+        "saveFailed": "The recipe could not be saved. Please try again."
+      }
     },
     "languageNames": {
       "en": "English",

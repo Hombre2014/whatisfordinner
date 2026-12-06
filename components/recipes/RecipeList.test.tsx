@@ -59,6 +59,14 @@ describe('RecipeList', () => {
     );
   });
 
+  it('has a link to add a recipe from a web page', () => {
+    renderList();
+
+    expect(
+      screen.getByRole('link', { name: 'Add from a link' })
+    ).toHaveAttribute('href', '/en/recipes/import');
+  });
+
   it('lists each recipe as a link with its language and time', () => {
     renderList();
 

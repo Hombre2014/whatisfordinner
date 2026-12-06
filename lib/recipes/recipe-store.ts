@@ -21,6 +21,7 @@ import {
   mergeRecipeJsonLd,
 } from './recipe-json-ld';
 import { MAX_PAGE } from './recipe-page';
+import { normalizeSourceUrl } from './normalize-source-url';
 
 /** How many recipes one page of the library shows. */
 export const RECIPE_PAGE_SIZE = 20;
@@ -57,12 +58,14 @@ export interface RecipeWithIngredients {
 }
 
 /**
- * The copies of the cuisine and the diets that the library filters use. They
- * are written in the same statement as the JSON-LD, so they cannot drift.
+ * The copies of the cuisine and the diets that the library filters use, and
+ * of the source link that the importer compares. They are written in the same
+ * statement as the JSON-LD, so they cannot drift.
  */
 const filterColumns = (input: RecipeInput) => ({
   cuisine: input.cuisine === '' ? null : input.cuisine,
   diets: input.diets,
+  sourceUrl: normalizeSourceUrl(input.sourceUrl),
 });
 
 /**
@@ -125,6 +128,29 @@ export const ownsRecipe = async (
     .where(ownRecipe(userId, recipeId))
     .limit(1);
   return row !== undefined;
+};
+
+/**
+ * The id of the user's recipe that came from this page, or `null`. The link is
+ * compared in its normalized form, so `http://`, a trailing slash, tracking
+ * parameters and a `#fragment` do not make a page look new. When the user has
+ * several, the oldest is returned. Recipes saved before this column existed
+ * have no stored link and are not found.
+ */
+export const findRecipeBySourceUrl = async (
+  userId: string,
+  link: string
+): Promise<string | null> => {
+  const normalized = normalizeSourceUrl(link);
+  if (normalized === null) return null;
+
+  const [row] = await getDb()
+    .select({ id: recipes.id })
+    .from(recipes)
+    .where(and(eq(recipes.userId, userId), eq(recipes.sourceUrl, normalized)))
+    .orderBy(recipes.createdAt, recipes.id)
+    .limit(1);
+  return row?.id ?? null;
 };
 
 /**

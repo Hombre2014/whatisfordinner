@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.12] - 2026-12-05
+
+### Added in 0.0.12
+
+- **Add a recipe from a link (M4).** New page `/recipes/import` ("Add from a link", a button in the library next to "Add recipe"). The user pastes the address of a recipe page; the server downloads it, reads the schema.org `Recipe` from its JSON-LD, copies the photo, saves the recipe and opens it, so the user can change anything with the normal edit form. No new package: the JSON-LD scripts are cut out of the page text and parsed, then validated with the same Zod schema as the recipe form (`recipeInputSchema`).
+- **Safe fetching of user-supplied addresses (SSRF protection).** `lib/net/ip-guard.ts` decides whether an IP address may be connected to (private, loopback, link-local and cloud-metadata ranges, carrier-grade NAT, multicast, reserved and documentation ranges, and IPv4 addresses hidden in IPv6 forms; an address it cannot read is refused). `lib/net/safe-fetch.ts` fetches a page or picture: only `http` and `https` on ports 80 and 443, no credentials in the address, the host is resolved by the app and refused when any answer is not public, the connection is pinned to a checked address (so DNS rebinding cannot swap it), redirects are followed by hand (at most 5) and each hop is checked again, a size limit counted after decompression (a gzip bomb is cut off), a 10 second deadline for the whole call, only the named content types, a clear `User-Agent`, no cookies.
+- **What is read from a page** (`lib/recipes/import/`): the recipe may be the block itself, in a list, in `@graph` or nested; instructions as text, a list, `HowToStep` or `HowToSection` objects; ISO 8601 durations; `recipeYield`; category, cuisine, keywords, diets and nutrition; the photo (text, `ImageObject` or a list; relative addresses resolved against the page). Tags are removed and entities decoded, over-long texts are cut to the form's limits. The page text is decoded in its own charset (windows-1251 pages work). The language is `inLanguage`, else the `lang` of the page, when it is `en` or `bg`, otherwise the language of the user's screen.
+- **Photo copy.** The picture is downloaded with the same safe fetcher (at most 5 MB, images only), must be a JPEG, PNG or WebP by its first bytes (no SVG), and is uploaded to Cloudinary with an incoming transformation (`c_limit,w_1600,h_1600`) so it is shrunk before it is stored. If anything fails, the recipe is imported without a photo.
+- **Duplicates.** New column `recipes.source_url` (migration `drizzle/0007_add-recipe-source-url.sql`, with an index on `(user_id, source_url)`) holds the link in a comparable form (`normalizeSourceUrl`: no fragment, no tracking parameters such as `utm_*`, `fbclid` and `gclid`, lower-case host, `http` and `https` alike, sorted parameters, no trailing slash). The importer checks it before downloading anything, and again for the address after redirects, and shows "You already have a recipe from this page" with a link to it. `createRecipe` and `updateRecipe` keep the column in step, so recipes written by hand with a link are found too. Run `pnpm db:migrate` after pulling this.
+- **Paste the page HTML.** When a site blocks the server, the user can open the page in the browser, copy its source and paste it into a folded section of the import form (up to 1,000,000 characters); the link is then optional and only kept as the source. The section opens by itself after an error it could fix.
+- **The recipe page shows the source site** (already built for the form's source link); an imported recipe keeps the link in `isBasedOn` of its JSON-LD.
+- `Recipes.import` messages and `Recipes.list.importRecipe` in both languages (draft Bulgarian wording, to be reviewed).
+- Tests: the IP rules (every blocked range, the addresses just outside them, IPv4 hidden in IPv6, anything unreadable), the safe fetcher against a real local server with a fake resolver (blocked literals and odd spellings, a host with one private answer, redirects to internal hosts, a redirect loop, size limits including a compressed bomb, content types, gzip, deflate and Brotli, timeouts, a connection cut in the middle), the link normalizer, text cleaning, charset decoding, the JSON-LD finder (including a page of 250,000 unfinished tags, which must stay fast) and mapper (instruction shapes, durations, yields, nutrition, language, photo addresses), the page reader, the photo copy (what the server says about the type is ignored), the import action (order of the checks, duplicates, every error, the paste mode, cleanup after a failed save), the store (the comparable link on create and update, the duplicate lookup) and the form. 1,160 tests in total, coverage 96%.
+
+### Changed in 0.0.12
+
+- `uploadImage(config, bytes, type, incomingTransformation?)` can ask Cloudinary to transform the picture before storing it; the parameter is part of the signature. `recipe-photo.ts` has a new `storeImage` (the upload and the address), now also used by `prepareRecipePhoto`.
+- `RecipeRow` has `sourceUrl`.
+- **Ingredient parsing moved** from M4 to the start of M5 (planned as v0.0.13: keep the original line, parse it into quantity, unit, ingredient and note with our own rules and two dictionaries, units and ingredients, in English and Bulgarian). In 0.0.12 ingredient lines are stored as written.
+- `.github/instructions/security.instructions.md`: the rules for outbound requests now describe `safeFetch`; every request to a user-supplied address must go through it. `docs/Technical_documentation.md` (sections 3, 6.2, 8.1, 8.7 and 12), `docs/Development_plan.md` (M4 items ticked, the open decision on parsing) and `docs/Roadmap.md` (importer extras) are updated.
+- Decision: Tavily is not used. Its Extract API returns plain text, not JSON-LD, so it would need its own parsing; it stays a roadmap idea for sites without JSON-LD.
+
+### Fixed in 0.0.12
+
+- The page language is read from the real `lang` attribute of the `<html>` element (then `xml:lang`), by its whole name, so `data-lang` no longer wins. The tag reader moved to `lib/recipes/import/html-tag.ts` and is shared with the JSON-LD reader.
+- The importer reads a photo's `contentUrl` when its `url` is empty or unusable (the first usable address of each picture counts, `url` first), and accepts a recipe `name` given as a list (the first non-empty name is used).
+- `htmlToLines` (imported text) now removes tags in one forward pass instead of `/<[^>]*>/`. A `<` only starts a tag when a letter, `/`, `!` or `?` follows, so "Use < 1 tsp salt; cook > 10 min" is kept whole. The old pattern took about 4 to 8 seconds on 100,000 `<` characters and grew with the square of the length; now 1 million take about 100 ms at most.
+- The JSON-LD reader (`extract-json-ld.ts`) now reads a `<script>` opening tag attribute by attribute: a `>` inside a quoted value no longer ends the tag, and only an attribute named exactly `type` counts (not `data-type` or text inside another value), so the right script is chosen.
+- `safeFetch` now closes the connection whenever it stops early (redirect, error status, wrong content type, too large, deadline). Before, a redirect or error answer with an endless body was read and thrown away with `resume()`, which kept the socket open without a deadline or size limit.
+- The address guard (`lib/net/ip-guard.ts`) now allows IPv6 only inside `2000::/3`, minus the documentation (`2001:db8::/32`, `3fff::/20`) and protocol (`2001::/23`) ranges, instead of blocking a list of ranges. This closes the local-use NAT64 prefix `64:ff9b:1::/48`, which could reach any IPv4 address (cloud metadata included), and refuses unallocated space such as `fbff::`.
+- Recipe forms (add, edit, import) started fresh when you come back to them. With `cacheComponents`, Next keeps a page you left hidden, so the import form still showed an old warning and the edit form still showed the name from before the last save. The edit page is also revalidated after a save.
+
 ## [0.0.11] - 2026-12-04
 
 ### Added in 0.0.11
@@ -266,6 +298,7 @@ Editing a recipe, favorites, images (Cloudinary), search and filters, servings s
   - `Technical_documentation.md` (placeholder)
   - `CHANGELOG.md`
 
+[0.0.12]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.11...v0.0.12
 [0.0.11]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.10...v0.0.11
 [0.0.10]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.9...v0.0.10
 [0.0.9]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.8...v0.0.9

@@ -96,6 +96,9 @@ describe('updateRecipeAction', () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith(
       `/bg/recipes/${recipeId}`
     );
+    expect(mocks.revalidatePath).toHaveBeenCalledWith(
+      `/bg/recipes/${recipeId}/edit`
+    );
     expect(mocks.redirect).toHaveBeenCalledWith({
       href: `/recipes/${recipeId}`,
       locale: 'bg',
