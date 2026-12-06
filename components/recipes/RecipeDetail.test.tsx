@@ -21,6 +21,7 @@ const recipe: RecipeRow = {
   totalMinutes: 30,
   isFavorite: false,
   imagePublicId: null,
+  sourceUrl: null,
   cuisine: null,
   diets: [],
   createdAt: new Date(0),

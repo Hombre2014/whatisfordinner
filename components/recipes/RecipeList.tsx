@@ -65,9 +65,14 @@ export const RecipeList = ({
           <h1 className="text-3xl font-bold">{tPage('heading')}</h1>
           <p className="mt-2 text-muted-foreground">{tPage('description')}</p>
         </div>
-        <Button asChild>
-          <Link href="/recipes/new">{t('addRecipe')}</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link href="/recipes/import">{t('importRecipe')}</Link>
+          </Button>
+          <Button asChild>
+            <Link href="/recipes/new">{t('addRecipe')}</Link>
+          </Button>
+        </div>
       </div>
 
       <nav aria-label={t('filterLabel')} className="mt-6 flex gap-2">

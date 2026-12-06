@@ -120,6 +120,36 @@ describe('uploadImage', () => {
     expect([...body.values()].map(String)).not.toContain('secret-1');
   });
 
+  it('signs the incoming transformation when one is given', async () => {
+    const fetchMock = stubFetch(
+      jsonResponse({ public_id: `${CLOUDINARY_FOLDER}/abc` })
+    );
+
+    await uploadImage(config, bytes, 'image/jpeg', 'c_limit,w_1600,h_1600');
+
+    const body = callsOf(fetchMock)[0][1].body as FormData;
+    expect(body.get('transformation')).toBe('c_limit,w_1600,h_1600');
+    const signed = {
+      folder: body.get('folder') as string,
+      public_id: body.get('public_id') as string,
+      timestamp: body.get('timestamp') as string,
+      transformation: 'c_limit,w_1600,h_1600',
+    };
+    expect(body.get('signature')).toBe(signParams(signed, 'secret-1'));
+  });
+
+  it('sends no transformation by default', async () => {
+    const fetchMock = stubFetch(
+      jsonResponse({ public_id: `${CLOUDINARY_FOLDER}/abc` })
+    );
+
+    await uploadImage(config, bytes, 'image/jpeg');
+
+    expect(
+      (callsOf(fetchMock)[0][1].body as FormData).has('transformation')
+    ).toBe(false);
+  });
+
   it('throws a generic error for an error status, and deletes nothing', async () => {
     const fetchMock = stubFetch({ ok: false } as Partial<Response>);
 

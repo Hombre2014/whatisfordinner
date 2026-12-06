@@ -21,6 +21,7 @@ const {
   RECIPE_PAGE_SIZE,
   createRecipe,
   deleteRecipe,
+  findRecipeBySourceUrl,
   getRecipe,
   listCuisines,
   listRecipes,
@@ -93,6 +94,26 @@ describe('recipe-store', () => {
         cookMinutes: 20,
         totalMinutes: 30,
         data: { '@type': 'Recipe', name: 'Tomato soup' },
+      });
+    });
+
+    it('stores no comparable link for a recipe without a source', async () => {
+      await createRecipe('user-1', input);
+
+      expect(inserts[0].values).toMatchObject({ sourceUrl: null });
+    });
+
+    it('stores the source link in its comparable form', async () => {
+      await createRecipe(
+        'user-1',
+        makeRecipeInput({
+          sourceUrl: 'http://Example.com/soup/?utm_source=mail#top',
+        })
+      );
+
+      expect(inserts[0].values).toMatchObject({
+        sourceUrl: 'https://example.com/soup',
+        data: { isBasedOn: 'http://Example.com/soup/?utm_source=mail#top' },
       });
     });
 
@@ -361,6 +382,26 @@ describe('recipe-store', () => {
       return { selectQuery, set, deleteQuery };
     };
 
+    it('keeps the comparable source link in step with the edit', async () => {
+      const { set } = arrange([{ data: {} }]);
+
+      await updateRecipe(
+        'user-1',
+        id,
+        makeRecipeInput({ sourceUrl: 'https://example.com/a/' })
+      );
+      await updateRecipe('user-1', id, makeRecipeInput({ sourceUrl: '' }));
+
+      expect(set).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ sourceUrl: 'https://example.com/a' })
+      );
+      expect(set).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ sourceUrl: null })
+      );
+    });
+
     it('replaces the row, the JSON-LD and the ingredient lines', async () => {
       const { set, deleteQuery } = arrange([{ data: {} }]);
 
@@ -586,6 +627,41 @@ describe('recipe-store', () => {
       'rejects the id %j without asking the database',
       async badId => {
         expect(await ownsRecipe('user-1', badId)).toBe(false);
+        expect(fake.select).not.toHaveBeenCalled();
+      }
+    );
+  });
+
+  describe('findRecipeBySourceUrl', () => {
+    it('finds the recipe of the user by the comparable form of the link', async () => {
+      const query = makeQuery([{ id: 'r1' }]);
+      fake.select.mockReturnValueOnce(query);
+
+      expect(
+        await findRecipeBySourceUrl(
+          'user-1',
+          'http://Example.com/soup/?utm_source=x#top'
+        )
+      ).toBe('r1');
+
+      const { sql, params } = render(vi.mocked(query.where).mock.calls[0][0]);
+      expect(sql).toContain('"user_id"');
+      expect(sql).toContain('"source_url"');
+      expect(params).toEqual(['user-1', 'https://example.com/soup']);
+    });
+
+    it('is null when the user has no recipe from that page', async () => {
+      fake.select.mockReturnValueOnce(makeQuery([]));
+
+      expect(
+        await findRecipeBySourceUrl('user-1', 'https://example.com/x')
+      ).toBeNull();
+    });
+
+    it.each(['', 'not a link', 'ftp://example.com/x'])(
+      'does not ask the database about %j',
+      async link => {
+        expect(await findRecipeBySourceUrl('user-1', link)).toBeNull();
         expect(fake.select).not.toHaveBeenCalled();
       }
     );
