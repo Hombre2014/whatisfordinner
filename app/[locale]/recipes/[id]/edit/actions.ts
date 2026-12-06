@@ -118,6 +118,7 @@ export async function updateRecipeAction(
   const locale = readFormLocale(formData);
   revalidatePath(`/${locale}/recipes`);
   revalidatePath(`/${locale}/recipes/${recipeId}`);
+  revalidatePath(`/${locale}/recipes/${recipeId}/edit`);
   // Returned, not just called: TypeScript only knows `never` this way here.
   return redirect({ href: `/recipes/${recipeId}`, locale });
 }

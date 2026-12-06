@@ -1,6 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { NextIntlClientProvider } from 'next-intl';
+import { Activity } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import en from '@/messages/en.json';
 import { renderWithIntl } from '@/__tests__/render-with-intl';
 import {
   EMPTY_RECIPE_FORM_STATE,
@@ -586,5 +589,35 @@ describe('RecipeForm', () => {
     expect(screen.getByLabelText('Name')).toBeRequired();
     expect(screen.getByLabelText('Servings')).not.toBeRequired();
     expect(screen.getByLabelText('Prep time (minutes)')).not.toBeRequired();
+  });
+
+  it('starts again from the recipe when the page is hidden and shown again', async () => {
+    const user = userEvent.setup();
+    const recipe = {
+      id: 'r-1',
+      values: { ...EMPTY_RECIPE_FORM_VALUES, name: 'Easy pancakes' },
+      imagePublicId: null,
+    };
+    const Page = ({ hidden }: { hidden: boolean }) => (
+      <NextIntlClientProvider locale="en" messages={en}>
+        <Activity mode={hidden ? 'hidden' : 'visible'}>
+          <RecipeForm action={vi.fn()} recipe={recipe} />
+        </Activity>
+      </NextIntlClientProvider>
+    );
+    const { rerender } = renderWithIntl(<Page hidden={false} />);
+
+    await user.type(screen.getByLabelText('Name'), ' by Someone');
+    expect(screen.getByLabelText('Name')).toHaveValue(
+      'Easy pancakes by Someone'
+    );
+
+    // Leaving the page hides it; coming back shows the same tree again.
+    rerender(<Page hidden />);
+    rerender(<Page hidden={false} />);
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Name')).toHaveValue('Easy pancakes')
+    );
   });
 });

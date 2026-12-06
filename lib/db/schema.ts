@@ -101,6 +101,12 @@ export const recipes = pgTable(
      * in `data.image` for other tools that read the JSON-LD.
      */
     imagePublicId: text('image_public_id'),
+    /**
+     * The recipe's source link in the comparable form of
+     * `normalizeSourceUrl`, or null. It lets the importer tell that a page is
+     * already in the library; the link as written is `data.isBasedOn`.
+     */
+    sourceUrl: text('source_url'),
     cuisine: text(),
     /** The diets the recipe is suitable for; a copy of `data.suitableForDiet`. */
     diets: text().array().$type<Diet[]>().notNull().default([]),
@@ -114,6 +120,8 @@ export const recipes = pgTable(
   table => [
     // Every list query is "this user's recipes, newest first".
     index('recipes_user_id_created_at_idx').on(table.userId, table.createdAt),
+    // "Is this page already in the user's library?" (the importer).
+    index('recipes_user_id_source_url_idx').on(table.userId, table.sourceUrl),
   ]
 );
 

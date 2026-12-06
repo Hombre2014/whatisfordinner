@@ -1,7 +1,7 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
-import { useActionState, useState, type ReactNode } from 'react';
+import { useActionState, useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import {
@@ -44,7 +44,19 @@ type RecipeFormProps = {
  * The form to add a recipe, or to edit one when `recipe` is given. The server
  * checks everything again.
  */
-export const RecipeForm = ({ action, recipe }: RecipeFormProps) => {
+export const RecipeForm = (props: RecipeFormProps) => {
+  const [session, setSession] = useState(0);
+
+  // With `cacheComponents`, Next keeps a page you left hidden and shows it
+  // again on the way back, state included, so an edit form would show the
+  // values from before the last save. Effects are cleaned up when a page is
+  // hidden; this starts a fresh form from the recipe's current values.
+  useEffect(() => () => setSession(value => value + 1), []);
+
+  return <RecipeFormSession key={session} {...props} />;
+};
+
+const RecipeFormSession = ({ action, recipe }: RecipeFormProps) => {
   const [state, formAction, pending] = useActionState(action, {
     ...EMPTY_RECIPE_FORM_STATE,
     values: recipe?.values ?? EMPTY_RECIPE_FORM_STATE.values,

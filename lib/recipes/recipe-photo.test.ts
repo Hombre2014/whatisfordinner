@@ -21,6 +21,7 @@ const {
   discardUnsavedPhoto,
   prepareRecipePhoto,
   readRemovePhoto,
+  storeImage,
 } = await import('./recipe-photo');
 
 const config = { cloudName: 'demo', apiKey: 'k', apiSecret: 's' };
@@ -107,6 +108,47 @@ describe('prepareRecipePhoto', () => {
     ).toEqual({ ok: false, error: 'imageUploadFailed' });
     expect(log).not.toHaveBeenCalled();
     log.mockRestore();
+  });
+});
+
+describe('storeImage', () => {
+  it('uploads the bytes without a transformation unless one is given', async () => {
+    await storeImage(JPEG, 'image/jpeg');
+
+    expect(mocks.uploadImage).toHaveBeenCalledWith(config, JPEG, 'image/jpeg');
+  });
+
+  it('passes the incoming transformation to the upload', async () => {
+    const result = await storeImage(JPEG, 'image/jpeg', 'c_limit,w_1600');
+
+    expect(mocks.uploadImage).toHaveBeenCalledWith(
+      config,
+      JPEG,
+      'image/jpeg',
+      'c_limit,w_1600'
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      image: { publicId: 'folder/abc' },
+    });
+  });
+
+  it('says imageUnavailable without an account', async () => {
+    mocks.getCloudinaryConfig.mockReturnValue(null);
+
+    expect(await storeImage(JPEG, 'image/jpeg')).toEqual({
+      ok: false,
+      error: 'imageUnavailable',
+    });
+  });
+
+  it('says imageUploadFailed when the upload throws', async () => {
+    mocks.uploadImage.mockRejectedValue(new Error('boom'));
+
+    expect(await storeImage(JPEG, 'image/jpeg')).toEqual({
+      ok: false,
+      error: 'imageUploadFailed',
+    });
   });
 });
 

@@ -13,6 +13,33 @@ export type PhotoResult =
   { ok: true; image: StoredImage | null } | { ok: false; error: PhotoError };
 
 /**
+ * Uploads checked image bytes and returns the stored photo. The public id is
+ * made on the server. `incomingTransformation` is applied by Cloudinary before
+ * the image is stored (the importer uses it to limit the size).
+ */
+export const storeImage = async (
+  bytes: Uint8Array<ArrayBuffer>,
+  type: string,
+  incomingTransformation?: string
+): Promise<PhotoResult> => {
+  const config = getCloudinaryConfig();
+  if (!config) return { ok: false, error: 'imageUnavailable' };
+
+  try {
+    const { publicId } = await (incomingTransformation === undefined
+      ? uploadImage(config, bytes, type)
+      : uploadImage(config, bytes, type, incomingTransformation));
+    return {
+      ok: true,
+      image: { publicId, url: cloudinaryImageUrl(config.cloudName, publicId) },
+    };
+  } catch {
+    // Never log the error: it can carry details of the Cloudinary account.
+    return { ok: false, error: 'imageUploadFailed' };
+  }
+};
+
+/**
  * Checks the photo of a submitted recipe form and uploads it. No file (or an
  * empty file input) is not an error: `image` is then `null`. The file's type
  * comes from its first bytes, never from its name or the browser's claim. The
@@ -31,19 +58,7 @@ export const prepareRecipePhoto = async (
   const checked = await checkImageFile(file);
   if (!checked.ok) return { ok: false, error: checked.error };
 
-  const config = getCloudinaryConfig();
-  if (!config) return { ok: false, error: 'imageUnavailable' };
-
-  try {
-    const { publicId } = await uploadImage(config, checked.bytes, checked.type);
-    return {
-      ok: true,
-      image: { publicId, url: cloudinaryImageUrl(config.cloudName, publicId) },
-    };
-  } catch {
-    // Never log the error: it can carry details of the Cloudinary account.
-    return { ok: false, error: 'imageUploadFailed' };
-  }
+  return storeImage(checked.bytes, checked.type);
 };
 
 /** Whether the form asks to remove the recipe's current photo. */

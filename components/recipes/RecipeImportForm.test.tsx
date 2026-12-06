@@ -1,0 +1,237 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { NextIntlClientProvider } from 'next-intl';
+import { Activity } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import en from '@/messages/en.json';
+import { renderWithIntl } from '@/__tests__/render-with-intl';
+import {
+  EMPTY_IMPORT_FORM_STATE,
+  type ImportFormState,
+} from '@/lib/recipes/import/import-form';
+import { RecipeImportForm } from './RecipeImportForm';
+
+const answer = (changes: Partial<ImportFormState>): ImportFormState => ({
+  ...EMPTY_IMPORT_FORM_STATE,
+  attempt: 1,
+  ...changes,
+});
+
+const renderForm = (
+  action = vi.fn().mockResolvedValue(answer({})),
+  locale: 'en' | 'bg' = 'en'
+) => ({
+  action,
+  ...renderWithIntl(<RecipeImportForm action={action} />, locale),
+});
+
+describe('RecipeImportForm', () => {
+  it('shows the heading, the link field and a folded paste section', () => {
+    renderForm();
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Add from a link' })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Link to the recipe page')).toHaveValue('');
+    expect(
+      screen.getByText(/paste the page’s html instead/i).closest('details')
+    ).not.toHaveAttribute('open');
+    expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
+      'href',
+      '/en/recipes'
+    );
+  });
+
+  it('sends the link, the HTML and the page language', async () => {
+    const user = userEvent.setup();
+    const { action } = renderForm(undefined, 'bg');
+
+    await user.type(
+      screen.getByLabelText('Връзка към страницата с рецептата'),
+      'https://example.com/soup'
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Импортирай рецептата' })
+    );
+
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+    const data = action.mock.calls[0][1] as FormData;
+    expect(data.get('url')).toBe('https://example.com/soup');
+    expect(data.get('html')).toBe('');
+    expect(data.get('locale')).toBe('bg');
+  });
+
+  it('sends pasted HTML', async () => {
+    const user = userEvent.setup();
+    const { action } = renderForm();
+
+    await user.click(screen.getByText(/paste the page’s html instead/i));
+    await user.click(screen.getByLabelText('Page HTML'));
+    await user.paste('<html>x</html>');
+    await user.click(screen.getByRole('button', { name: 'Import recipe' }));
+
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+    expect((action.mock.calls[0][1] as FormData).get('html')).toBe(
+      '<html>x</html>'
+    );
+  });
+
+  it('locks the form and says so while importing', async () => {
+    const user = userEvent.setup();
+    let finish: (state: ImportFormState) => void = () => undefined;
+    const action = vi.fn(
+      () => new Promise<ImportFormState>(resolve => (finish = resolve))
+    );
+    renderForm(action);
+
+    await user.click(screen.getByRole('button', { name: 'Import recipe' }));
+
+    expect(
+      await screen.findByRole('button', { name: 'Importing…' })
+    ).toBeDisabled();
+    expect(screen.getByLabelText('Link to the recipe page')).toBeDisabled();
+
+    // Finished before the test ends, so nothing is left pending.
+    finish(answer({}));
+    expect(
+      await screen.findByRole('button', { name: 'Import recipe' })
+    ).toBeEnabled();
+  });
+
+  it.each([
+    ['urlRequired', 'Please enter the link to a recipe page.'],
+    [
+      'invalidUrl',
+      'This is not a valid web link. It must start with http:// or https://.',
+    ],
+  ] as const)('shows %s next to the link field', async (error, message) => {
+    const user = userEvent.setup();
+    renderForm(vi.fn().mockResolvedValue(answer({ error, url: 'oops' })));
+
+    await user.click(screen.getByRole('button', { name: 'Import recipe' }));
+
+    const field = await screen.findByLabelText('Link to the recipe page');
+    expect(field).toHaveValue('oops');
+    expect(field).toHaveAccessibleDescription(expect.stringContaining(message));
+    expect(field).toBeInvalid();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  it.each([
+    ['unreachable', 'The page could not be opened.'],
+    ['timeout', 'The page took too long to answer.'],
+    ['refused', 'The site did not give us the page.'],
+    ['noRecipe', 'No recipe was found on this page.'],
+    ['invalidRecipe', 'A recipe was found, but'],
+  ] as const)(
+    'shows %s and opens the paste section',
+    async (error, message) => {
+      const user = userEvent.setup();
+      renderForm(
+        vi
+          .fn()
+          .mockResolvedValue(answer({ error, url: 'https://example.com/x' }))
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Import recipe' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(message);
+      expect(
+        screen.getByLabelText('Page HTML').closest('details')
+      ).toHaveAttribute('open');
+    }
+  );
+
+  it.each([
+    ['notHtml', 'This link is not a web page.'],
+    ['tooLarge', 'This page is too large to import.'],
+    ['saveFailed', 'The recipe could not be saved. Please try again.'],
+  ] as const)(
+    'shows %s without opening the paste section',
+    async (error, message) => {
+      const user = userEvent.setup();
+      renderForm(vi.fn().mockResolvedValue(answer({ error })));
+
+      await user.click(screen.getByRole('button', { name: 'Import recipe' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(message);
+      expect(
+        screen
+          .getByLabelText('Page HTML', { selector: 'textarea' })
+          .closest('details')
+      ).not.toHaveAttribute('open');
+    }
+  );
+
+  it('links to the recipe the user already has', async () => {
+    const user = userEvent.setup();
+    renderForm(
+      vi
+        .fn()
+        .mockResolvedValue(answer({ error: 'duplicate', duplicateId: 'r-9' }))
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Import recipe' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'You already have a recipe from this page.'
+    );
+    expect(
+      screen.getByRole('link', { name: 'Open that recipe' })
+    ).toHaveAttribute('href', '/en/recipes/r-9');
+  });
+
+  it('shows too-large pasted HTML next to the paste field and keeps the text', async () => {
+    const user = userEvent.setup();
+    renderForm(
+      vi
+        .fn()
+        .mockResolvedValue(
+          answer({ error: 'tooLarge', html: '<html>big</html>' })
+        )
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Import recipe' }));
+
+    const field = await screen.findByLabelText('Page HTML');
+    expect(field).toHaveValue('<html>big</html>');
+    expect(field).toBeInvalid();
+    expect(field.closest('details')).toHaveAttribute('open');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  it('starts fresh when the page is hidden and shown again', async () => {
+    const user = userEvent.setup();
+    const action = vi.fn().mockResolvedValue(answer({ error: 'duplicate' }));
+    const Page = ({ hidden }: { hidden: boolean }) => (
+      <Activity mode={hidden ? 'hidden' : 'visible'}>
+        <RecipeImportForm action={action} />
+      </Activity>
+    );
+    const { rerender } = renderWithIntl(<Page hidden={false} />);
+
+    await user.type(
+      screen.getByLabelText('Link to the recipe page'),
+      'https://example.com/r'
+    );
+    await user.click(screen.getByRole('button', { name: 'Import recipe' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    // Leaving the page hides it; coming back shows the same tree again.
+    rerender(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <Page hidden />
+      </NextIntlClientProvider>
+    );
+    rerender(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <Page hidden={false} />
+      </NextIntlClientProvider>
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    );
+    expect(screen.getByLabelText('Link to the recipe page')).toHaveValue('');
+  });
+});

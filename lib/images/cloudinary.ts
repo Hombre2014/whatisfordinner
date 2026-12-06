@@ -108,14 +108,18 @@ export interface UploadedImage {
 export const uploadImage = async (
   config: CloudinaryConfig,
   bytes: Uint8Array<ArrayBuffer>,
-  contentType: string
+  contentType: string,
+  incomingTransformation?: string
 ): Promise<UploadedImage> => {
   const publicId = randomUUID();
   const requestedId = `${CLOUDINARY_FOLDER}/${publicId}`;
-  const params = {
+  const params: Record<string, string> = {
     folder: CLOUDINARY_FOLDER,
     public_id: publicId,
     timestamp: seconds(),
+    // Applied before the image is stored (for example a size limit), so a
+    // huge original is never kept. Part of the signature.
+    ...(incomingTransformation && { transformation: incomingTransformation }),
   };
 
   const body = new FormData();

@@ -48,9 +48,9 @@ Status: **draft for review.** Technical details (architecture, data model, APIs)
 ### 2.3 Recipe library
 
 - [ ] **Save** recipes found online into the user's own library, so they can be viewed again without searching. (M7)
-- [ ] **Add by URL:** the server reads the page's schema.org JSON-LD and imports the recipe, including a local copy of the main image. (M4)
-  - [ ] Duplicate URLs are detected.
-  - [ ] When a site blocks the server, the user can paste the page HTML instead.
+- [x] **Add by URL:** the server reads the page's schema.org JSON-LD and imports the recipe, including a local copy of the main image. (M4; v0.0.12)
+  - [x] Duplicate URLs are detected. (v0.0.12)
+  - [x] When a site blocks the server, the user can paste the page HTML instead. (v0.0.12)
 - [x] **Add manually:** a form covering all fields of the schema.org `Recipe` type, with sensible grouping so it is not overwhelming (basics, ingredients, steps, times, nutrition, media). (M3; the add and edit forms are done in v0.0.8 and v0.0.9; the photo in v0.0.11)
 - [x] Favorites, search, and filters (time, diet, cuisine, ingredients). (M3; favorites and the favorites filter in v0.0.9, search by name and ingredient and the time, diet and cuisine filters in v0.0.10)
 - [ ] Equipment filter in the library. (needs the recipe equipment table; with the kitchen in M5)
@@ -160,14 +160,14 @@ Each milestone is small enough to review and merge on its own. After a merge, th
 
 ### M4: URL importer
 
-- [ ] Server-side import from JSON-LD with SSRF protection
-- [ ] Image copy
-- [ ] Duplicate detection
-- [ ] "Paste page HTML" fallback
-- [ ] Ingredient parsing
+- [x] Server-side import from JSON-LD with SSRF protection (v0.0.12: `/recipes/import`, `safeFetch`, `ip-guard`, the recipe is saved straight away and opened for editing)
+- [x] Image copy (v0.0.12: downloaded safely, checked by its first bytes, shrunk to 1,600 px by Cloudinary; the recipe is imported without it when the copy fails)
+- [x] Duplicate detection (v0.0.12: normalized link in `recipes.source_url`)
+- [x] "Paste page HTML" fallback (v0.0.12)
 
 ### M5: Kitchen
 
+- [ ] Ingredient parsing (moved here from M4: own rules plus a unit dictionary and an ingredient dictionary, planned as v0.0.13)
 - [ ] Equipment
 - [ ] Fridge and pantry (items, quantities, expiry)
 - [ ] Canonical ingredient dictionary in English and Bulgarian
@@ -240,7 +240,7 @@ Order can change. M10 (help) can move earlier if useful, and the profile (M6) ma
 
 - Translation provider: Azure Translator first; compare Bulgarian quality with DeepL on real recipes (M9).
 - Nutrition source: Edamam (needs attribution, limited free tier) or USDA FoodData Central (free, more work) (M9).
-- Ingredient parsing: an npm library or the Spoonacular endpoint (M4).
+- Ingredient parsing: decided in the design talk for v0.0.12, own rules plus two dictionaries (units and ingredients) instead of an npm library or the Spoonacular endpoint (M5, planned as v0.0.13). Still open: how the dictionary grows.
 - How friends find each other: email only, or also a username (M8).
 - Whether barcode scanning is in v1 or moves to the Roadmap (M5).
 
