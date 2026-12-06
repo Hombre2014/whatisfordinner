@@ -2,6 +2,7 @@ import type { AppLocale } from '@/i18n/routing';
 import { safeFetch, type SafeFetchErrorCode } from '@/lib/net/safe-fetch';
 import { decodePage } from './decode-page';
 import { extractJsonLdBlocks, findRecipeNode } from './extract-json-ld';
+import { readHtmlLanguage } from './html-tag';
 import { mapRecipe, type MappedRecipe } from './map-recipe';
 
 /** The largest page that is read (also the cap on pasted HTML, in bytes). */
@@ -52,9 +53,6 @@ export const fetchRecipePage = async (link: string): Promise<FetchedPage> => {
   };
 };
 
-const HTML_LANG =
-  /<html\b[^>]*?\blang\s*=\s*["']?([a-zA-Z]{2,3}(?:[-_][a-zA-Z0-9]+)*)/i;
-
 /**
  * Reads the recipe out of the text of a page, whether it was downloaded or
  * pasted by the user. `pageUrl` (when known) resolves a relative picture
@@ -69,6 +67,6 @@ export const readRecipeFromHtml = (
 
   return mapRecipe(node, {
     ...context,
-    pageLanguage: HTML_LANG.exec(html)?.[1] ?? null,
+    pageLanguage: readHtmlLanguage(html),
   });
 };

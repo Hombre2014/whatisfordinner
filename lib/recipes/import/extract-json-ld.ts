@@ -6,6 +6,8 @@
  * validated) like any other outside data.
  */
 
+import { readOpeningTag } from './html-tag';
+
 /** Limits so a hostile page cannot make the search expensive. */
 const MAX_BLOCKS = 50;
 const MAX_NODES = 5000;
@@ -13,71 +15,6 @@ const MAX_DEPTH = 8;
 
 const SCRIPT_START = /<script\b/gi;
 const SCRIPT_END = /<\/script\s*>/gi;
-const SPACE = /\s/;
-
-/**
- * Reads the opening tag that starts at `from` (just after `<script`): where it
- * ends, and its attributes by name. Quotes are respected, so a `>` inside an
- * attribute value does not end the tag, and a name is the whole name:
- * `data-type` is not `type`. One forward pass; `null` when the tag never ends
- * (or a quote never closes).
- */
-const readOpeningTag = (
-  html: string,
-  from: number
-): { end: number; attributes: Map<string, string> } | null => {
-  const attributes = new Map<string, string>();
-  const length = html.length;
-  let i = from;
-
-  while (i < length) {
-    const char = html[i];
-    if (char === '>') return { end: i, attributes };
-    if (SPACE.test(char) || char === '/') {
-      i++;
-      continue;
-    }
-
-    const nameStart = i;
-    while (
-      i < length &&
-      !SPACE.test(html[i]) &&
-      html[i] !== '=' &&
-      html[i] !== '>' &&
-      html[i] !== '/'
-    ) {
-      i++;
-    }
-    const name = html.slice(nameStart, i).toLowerCase();
-    // A stray `=` with no name is skipped by the loop above on the next turn.
-    if (name === '') {
-      i++;
-      continue;
-    }
-
-    while (i < length && SPACE.test(html[i])) i++;
-    let value = '';
-    if (html[i] === '=') {
-      i++;
-      while (i < length && SPACE.test(html[i])) i++;
-      const quote = html[i];
-      if (quote === '"' || quote === "'") {
-        const close = html.indexOf(quote, i + 1);
-        if (close === -1) return null;
-        value = html.slice(i + 1, close);
-        i = close + 1;
-      } else {
-        const valueStart = i;
-        while (i < length && !SPACE.test(html[i]) && html[i] !== '>') i++;
-        value = html.slice(valueStart, i);
-      }
-    }
-    // As in a browser, the first of two equal names counts.
-    if (!attributes.has(name)) attributes.set(name, value);
-  }
-  return null;
-};
-
 /** Whether the attributes say the script holds JSON-LD. */
 const isJsonLd = (attributes: Map<string, string>): boolean =>
   (attributes.get('type') ?? '').split(';')[0].trim().toLowerCase() ===

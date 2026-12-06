@@ -133,6 +133,15 @@ describe('readRecipeFromHtml', () => {
     expect(result).toMatchObject({ ok: true, input: { language: 'bg' } });
   });
 
+  it('reads the real lang attribute, not data-lang', () => {
+    const result = readRecipeFromHtml(
+      page(RECIPE, '<html data-lang="bg" lang="en">'),
+      { ...context, uiLocale: 'bg' }
+    );
+
+    expect(result).toMatchObject({ ok: true, input: { language: 'en' } });
+  });
+
   it('falls back to the screen language', () => {
     const result = readRecipeFromHtml(page(RECIPE, '<html lang="de">'), {
       ...context,
