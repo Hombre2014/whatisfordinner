@@ -152,10 +152,30 @@ describe('mapRecipe: a full recipe', () => {
   });
 });
 
+describe('mapRecipe: the name', () => {
+  const name = (value: unknown) => mapped({ ...FULL, name: value }).input?.name;
+
+  it.each([
+    [['Soup'], 'Soup'],
+    [['', ' <br> ', 'Soup', 'Stew'], 'Soup'],
+    [['Mac &amp; <i>cheese</i>'], 'Mac & cheese'],
+    ['Soup', 'Soup'],
+    [5, '5'],
+  ])('reads %j as %j', (value, expected) => {
+    expect(name(value)).toBe(expected);
+  });
+
+  it('cuts a long name from a list to the limit', () => {
+    expect(name(['n'.repeat(500)])?.length).toBeLessThanOrEqual(200);
+  });
+});
+
 describe('mapRecipe: what is refused', () => {
   it.each([
     ['no name', { ...FULL, name: undefined }],
     ['a blank name', { ...FULL, name: '  <br> ' }],
+    ['a list of blank names', { ...FULL, name: ['', ' <br> '] }],
+    ['an empty list of names', { ...FULL, name: [] }],
     ['no ingredients', { ...FULL, recipeIngredient: undefined }],
     ['only blank ingredients', { ...FULL, recipeIngredient: ['', ' '] }],
     ['no steps', { ...FULL, recipeInstructions: undefined }],
@@ -534,6 +554,34 @@ describe('mapRecipe: the photo address', () => {
     [
       ['', 'javascript:alert(1)', 'https://cdn.example.com/d.jpg'],
       'https://cdn.example.com/d.jpg',
+    ],
+    // An unusable `url` does not hide a good `contentUrl`.
+    [{ url: '', contentUrl: '/soup.jpg' }, 'https://example.com/soup.jpg'],
+    [{ url: '   ', contentUrl: '/soup.jpg' }, 'https://example.com/soup.jpg'],
+    [
+      {
+        url: 'javascript:alert(1)',
+        contentUrl: 'https://cdn.example.com/e.jpg',
+      },
+      'https://cdn.example.com/e.jpg',
+    ],
+    [
+      { url: 5, contentUrl: 'https://cdn.example.com/f.jpg' },
+      'https://cdn.example.com/f.jpg',
+    ],
+    [
+      { url: null, contentUrl: 'https://cdn.example.com/g.jpg' },
+      'https://cdn.example.com/g.jpg',
+    ],
+    // A good `url` stays the first choice.
+    [
+      { url: '/first.jpg', contentUrl: '/second.jpg' },
+      'https://example.com/first.jpg',
+    ],
+    // Both unusable: the next picture is tried.
+    [
+      [{ url: '', contentUrl: 'ftp://x/a.jpg' }, '/next.jpg'],
+      'https://example.com/next.jpg',
     ],
   ])('reads %j', (value, expected) => {
     expect(image(value)).toBe(expected);

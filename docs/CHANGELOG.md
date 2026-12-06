@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed in 0.0.12
 
+- The importer reads a photo's `contentUrl` when its `url` is empty or unusable (the first usable address of each picture counts, `url` first), and accepts a recipe `name` given as a list (the first non-empty name is used).
 - `htmlToLines` (imported text) now removes tags in one forward pass instead of `/<[^>]*>/`. A `<` only starts a tag when a letter, `/`, `!` or `?` follows, so "Use < 1 tsp salt; cook > 10 min" is kept whole. The old pattern took about 4 to 8 seconds on 100,000 `<` characters and grew with the square of the length; now 1 million take about 100 ms at most.
 - The JSON-LD reader (`extract-json-ld.ts`) now reads a `<script>` opening tag attribute by attribute: a `>` inside a quoted value no longer ends the tag, and only an attribute named exactly `type` counts (not `data-type` or text inside another value), so the right script is chosen.
 - `safeFetch` now closes the connection whenever it stops early (redirect, error status, wrong content type, too large, deadline). Before, a redirect or error answer with an endless body was read and thrown away with `resume()`, which kept the socket open without a deadline or size limit.

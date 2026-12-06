@@ -227,23 +227,37 @@ const readNutrition = (value: unknown) => {
   };
 };
 
-/** The address of the first usable picture, made absolute. */
+/** The address as an absolute http(s) address, or `null` when it is not one. */
+const resolveHttpUrl = (
+  candidate: unknown,
+  pageUrl: string | null
+): string | null => {
+  // Only a text can be an address: the number 5 is not the page "5".
+  if (typeof candidate !== 'string' || candidate.trim() === '') return null;
+  try {
+    const resolved = new URL(candidate.trim(), pageUrl ?? undefined).href;
+    return isHttpUrl(resolved) ? resolved : null;
+  } catch {
+    // Not an address.
+    return null;
+  }
+};
+
+/**
+ * The address of the first usable picture, made absolute. A picture is a text
+ * or an `ImageObject`; of an object, `url` is tried first and then
+ * `contentUrl`, each until one is a usable address (an empty `url` does not
+ * hide a good `contentUrl`).
+ */
 const readImageUrl = (
   value: unknown,
   pageUrl: string | null
 ): string | null => {
   for (const item of toArray(value)) {
-    const candidate = isObject(item)
-      ? (asText(item.url) ?? asText(item.contentUrl))
-      : typeof item === 'string'
-        ? item
-        : null;
-    if (candidate === null || candidate.trim() === '') continue;
-    try {
-      const resolved = new URL(candidate.trim(), pageUrl ?? undefined).href;
-      if (isHttpUrl(resolved)) return resolved;
-    } catch {
-      // Not an address; try the next picture.
+    const candidates = isObject(item) ? [item.url, item.contentUrl] : [item];
+    for (const candidate of candidates) {
+      const resolved = resolveHttpUrl(candidate, pageUrl);
+      if (resolved !== null) return resolved;
     }
   }
   return null;
@@ -278,7 +292,7 @@ export const mapRecipe = (node: Json, context: MapContext): MappedRecipe => {
   const onlyTotal = prep === null && cook === null;
 
   const parsed = recipeInputSchema.safeParse({
-    name: line(node.name, MAX_NAME_LENGTH),
+    name: firstLine(node.name, MAX_NAME_LENGTH),
     language: readLanguage(node, context),
     description: clip(
       htmlToLines(asText(toArray(node.description)[0]) ?? '').join('\n'),
