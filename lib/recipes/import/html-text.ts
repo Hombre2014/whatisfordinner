@@ -50,17 +50,50 @@ export const decodeEntities = (text: string): string =>
     }
   );
 
+/** The inside of a tag that ends a line: `<br>`, `<br/>`, `</p>`, `</li>`... */
+const LINE_BREAK_TAG = /^(?:br\s*\/?|\/\s*(?:p|li|div|h[1-6]|tr)\s*)$/i;
+/** What may follow `<` for it to start a tag. Otherwise it is text (`< 1`). */
+const TAG_START = /[a-z/!?]/i;
+
+/**
+ * Removes the tags (line-ending ones become line breaks) and keeps every `<`
+ * that is not the start of a tag, so "Use < 1 tsp salt; cook > 10 min" stays
+ * whole. One forward pass: a pattern like `<[^>]*>` would search to the end of
+ * the text from every `<`, which takes seconds on a long run of `<` and
+ * would keep the server busy on one hostile recipe.
+ */
+const stripTags = (value: string): string => {
+  let result = '';
+  let copied = 0;
+  let from = 0;
+
+  for (;;) {
+    const open = value.indexOf('<', from);
+    if (open === -1) break;
+    if (!TAG_START.test(value.charAt(open + 1))) {
+      from = open + 1;
+      continue;
+    }
+    const close = value.indexOf('>', open + 1);
+    // No `>` left means no later tag can end either: the rest is text.
+    if (close === -1) break;
+
+    result += value.slice(copied, open);
+    if (LINE_BREAK_TAG.test(value.slice(open + 1, close).trim())) {
+      result += '\n';
+    }
+    copied = from = close + 1;
+  }
+  return result + value.slice(copied);
+};
+
 /**
  * The lines of a text that may hold HTML: line-ending tags become line breaks,
  * other tags are removed, entities are decoded and spaces are collapsed. Blank
  * lines are dropped.
  */
 export const htmlToLines = (value: string): string[] =>
-  decodeEntities(
-    value
-      .replace(/<\s*br\s*\/?>|<\/\s*(?:p|li|div|h[1-6]|tr)\s*>/gi, '\n')
-      .replace(/<[^>]*>/g, '')
-  )
+  decodeEntities(stripTags(value))
     .split(/\r\n|\n|\r/)
     .map(line => line.replace(/\s+/g, ' ').trim())
     .filter(line => line !== '');

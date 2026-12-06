@@ -55,6 +55,78 @@ describe('htmlToLines', () => {
     expect(htmlToLines('1 &lt; 2 &amp; 3 &gt; 2')).toEqual(['1 < 2 & 3 > 2']);
   });
 
+  it.each([
+    ['Use < 1 tsp salt; cook > 10 min.', 'Use < 1 tsp salt; cook > 10 min.'],
+    ['Use <1 tsp salt; cook >10 min', 'Use <1 tsp salt; cook >10 min'],
+    ['a << b >> c', 'a << b >> c'],
+    ['5 < 6 and 7 > 3', '5 < 6 and 7 > 3'],
+    ['Heat to <= 90 °C, then > 80', 'Heat to <= 90 °C, then > 80'],
+    ['a < b', 'a < b'],
+    ['a <', 'a <'],
+    ['<', '<'],
+  ])('keeps a comparison that is not a tag: %j', (input, expected) => {
+    expect(htmlToLines(input)).toEqual([expected]);
+  });
+
+  it('removes a tag next to comparison text, and only the tag', () => {
+    expect(htmlToLines('Use <b>< 1 tsp</b> salt; cook > 10 min')).toEqual([
+      'Use < 1 tsp salt; cook > 10 min',
+    ]);
+  });
+
+  it.each([
+    ['<br>', 'a<br>b'],
+    ['<br/>', 'a<br/>b'],
+    ['<br />', 'a<br />b'],
+    ['<BR>', 'a<BR>b'],
+    ['</p>', 'a</p>b'],
+    ['</ li >', 'a</ li >b'],
+    ['</h2>', 'a</h2>b'],
+  ])('breaks the line at %s', (_tag, input) => {
+    expect(htmlToLines(input)).toEqual(['a', 'b']);
+  });
+
+  it.each([
+    ['a comment', 'a<!-- note -->b', 'ab'],
+    ['a doctype', 'a<!DOCTYPE html>b', 'ab'],
+    ['a processing instruction', 'a<?xml version="1"?>b', 'ab'],
+    ['an attribute', 'a<span class="x">b</span>', 'ab'],
+    ['a tag with a newline in it', 'a<span\nclass="x">b', 'ab'],
+  ])('still removes %s', (_name, input, expected) => {
+    expect(htmlToLines(input)).toEqual([expected]);
+  });
+
+  it('keeps the text after a tag that never ends', () => {
+    expect(htmlToLines('a <b never ends')).toEqual(['a <b never ends']);
+    expect(htmlToLines('<p>a</p> then <b')).toEqual(['a', 'then <b']);
+  });
+
+  it.each([
+    ['<', '<'],
+    ['< ', '< '],
+    ['<a', '<a'],
+    ['</', '</'],
+    ['<a ', '<a '],
+    ['<!', '<!'],
+    ['<br', '<br'],
+  ])('stays fast on a long run of %j (no `>` anywhere)', (_name, unit) => {
+    const started = Date.now();
+    htmlToLines(unit.repeat(1_000_000));
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  it.each([
+    ['<', '>'],
+    ['<a', '>'],
+    ['<br', '/>'],
+    ['</p', '>'],
+  ])('stays fast on many %j tags that do end', (open, close) => {
+    const started = Date.now();
+    htmlToLines((open + close).repeat(300_000));
+    htmlToLines(open.repeat(300_000) + close);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
   it('returns no lines for nothing', () => {
     expect(htmlToLines('')).toEqual([]);
     expect(htmlToLines('<br><p></p>')).toEqual([]);
