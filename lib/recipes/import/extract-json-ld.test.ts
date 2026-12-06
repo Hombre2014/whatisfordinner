@@ -25,6 +25,72 @@ describe('extractJsonLdBlocks', () => {
     expect(extractJsonLdBlocks(html)).toEqual([{ a: 1 }, { b: 2 }]);
   });
 
+  it('finds the end of the opening tag outside quoted attributes', () => {
+    const html = [
+      `<script data-note=">" type="application/ld+json">{"a":1}</script>`,
+      `<script data-note='a > b' type='application/ld+json'>{"b":2}</script>`,
+      `<script data-note="<script>" type=application/ld+json>{"c":3}</script>`,
+    ].join('');
+
+    expect(extractJsonLdBlocks(html)).toEqual([{ a: 1 }, { b: 2 }, { c: 3 }]);
+  });
+
+  it('does not take text inside another attribute for the type', () => {
+    const html = [
+      `<script data-note='type="application/ld+json"'>{"a":1}</script>`,
+      `<script data-note="x" type="text/plain">{"b":2}</script>`,
+      script('{"real":true}'),
+    ].join('');
+
+    expect(extractJsonLdBlocks(html)).toEqual([{ real: true }]);
+  });
+
+  it.each([
+    ['data-type', `data-type="application/ld+json"`],
+    ['x-type', `x-type=application/ld+json`],
+    ['mytype', `mytype='application/ld+json'`],
+    ['a type that only starts alike', `type="application/ld+jsonx"`],
+    ['an empty type', `type=""`],
+    ['no value', `type`],
+  ])('does not treat %s as the script type', (_name, attrs) => {
+    expect(extractJsonLdBlocks(script('{"a":1}', attrs))).toEqual([]);
+  });
+
+  it('uses the first of two type attributes, as a browser does', () => {
+    expect(
+      extractJsonLdBlocks(
+        script('{"a":1}', 'type="text/plain" type="application/ld+json"')
+      )
+    ).toEqual([]);
+    expect(
+      extractJsonLdBlocks(
+        script('{"a":1}', 'type="application/ld+json" type="text/plain"')
+      )
+    ).toEqual([{ a: 1 }]);
+  });
+
+  it('accepts a type with parameters and spaces', () => {
+    expect(
+      extractJsonLdBlocks(
+        script('{"a":1}', 'type = " Application/LD+JSON ; charset=utf-8 "')
+      )
+    ).toEqual([{ a: 1 }]);
+  });
+
+  it('stops at a quote that never closes', () => {
+    expect(
+      extractJsonLdBlocks('<script data-x="oops type="application/ld+json">{}')
+    ).toEqual([]);
+  });
+
+  it('is fast on a page of many unfinished attributes', () => {
+    const started = Date.now();
+    extractJsonLdBlocks('<script a="'.repeat(100_000));
+    extractJsonLdBlocks('<script a=b '.repeat(100_000));
+    extractJsonLdBlocks('<script a = '.repeat(100_000));
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
   it('skips a block that is not JSON and keeps the others', () => {
     const html = script('{oops') + script('{"ok":true}');
     expect(extractJsonLdBlocks(html)).toEqual([{ ok: true }]);

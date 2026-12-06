@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed in 0.0.12
 
+- The JSON-LD reader (`extract-json-ld.ts`) now reads a `<script>` opening tag attribute by attribute: a `>` inside a quoted value no longer ends the tag, and only an attribute named exactly `type` counts (not `data-type` or text inside another value), so the right script is chosen.
 - `safeFetch` now closes the connection whenever it stops early (redirect, error status, wrong content type, too large, deadline). Before, a redirect or error answer with an endless body was read and thrown away with `resume()`, which kept the socket open without a deadline or size limit.
 - The address guard (`lib/net/ip-guard.ts`) now allows IPv6 only inside `2000::/3`, minus the documentation (`2001:db8::/32`, `3fff::/20`) and protocol (`2001::/23`) ranges, instead of blocking a list of ranges. This closes the local-use NAT64 prefix `64:ff9b:1::/48`, which could reach any IPv4 address (cloud metadata included), and refuses unallocated space such as `fbff::`.
 - Recipe forms (add, edit, import) started fresh when you come back to them. With `cacheComponents`, Next keeps a page you left hidden, so the import form still showed an old warning and the edit form still showed the name from before the last save. The edit page is also revalidated after a save.

@@ -13,7 +13,75 @@ const MAX_DEPTH = 8;
 
 const SCRIPT_START = /<script\b/gi;
 const SCRIPT_END = /<\/script\s*>/gi;
-const JSON_LD_TYPE = /\btype\s*=\s*["']?\s*application\/ld\+json/i;
+const SPACE = /\s/;
+
+/**
+ * Reads the opening tag that starts at `from` (just after `<script`): where it
+ * ends, and its attributes by name. Quotes are respected, so a `>` inside an
+ * attribute value does not end the tag, and a name is the whole name:
+ * `data-type` is not `type`. One forward pass; `null` when the tag never ends
+ * (or a quote never closes).
+ */
+const readOpeningTag = (
+  html: string,
+  from: number
+): { end: number; attributes: Map<string, string> } | null => {
+  const attributes = new Map<string, string>();
+  const length = html.length;
+  let i = from;
+
+  while (i < length) {
+    const char = html[i];
+    if (char === '>') return { end: i, attributes };
+    if (SPACE.test(char) || char === '/') {
+      i++;
+      continue;
+    }
+
+    const nameStart = i;
+    while (
+      i < length &&
+      !SPACE.test(html[i]) &&
+      html[i] !== '=' &&
+      html[i] !== '>' &&
+      html[i] !== '/'
+    ) {
+      i++;
+    }
+    const name = html.slice(nameStart, i).toLowerCase();
+    // A stray `=` with no name is skipped by the loop above on the next turn.
+    if (name === '') {
+      i++;
+      continue;
+    }
+
+    while (i < length && SPACE.test(html[i])) i++;
+    let value = '';
+    if (html[i] === '=') {
+      i++;
+      while (i < length && SPACE.test(html[i])) i++;
+      const quote = html[i];
+      if (quote === '"' || quote === "'") {
+        const close = html.indexOf(quote, i + 1);
+        if (close === -1) return null;
+        value = html.slice(i + 1, close);
+        i = close + 1;
+      } else {
+        const valueStart = i;
+        while (i < length && !SPACE.test(html[i]) && html[i] !== '>') i++;
+        value = html.slice(valueStart, i);
+      }
+    }
+    // As in a browser, the first of two equal names counts.
+    if (!attributes.has(name)) attributes.set(name, value);
+  }
+  return null;
+};
+
+/** Whether the attributes say the script holds JSON-LD. */
+const isJsonLd = (attributes: Map<string, string>): boolean =>
+  (attributes.get('type') ?? '').split(';')[0].trim().toLowerCase() ===
+  'application/ld+json';
 
 /** Takes off the wrappers some sites put around the JSON. */
 const unwrap = (source: string): string =>
@@ -55,14 +123,15 @@ export const extractJsonLdBlocks = (html: string): unknown[] => {
     const start = SCRIPT_START.exec(html);
     if (!start) break;
 
-    const tagEnd = html.indexOf('>', start.index);
-    if (tagEnd === -1) break;
+    const tag = readOpeningTag(html, start.index + start[0].length);
+    if (!tag) break;
+    const tagEnd = tag.end;
     SCRIPT_END.lastIndex = tagEnd + 1;
     const end = SCRIPT_END.exec(html);
     if (!end) break;
     position = end.index + end[0].length;
 
-    if (JSON_LD_TYPE.test(html.slice(start.index, tagEnd))) {
+    if (isJsonLd(tag.attributes)) {
       const parsed = parseJson(html.slice(tagEnd + 1, end.index));
       if (parsed !== undefined) blocks.push(parsed);
     }
