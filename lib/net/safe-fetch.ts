@@ -2,6 +2,7 @@ import { lookup as dnsLookup, type LookupAddress } from 'node:dns';
 import http from 'node:http';
 import https from 'node:https';
 import { isIP } from 'node:net';
+import type { Transform } from 'node:stream';
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 import { isBlockedAddress } from './ip-guard';
 
@@ -172,10 +173,19 @@ const requestOnce = (
     if (remaining <= 0) return resolve({ type: 'error', error: 'timeout' });
 
     let settled = false;
+    let decoder: Transform | null = null;
     const finish = (hop: Hop) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      // Stopping early must really stop: reading and discarding a body
+      // (`resume()`) would keep the socket busy for as long as the server
+      // keeps sending, with no deadline and no size limit left. Destroying the
+      // request drops the rest of the response and closes the connection.
+      if (hop.type !== 'done') {
+        decoder?.destroy();
+        request.destroy();
+      }
       resolve(hop);
     };
 
@@ -225,7 +235,6 @@ const requestOnce = (
 
         if (REDIRECT_STATUSES.has(status)) {
           const location = response.headers.location;
-          response.resume();
           return finish(
             location
               ? { type: 'redirect', location }
@@ -233,28 +242,25 @@ const requestOnce = (
           );
         }
         if (status < 200 || status > 299) {
-          response.resume();
           return finish({ type: 'error', error: 'badStatus', status });
         }
 
         const header = response.headers['content-type'] ?? '';
         const type = header.split(';')[0].trim().toLowerCase();
         if (!matchesType(type, options.contentTypes)) {
-          response.destroy();
           return finish({ type: 'error', error: 'badContentType' });
         }
 
         const declared = Number(response.headers['content-length']);
         if (Number.isFinite(declared) && declared > options.maxBytes) {
-          response.destroy();
           return finish({ type: 'error', error: 'tooLarge' });
         }
 
-        const decoder = decoderFor(response.headers['content-encoding']);
-        if (decoder === undefined) {
-          response.destroy();
+        const chosen = decoderFor(response.headers['content-encoding']);
+        if (chosen === undefined) {
           return finish({ type: 'error', error: 'networkError' });
         }
+        decoder = chosen;
 
         const chunks: Buffer[] = [];
         let total = 0;
@@ -264,8 +270,6 @@ const requestOnce = (
           if (total > options.maxBytes) {
             // Counted after decompression, so a small compressed bomb is cut
             // off as soon as it grows past the limit.
-            response.destroy();
-            decoder?.destroy();
             return finish({ type: 'error', error: 'tooLarge' });
           }
           chunks.push(chunk);

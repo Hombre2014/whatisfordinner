@@ -199,6 +199,92 @@ describe('safeFetch: a normal page', () => {
   });
 });
 
+describe('safeFetch: a server that never stops sending', () => {
+  /**
+   * A handler that answers with `headers` and then sends a chunk every few
+   * milliseconds until the connection is closed. `closed` resolves when the
+   * server sees that happen.
+   */
+  const endless = (status: number, headers: Record<string, string>) => {
+    let resolveClosed: () => void = () => {};
+    const closed = new Promise<void>(resolve => {
+      resolveClosed = resolve;
+    });
+    const handler: http.RequestListener = (_request, response) => {
+      response.writeHead(status, headers);
+      const timer = setInterval(() => response.write('x'.repeat(1024)), 5);
+      response.on('close', () => {
+        clearInterval(timer);
+        resolveClosed();
+      });
+    };
+    return { handler, closed };
+  };
+
+  const stopsSoon = (closed: Promise<void>) =>
+    Promise.race([
+      closed.then(() => 'closed'),
+      new Promise(resolve => setTimeout(() => resolve('still open'), 2000)),
+    ]);
+
+  it.each([
+    [302, { Location: '/elsewhere' }],
+    [500, { 'Content-Type': 'text/html' }],
+    [404, {}],
+  ] as const)(
+    'closes the connection after a %i answer instead of reading the body',
+    async (status, headers) => {
+      const server = endless(status, headers);
+      handler = server.handler;
+
+      const result = await safeFetch(
+        url('/'),
+        // A redirect is followed, so stop it from asking again.
+        { ...HTML, maxRedirects: 0 },
+        testDeps()
+      );
+
+      expect(result.ok).toBe(false);
+      expect(await stopsSoon(server.closed)).toBe('closed');
+    }
+  );
+
+  it('closes the connection when the content type is not accepted', async () => {
+    const server = endless(200, { 'Content-Type': 'application/zip' });
+    handler = server.handler;
+
+    expect(await safeFetch(url('/'), HTML, testDeps())).toMatchObject({
+      ok: false,
+      error: 'badContentType',
+    });
+    expect(await stopsSoon(server.closed)).toBe('closed');
+  });
+
+  it('closes the connection when the body grows past the limit', async () => {
+    const server = endless(200, { 'Content-Type': 'text/html' });
+    handler = server.handler;
+
+    expect(
+      await safeFetch(url('/'), { ...HTML, maxBytes: 4096 }, testDeps())
+    ).toMatchObject({ ok: false, error: 'tooLarge' });
+    expect(await stopsSoon(server.closed)).toBe('closed');
+  });
+
+  it('closes the connection when the deadline passes', async () => {
+    const server = endless(200, { 'Content-Type': 'text/html' });
+    handler = server.handler;
+
+    expect(
+      await safeFetch(
+        url('/'),
+        { ...HTML, timeoutMs: 150, maxBytes: 1e9 },
+        testDeps()
+      )
+    ).toMatchObject({ ok: false, error: 'timeout' });
+    expect(await stopsSoon(server.closed)).toBe('closed');
+  });
+});
+
 describe('safeFetch: redirects', () => {
   it('follows a redirect, also a relative one', async () => {
     handler = (request, response) => {
