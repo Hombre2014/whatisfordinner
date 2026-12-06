@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed in 0.0.12
 
+- The address guard (`lib/net/ip-guard.ts`) now allows IPv6 only inside `2000::/3`, minus the documentation (`2001:db8::/32`, `3fff::/20`) and protocol (`2001::/23`) ranges, instead of blocking a list of ranges. This closes the local-use NAT64 prefix `64:ff9b:1::/48`, which could reach any IPv4 address (cloud metadata included), and refuses unallocated space such as `fbff::`.
 - Recipe forms (add, edit, import) started fresh when you come back to them. With `cacheComponents`, Next keeps a page you left hidden, so the import form still showed an old warning and the edit form still showed the name from before the last save. The edit page is also revalidated after a save.
 
 ## [0.0.11] - 2026-12-04

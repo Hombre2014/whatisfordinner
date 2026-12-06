@@ -93,7 +93,7 @@ const embeddedIpv4 = (high: number, low: number): Ipv4 => [
 ];
 
 const isBlockedIpv6 = (g: number[]): boolean => {
-  const [g0, g1, g2, g3, , g5, g6, g7] = g;
+  const [g0, g1, g2, , , g5, g6, g7] = g;
 
   // ::/96 covers the unspecified address, the loopback address and the old
   // IPv4-compatible form; none is a real destination.
@@ -106,18 +106,21 @@ const isBlockedIpv6 = (g: number[]): boolean => {
   if (g0 === 0x64 && g1 === 0xff9b && g.slice(2, 6).every(x => x === 0)) {
     return isBlockedIpv4(embeddedIpv4(g6, g7));
   }
+  // Everything below is judged as a global address. Public IPv6 addresses
+  // are only ever handed out from 2000::/3, so anything outside it is refused:
+  // unique local (fc00::/7), link-local (fe80::/10), multicast (ff00::/8),
+  // the local-use NAT64 prefix 64:ff9b:1::/48 (RFC 8215, which can be routed
+  // to any IPv4 address), the discard prefix 100::/64, unallocated space such
+  // as fbff::, and every range assigned later. This list of "allowed" is
+  // safer than a list of "blocked", which has to be complete to be safe.
+  if ((g0 & 0xe000) !== 0x2000) return true;
   // 2002::/16, 6to4: the IPv4 address is in bits 16 to 48.
   if (g0 === 0x2002) return isBlockedIpv4(embeddedIpv4(g1, g2));
-  // 2001::/32, Teredo tunnels; 2001:db8::/32, documentation.
-  if (g0 === 0x2001 && (g1 === 0 || g1 === 0x0db8)) return true;
-  // 100::/64, discard-only.
-  if (g0 === 0x100 && g1 === 0 && g2 === 0 && g3 === 0) return true;
-  // fc00::/7 unique local, fe80::/10 link-local, fec0::/10 site-local
-  // (deprecated), ff00::/8 multicast.
-  if ((g0 & 0xfe00) === 0xfc00) return true;
-  if ((g0 & 0xffc0) === 0xfe80) return true;
-  if ((g0 & 0xffc0) === 0xfec0) return true;
-  if ((g0 & 0xff00) === 0xff00) return true;
+  // 2001::/23, IETF protocol assignments (Teredo, benchmarking, ORCHID, ...);
+  // 2001:db8::/32, documentation.
+  if (g0 === 0x2001 && (g1 < 0x0200 || g1 === 0x0db8)) return true;
+  // 3fff::/20, documentation (RFC 9637).
+  if (g0 === 0x3fff && g1 < 0x1000) return true;
   return false;
 };
 
