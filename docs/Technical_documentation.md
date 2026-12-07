@@ -110,6 +110,8 @@ docs/                 project documentation
 | `pnpm db:generate`                  | Generate a migration from the schema       |
 | `pnpm db:migrate`                   | Apply migrations (`DATABASE_URL_UNPOOLED`) |
 | `pnpm db:studio`                    | Drizzle Studio                             |
+| `pnpm db:seed-ingredients`          | Load the starter ingredient dictionary     |
+| `pnpm db:backfill-ingredients`      | Read old ingredient lines (`-- --dry`)     |
 
 Before finishing a change: `pnpm typecheck && pnpm lint && pnpm test:run`.
 
@@ -162,7 +164,7 @@ Exact names are confirmed when each integration is built.
 - Excluded from coverage: `components/ui/**` (generated) and `app/layout.tsx` (uses `next/font`).
 - Details and templates: [.github/skills/testing/SKILL.md](../.github/skills/testing/SKILL.md).
 
-## 6. Data model (`users` Implemented in 0.0.7, the first `recipes` and `recipe_ingredients` columns in 0.0.8, `recipes.is_favorite` in 0.0.9, `recipes.source_url` in 0.0.12; the rest Planned)
+## 6. Data model (`users` Implemented in 0.0.7, the first `recipes` and `recipe_ingredients` columns in 0.0.8, `recipes.is_favorite` in 0.0.9, `recipes.source_url` in 0.0.12, the ingredient model in 0.0.13; the rest Planned)
 
 Postgres on Neon with Drizzle. Schema is defined in TypeScript (`lib/db/schema.ts`) and changed only through committed migrations (`drizzle-kit generate`). Data can be inspected with Drizzle Studio (`drizzle-kit studio`).
 
@@ -203,9 +205,11 @@ erDiagram
 
 **`ingredients`** — the canonical ingredient dictionary, shared by all users.
 `id`, `key` (unique, for example `chicken-breast`), `category` (produce, dairy, meat, ...), `parent_id` (for example `chicken-breast` → `chicken`), `is_staple` (salt, water, oil, ... assumed to be on hand).
+**Implemented in 0.0.13** (migration `drizzle/0008_add-ingredient-model.sql`): `id`, `key` (unique) and `created_at` only. `category`, `parent_id` and `is_staple` arrive with the pantry (M5) and the dinner search (M7). Filled by `pnpm db:seed-ingredients` from `lib/ingredients/seed-data.ts` (about 270 common ingredients).
 
 **`ingredient_names`** — every name an ingredient can have, per language.
 `ingredient_id`, `locale` (`en` or `bg`), `name`, `is_plural`, `is_synonym`. This table makes matching language-independent: "пилешки гърди", "chicken breast" and "chicken breasts" all resolve to one ingredient.
+**Implemented in 0.0.13:** `id`, `ingredient_id` (FK, `ON DELETE CASCADE`, indexed), `locale`, `name` (normalized: lower case, letters and digits, single spaces), `source` (`seed` or `user`) and `created_at`, with a unique constraint on `(locale, name)`: one spelling means one ingredient within a language. Singular and plural are both written out in the seed instead of flagged (`is_plural` and `is_synonym` were not needed). The seed uses `ON CONFLICT DO NOTHING`, so a `user` row (a correction, built with the pantry) is never overwritten.
 
 **`equipment`** — catalog of kitchen tools (oven, stove, grill, air fryer, microwave, mixer, food processor, blender, slow cooker, pressure cooker, ...). `id`, `key` (unique), localized names.
 **`user_equipment`** — `user_id`, `equipment_id` (nullable), `custom_name` (for items not in the catalog).
@@ -221,7 +225,8 @@ Nutrition is stored in `data.nutrition` (`NutritionInformation`).
 
 **`recipe_ingredients`** — parsed ingredients.
 `recipe_id`, `position`, `original_text`, `ingredient_id` (nullable if unmatched), `name`, `quantity`, `unit`, `optional`. Needed because schema.org `recipeIngredient` is free text such as `"2 cups flour, sifted"`, which cannot be matched against a pantry. **This table is the key to "What can I have for dinner?".**
-**Implemented in 0.0.8 (first part):** only `recipe_id` (FK, `ON DELETE CASCADE`), `position` and `original_text`, with the primary key `(recipe_id, position)`. Ingredients are free text for now; `ingredient_id`, `name`, `quantity`, `unit` and `optional` arrive with the ingredient dictionary and the dinner search.
+**Implemented in 0.0.8 (first part):** only `recipe_id` (FK, `ON DELETE CASCADE`), `position` and `original_text`, with the primary key `(recipe_id, position)`.
+**Added in 0.0.13** (migration `drizzle/0008_add-ingredient-model.sql`): `quantity numeric(10,3)` and `quantity_max` (the upper end of a range), `unit text` (a key of `lib/ingredients/units.ts`), `name text`, `note text`, `optional boolean not null default false` and `ingredient_id uuid` (FK to `ingredients`, `ON DELETE SET NULL`, indexed). `original_text` is always kept as the author wrote it. `name IS NULL` means "not read yet", which is how `pnpm db:backfill-ingredients` finds the lines saved before 0.0.13. `createRecipe` and `updateRecipe` fill the columns on every save.
 
 **`recipe_equipment`** — `recipe_id`, `equipment_id`. Filled from the schema.org `tool` field when present, otherwise inferred from instruction text ("preheat the oven"), and editable by the user.
 
@@ -303,14 +308,22 @@ The page is `/recipes/import` ("Add from a link", linked from the library next t
 
 **Code:** `lib/net/` (`ip-guard.ts`, `safe-fetch.ts`), `lib/recipes/import/` (`decode-page`, `extract-json-ld`, `html-text`, `map-recipe`, `read-recipe-page`, `import-image`, `import-form`), `lib/recipes/normalize-source-url.ts`.
 
-### 8.2 Ingredient parsing and matching
+### 8.2 Ingredient parsing and matching (Implemented in 0.0.13; the pantry side Planned)
 
-1. Parse each `recipeIngredient` line into quantity, unit and name (an npm library such as `parse-ingredient`, or Spoonacular's parse endpoint — **Open**).
-2. Normalize the name: lower-case, strip quantities, preparation notes ("sifted", "chopped") and plurals.
-3. Look it up in `ingredient_names` to find the canonical `ingredient_id`. Unmatched names are kept as text and can be fixed by the user, which also teaches the dictionary.
-4. Matching uses the ingredient hierarchy: a pantry item `chicken` can satisfy `chicken-breast` only if the user allows it ("close match"); exact matches rank higher.
+No library: our own rules, in `lib/ingredients/`, because the lines are English and Bulgarian and every part is optional.
 
-The canonical dictionary starts small (common ingredients, English and Bulgarian) and grows over time. Quality of this step decides how good "What can I have for dinner?" feels, so it gets the most test cases.
+1. **Parse** (`parse-ingredient.ts`, `parseIngredientLine(line)`): a pure function that never throws. It returns `quantity`, `quantityMax`, `unit`, `name`, `note` and `optional`; the original line is kept next to them.
+   - Amounts: integers, decimals with `.` or `,`, fractions (`1/2`), mixed numbers (`1 1/2`), vulgar fractions (`½`, `1½`), ranges (`2-3`, `2 to 3`, `1 или 2`) and attached units (`500g`). "a", "an", "one", "една" before a unit count as 1, "half" as 0.5; "about" and "около" are dropped. A quantity must be above 0 and at most 1,000,000.
+   - Units (`units.ts`): a typed list of about 40 keys with English and Bulgarian spellings (`tbsp`, `ст.л.`, `чаша`, ...), kept as written, **no conversion** (a tablespoon is not the same everywhere, and a cup of flour is not a cup of sugar). Ambiguous spellings (`t`, `T`, `c`, `in`, `сл`) are left out on purpose. A line with no number may start with a unit only for the "by eye" units (`pinch`, `clove`, `щипка`, ...). A unit is not read when nothing would be left for the name.
+   - Notes: text in parentheses and everything after the first comma (not inside a number such as `1,5`) go to `note`; a trailing "to taste", "по вкус", "for serving", ... too. "optional", "по желание" and similar set `optional`.
+   - Anything it cannot read stays in `name` (never empty); if nothing at all can be read, every other field is empty and `name` is the cleaned line.
+2. **Match** (`ingredient-matcher.ts`, `createIngredientMatcher(entries).match(name, locale)`): normalize (NFC, lower case, letters and digits), then try, in order: the name as it is, in the recipe language and then in the other one; the name without descriptors ("fresh", "chopped", "large", "пресен", "нарязан", ...; "ground" is kept, "ground beef" is its own ingredient); then the **end of the phrase**, longest first ("extra virgin olive oil" → "olive oil"; the head noun is last). The last word is also tried in its English singular form (`tomatoes` → `tomato`, `berries` → `berry`, `leaves` → `leaf`). Bulgarian forms are spelled out in the dictionary. No match gives `ingredient_id = null`; the line is still saved.
+3. **Dictionary** (`ingredient-dictionary.ts`): `getIngredientMatcher()` loads every name from `ingredient_names` and caches it for 5 minutes per process. If the load fails it returns `null`, so saving a recipe never fails because of it; the lines are saved unlinked and linked by the backfill.
+4. **Where it runs:** `createRecipe` and `updateRecipe` read the lines before the transaction (`readIngredientColumns`) and write the columns with the line. Importing a recipe goes through `createRecipe`, so it is covered too.
+5. **Scripts** (run by the user, like `db:migrate`; they read `.env.local`): `pnpm db:seed-ingredients` (idempotent; reports how many ingredients and names were new) and `pnpm db:backfill-ingredients` (reads only lines with `name IS NULL`; `-- --dry` counts without writing; run the seed first so the lines get linked).
+6. Later (M5, M7): the correction screen (a `user` name row teaches the dictionary), hierarchy matching ("a pantry `chicken` can satisfy `chicken-breast` only if the user allows it"), and the search itself.
+
+The dictionary is a start, not a finished list. Quality of this step decides how good "What can I have for dinner?" feels, so it gets the most test cases.
 
 ### 8.3 "What can I have for dinner?"
 
@@ -487,7 +500,7 @@ Summary of the rules in [security.instructions.md](../.github/instructions/secur
 | Decision                         | Options                                           | Needed by                       |
 | -------------------------------- | ------------------------------------------------- | ------------------------------- |
 | Visual identity (palette, fonts) | Decided: Fresh Basil, Rubik + Nunito Sans         | Done (M1)                       |
-| Ingredient parsing               | `parse-ingredient` (npm) or Spoonacular endpoint  | M4                              |
+| Ingredient parsing               | Decided: own rules and two dictionaries (0.0.13)  | Done (0.0.13)                   |
 | Nutrition source                 | Edamam or USDA FoodData Central                   | M9                              |
 | Translation provider             | Azure first; compare Bulgarian quality with DeepL | M9                              |
 | End-to-end tests                 | Playwright (likely)                               | When the first full flow exists |

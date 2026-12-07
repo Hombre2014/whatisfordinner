@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.13] - 2026-12-06
+
+### Added in 0.0.13
+
+- **Ingredient model (start of M5).** Every ingredient line is now read into quantity, unit, name, note and an optional flag, and the name is linked to a canonical ingredient when the dictionary knows it. The original line is always kept and shown as before; there is no change in the UI. This is the base for the pantry and the "What can I have for dinner?" search.
+- **Parser** `lib/ingredients/parse-ingredient.ts`: our own rules, English and Bulgarian, never throws. Handles integers, decimals with `.` or `,`, fractions, mixed numbers, vulgar fractions, ranges, attached units (`500g`), "a pinch of", "half a cup", "about", notes in parentheses or after a comma, "optional" / "по желание", and a trailing "to taste" / "по вкус".
+- **Units** `lib/ingredients/units.ts`: about 40 unit keys with English and Bulgarian spellings, no conversion; ambiguous spellings (`t`, `T`, `c`, `in`, `сл`) are left out on purpose.
+- **Matcher** `lib/ingredients/ingredient-matcher.ts` and the cached dictionary loader `ingredient-dictionary.ts` (5 minutes per process; a failed load never blocks a save).
+- **Seed** `lib/ingredients/seed-data.ts`: about 270 common ingredients with English and Bulgarian names, plural and singular written out. Checked by integrity tests (unique keys, no spelling shared by two ingredients, both languages present).
+- **Migration** `drizzle/0008_add-ingredient-model.sql`: new tables `ingredients` and `ingredient_names`; new columns on `recipe_ingredients` (`quantity`, `quantity_max`, `unit`, `name`, `note`, `optional`, `ingredient_id`).
+- **Scripts** `pnpm db:seed-ingredients` (idempotent, keeps user corrections) and `pnpm db:backfill-ingredients` (reads the lines saved before this version; `-- --dry` only counts). Run `pnpm db:migrate`, then the seed, then the backfill.
+- Tests for the parser, units, matcher, seed data, dictionary cache, seed and backfill (with a fake database) and the store.
+
+### Changed in 0.0.13
+
+- `createRecipe` and `updateRecipe` parse and match the lines before the transaction and write the new columns. Importing a recipe uses `createRecipe`, so it is covered too.
+- `docs/Technical_documentation.md` (sections 4.1, 6.2, 8.2, 15), `docs/Development_plan.md` (M5 items ticked) are updated.
+
 ## [0.0.12] - 2026-12-05
 
 ### Added in 0.0.12
@@ -301,6 +319,7 @@ Editing a recipe, favorites, images (Cloudinary), search and filters, servings s
   - `Technical_documentation.md` (placeholder)
   - `CHANGELOG.md`
 
+[0.0.13]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.12...v0.0.13
 [0.0.12]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.11...v0.0.12
 [0.0.11]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.10...v0.0.11
 [0.0.10]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.9...v0.0.10
