@@ -90,7 +90,11 @@ export const backfillIngredients = async (
           .where(
             and(
               eq(recipeIngredients.recipeId, row.recipeId),
-              eq(recipeIngredients.position, row.position)
+              eq(recipeIngredients.position, row.position),
+              // If the recipe was saved after the select above, `updateRecipe`
+              // replaced this line with one that is already read (it has a
+              // name). Writing the old text's result over it would be wrong.
+              isNull(recipeIngredients.name)
             )
           );
       }

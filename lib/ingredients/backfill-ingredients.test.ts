@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const holder = vi.hoisted(() => ({
@@ -22,9 +23,15 @@ type Row = {
 
 let pages: Row[][] = [];
 const updates: unknown[] = [];
+const updateConditions: unknown[] = [];
 const set = vi.fn((values: unknown) => {
   updates.push(values);
-  return { where: () => Promise.resolve() };
+  return {
+    where: (condition: unknown) => {
+      updateConditions.push(condition);
+      return Promise.resolve();
+    },
+  };
 });
 
 holder.db = {
@@ -51,6 +58,7 @@ const row = (position: number, originalText: string, language = 'en'): Row => ({
 describe('backfillIngredients', () => {
   beforeEach(() => {
     updates.length = 0;
+    updateConditions.length = 0;
     set.mockClear();
     holder.getIngredientMatcher.mockReset();
     holder.getIngredientMatcher.mockResolvedValue({
@@ -77,6 +85,19 @@ describe('backfillIngredients', () => {
       }),
       expect.objectContaining({ quantity: null, ingredientId: null }),
     ]);
+  });
+
+  it('only writes a line that is still unread (a recipe saved meanwhile wins)', async () => {
+    await backfillIngredients();
+
+    const { sql, params } = new PgDialect().sqlToQuery(
+      updateConditions[0] as Parameters<PgDialect['sqlToQuery']>[0]
+    );
+    // Without this, a line replaced by `updateRecipe` between the select and
+    // the update would get the parsed columns of the old text.
+    expect(sql).toContain('"name" is null');
+    expect(sql).toContain('"position" = $');
+    expect(params).toEqual(['r1', 0]);
   });
 
   it('only counts in a dry run', async () => {
