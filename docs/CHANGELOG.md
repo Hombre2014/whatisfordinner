@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Recipe page: the units follow the recipe's language, not the page's.** An English recipe on the Bulgarian page used to show "30 мин", "8 порции" and "250 ккал" next to English text. Now the numbers with units, the servings count and the decimal mark of scaled amounts use the language of the recipe (`lib/recipes/recipe-translator.ts`), while headings, labels and buttons stay in the page language. The title, description, keywords, ingredients and steps carry a `lang` attribute. Tests for both directions. Real translation of the recipe text is still M9.
 - The backfill only updates a line that is still unread (`name IS NULL`), so a recipe saved while it runs is not overwritten with the result for the old text. The timing limit of one `html-text` test (a 1,000,000-character hostile input) is 3 seconds, because code coverage slows it down.
+- **Parser:** an amount that rounds to zero (`1/10000 tsp`) is not read and stays in the name; a malformed number (`1,2,3 cups flour`, `2-1,2,3 cups`) is not cut into a quantity and leftover text; a percentage (`2% milk`, `1-2 % milk`) is part of the name, not an amount.
 - `isDryRun` (in `lib/ingredients/backfill-ingredients.ts`) reads the `--dry` flag from any position, so it works with or without a leading `--` from pnpm; tested.
 
 - `createRecipe` and `updateRecipe` parse and match the lines before the transaction and write the new columns. Importing a recipe uses `createRecipe`, so it is covered too.
