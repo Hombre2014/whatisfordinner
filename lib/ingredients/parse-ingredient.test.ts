@@ -71,6 +71,62 @@ describe('parseIngredientLine: amounts and units', () => {
     expect(parse('0 eggs')).toMatchObject({ quantity: null });
     expect(parse('99999999 eggs')).toMatchObject({ quantity: null });
   });
+
+  it('refuses an amount that rounds to zero and keeps the text', () => {
+    expect(parse('1/10000 tsp salt')).toMatchObject({
+      quantity: null,
+      unit: null,
+      name: '1/10000 tsp salt',
+    });
+    expect(parse('1/8 tsp salt')).toMatchObject({
+      quantity: 0.125,
+      unit: 'tsp',
+    });
+  });
+
+  it.each([
+    ['1,2,3 cups flour'],
+    ['1.2.3 cups flour'],
+    ['1,2,3-4 cups flour'],
+    ['2-1,2,3 cups flour'],
+  ])('keeps a malformed number in the name: %j', line => {
+    const result = parse(line);
+    expect(result.quantity).toBeNull();
+    expect(result.unit).toBeNull();
+    expect(result.name).toBe(line);
+  });
+
+  it('still reads ordinary decimals', () => {
+    expect(parse('1,5 cups flour')).toMatchObject({
+      quantity: 1.5,
+      unit: 'cup',
+    });
+    expect(parse('1.5 cups flour.')).toMatchObject({ quantity: 1.5 });
+    expect(parse('500g flour')).toMatchObject({ quantity: 500, unit: 'g' });
+  });
+
+  it.each([
+    ['2% milk'],
+    ['2 % milk'],
+    ['1-2% milk'],
+    ['1,5% milk'],
+    ['100% whole wheat flour'],
+  ])('does not read a percentage as an amount: %j', line => {
+    expect(parse(line)).toMatchObject({
+      quantity: null,
+      quantityMax: null,
+      unit: null,
+      name: line,
+    });
+  });
+
+  it('still reads an amount in front of a percentage food', () => {
+    expect(parse('2 cups 2% milk')).toMatchObject({
+      quantity: 2,
+      unit: 'cup',
+      name: '2% milk',
+    });
+  });
 });
 
 describe('parseIngredientLine: notes and flags', () => {

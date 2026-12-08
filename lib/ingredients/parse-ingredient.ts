@@ -46,8 +46,8 @@ const VULGAR_FRACTIONS: Record<string, string> = {
 const VULGAR = /(\d)?\s*([¼½¾⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])/g;
 
 // A word edge that also works for Cyrillic, where `\b` does not.
-const START = '(?<![\\p{L}\\p{N}])';
-const END = '(?![\\p{L}\\p{N}])';
+const START = String.raw`(?<![\p{L}\p{N}])`;
+const END = String.raw`(?![\p{L}\p{N}])`;
 
 const OPTIONAL = new RegExp(
   `${START}(?:optional|optionally|по желание|ако желаете|ако искате)${END}:?`,
@@ -55,7 +55,7 @@ const OPTIONAL = new RegExp(
 );
 /** Said at the end of the line about the amount; kept as a note. */
 const TRAILING_NOTE = new RegExp(
-  `\\s+(?:${[
+  String.raw`\s+(?:${[
     'to taste',
     'as needed',
     'as required',
@@ -69,28 +69,44 @@ const TRAILING_NOTE = new RegExp(
     'за украса',
     'за поръсване',
     'за запържване',
-  ].join('|')})\\s*$`,
+  ].join('|')})\s*$`,
   'iu'
 );
 const APPROXIMATELY = new RegExp(
-  `^(?:about|approx\\.?|approximately|around|ca\\.?|около|приблизително)${END}\\s*|^~\\s*`,
+  String.raw`^(?:about|approx\.?|approximately|around|ca\.?|около|приблизително)${END}\s*|^~\s*`,
   'iu'
 );
 
 const NUMBER = String.raw`\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?|[.,]\d+`;
 const RANGE_WORD = String.raw`-|–|—|to|or|до|или`;
+// A number must not run on into another digit, a fraction bar, or another
+// decimal mark and digit ("1,2,3" is not 1.2 followed by ",3").
+const NUMBER_END = String.raw`(?![\d/]|[.,]\d)`;
 const QUANTITY_RANGE = new RegExp(
-  `^(${NUMBER})\\s*(?:${RANGE_WORD})\\s*(${NUMBER})(?![\\d/])`,
+  String.raw`^(${NUMBER})\s*(?:${RANGE_WORD})\s*(${NUMBER})${NUMBER_END}`,
   'iu'
 );
-const QUANTITY_ONE = new RegExp(`^(${NUMBER})(?![\\d/])`, 'u');
+const QUANTITY_ONE = new RegExp(`^(${NUMBER})${NUMBER_END}`, 'u');
+/** "2% milk", "1-2 % milk": the number says what the food is, not how much. */
+const PERCENTAGE = new RegExp(
+  String.raw`^\d[\d.,/]*(?:\s*(?:${RANGE_WORD})\s*\d[\d.,/]*)?\s*%`,
+  'iu'
+);
+/** The start of a range whose ends could not both be read ("2-1,2,3"). */
+const RANGE_START = new RegExp(
+  String.raw`^\d[\d.,/]*\s*(?:${RANGE_WORD})\s*\d`,
+  'iu'
+);
 /** "a", "an", "one" in front of a unit: "a pinch of salt". */
-const ONE_WORD = new RegExp(`^(?:an?|one|една|един|едно)${END}\\s+`, 'iu');
-const HALF_WORD = new RegExp(
-  `^(?:half|половин)${END}\\s+(?:an?${END}\\s+)?`,
+const ONE_WORD = new RegExp(
+  String.raw`^(?:an?|one|една|един|едно)${END}\s+`,
   'iu'
 );
-const LEADING_OF = new RegExp(`^(?:of|от)${END}\\s*`, 'iu');
+const HALF_WORD = new RegExp(
+  String.raw`^(?:half|половин)${END}\s+(?:an?${END}\s+)?`,
+  'iu'
+);
+const LEADING_OF = new RegExp(String.raw`^(?:of|от)${END}\s*`, 'iu');
 
 const toNumber = (text: string): number | null => {
   const clean = text.trim().replace(/\s+/g, ' ');
@@ -107,7 +123,9 @@ const toNumber = (text: string): number | null => {
   if (!Number.isFinite(value) || value <= 0 || value > MAX_QUANTITY) {
     return null;
   }
-  return Math.round(value * 1000) / 1000;
+  const rounded = Math.round(value * 1000) / 1000;
+  // "1/10000" is above zero but rounds to 0; it stays in the name instead.
+  return rounded > 0 ? rounded : null;
 };
 
 /** The text with the notes taken out of it, and the notes. */
@@ -160,6 +178,7 @@ const readQuantity = (
   word: boolean;
 } => {
   const none = { quantity: null, quantityMax: null, rest: text, word: false };
+  if (PERCENTAGE.test(text)) return none;
 
   const range = QUANTITY_RANGE.exec(text);
   if (range) {
@@ -174,6 +193,8 @@ const readQuantity = (
       };
     }
   }
+  // A broken range is not an amount followed by more text.
+  if (RANGE_START.test(text)) return none;
   const one = QUANTITY_ONE.exec(text);
   if (one) {
     const value = toNumber(one[1]);
