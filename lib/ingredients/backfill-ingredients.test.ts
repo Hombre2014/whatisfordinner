@@ -10,7 +10,8 @@ vi.mock('./ingredient-dictionary', () => ({
   getIngredientMatcher: holder.getIngredientMatcher,
 }));
 
-const { backfillIngredients } = await import('./backfill-ingredients');
+const { backfillIngredients, isDryRun } =
+  await import('./backfill-ingredients');
 
 type Row = {
   recipeId: string;
@@ -102,4 +103,20 @@ describe('backfillIngredients', () => {
     pages = [[]];
     expect(await backfillIngredients()).toMatchObject({ read: 0 });
   });
+});
+
+describe('isDryRun', () => {
+  it.each([[['--dry']], [['--', '--dry']], [['--dry', '--other']]])(
+    'is true for %j',
+    argv => {
+      expect(isDryRun(argv)).toBe(true);
+    }
+  );
+
+  it.each([[[]], [['--']], [['dry']], [['--dryrun']]])(
+    'is false for %j',
+    argv => {
+      expect(isDryRun(argv)).toBe(false);
+    }
+  );
 });

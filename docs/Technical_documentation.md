@@ -440,6 +440,7 @@ Rejected: Edamam Meal Planner (meal planning is out of scope) and Edamam Recipe 
 - **Bulgarian wording** is drafted by the assistant and reviewed by the project owner.
 - Dates, numbers and units are formatted for the locale; the profile's unit system (metric or imperial) controls recipe quantities.
 - Recipe content is not part of the UI messages; see [8.5](#85-translation).
+- **Recipe page: content language vs. page language (0.0.13).** Headings, labels and buttons follow the page language. Everything that belongs to the recipe follows `recipes.language`: the units after a number ("30 min", "250 kcal", "12.5 g", "8 servings"), the decimal mark of scaled amounts, and the `lang` attribute on the title, description, keywords, ingredient list and steps (screen readers and hyphenation). `lib/recipes/recipe-translator.ts` builds a translator for the recipe's language from the same message files (`createTranslator`); the servings stepper, a client component, gets the raw servings message and the language as props. An English recipe on a Bulgarian page is therefore no longer half translated; translating the recipe text itself is M9 (8.5).
 - Details: [.github/instructions/i18n.instructions.md](../.github/instructions/i18n.instructions.md).
 
 ## 11. UI and design system (Implemented in M1; help center Planned)

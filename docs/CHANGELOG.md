@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed in 0.0.13
 
+- **Recipe page: the units follow the recipe's language, not the page's.** An English recipe on the Bulgarian page used to show "30 мин", "8 порции" and "250 ккал" next to English text. Now the numbers with units, the servings count and the decimal mark of scaled amounts use the language of the recipe (`lib/recipes/recipe-translator.ts`), while headings, labels and buttons stay in the page language. The title, description, keywords, ingredients and steps carry a `lang` attribute. Tests for both directions. Real translation of the recipe text is still M9.
+- `isDryRun` (in `lib/ingredients/backfill-ingredients.ts`) reads the `--dry` flag from any position, so it works with or without a leading `--` from pnpm; tested.
+
 - `createRecipe` and `updateRecipe` parse and match the lines before the transaction and write the new columns. Importing a recipe uses `createRecipe`, so it is covered too.
 - `docs/Technical_documentation.md` (sections 4.1, 6.2, 8.2, 15), `docs/Development_plan.md` (M5 items ticked) are updated.
 

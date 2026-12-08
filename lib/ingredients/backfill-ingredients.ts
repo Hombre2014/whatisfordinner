@@ -100,3 +100,10 @@ export const backfillIngredients = async (
   }
   return report;
 };
+
+/**
+ * Whether the command line asks for a dry run. Looks at every argument, so it
+ * does not matter whether pnpm passes a leading `--` on to the script.
+ */
+export const isDryRun = (argv: readonly string[]): boolean =>
+  argv.includes('--dry');

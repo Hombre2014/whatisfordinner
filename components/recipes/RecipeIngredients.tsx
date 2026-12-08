@@ -1,8 +1,9 @@
 'use client';
 
-import { useLocale, useTranslations } from 'next-intl';
+import { createTranslator, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { MinusIcon, PlusIcon } from 'lucide-react';
+import type { AppLocale } from '@/i18n/routing';
 import { Button } from '@/components/ui/button';
 import {
   MAX_SCALED_SERVINGS,
@@ -16,6 +17,10 @@ type RecipeIngredientsProps = {
   items: { key: string; text: string }[];
   /** The servings the recipe was written for, or `null` when unknown. */
   baseServings: number | null;
+  /** The language the recipe is written in: numbers and the count follow it. */
+  contentLocale: AppLocale;
+  /** The servings message in that language (see `getServingsMessage`). */
+  servingsMessage: string;
 };
 
 /**
@@ -27,9 +32,14 @@ type RecipeIngredientsProps = {
 export const RecipeIngredients = ({
   items,
   baseServings,
+  contentLocale,
+  servingsMessage,
 }: RecipeIngredientsProps) => {
   const t = useTranslations('Recipes.detail');
-  const locale = useLocale();
+  const tContent = createTranslator({
+    locale: contentLocale,
+    messages: { servingsCount: servingsMessage },
+  });
   const [chosen, setChosen] = useState<number | null>(null);
 
   const servings = chosen ?? baseServings;
@@ -68,7 +78,7 @@ export const RecipeIngredients = ({
           </Button>
           {/* Announced politely, so a screen reader hears the new number. */}
           <output aria-live="polite" className="min-w-24 text-center">
-            {t('servingsCount', { count: servings })}
+            {tContent('servingsCount', { count: servings })}
           </output>
           <Button
             type="button"
@@ -91,9 +101,9 @@ export const RecipeIngredients = ({
           )}
         </div>
       )}
-      <ul className="mt-3 list-disc space-y-1 pl-6">
+      <ul lang={contentLocale} className="mt-3 list-disc space-y-1 pl-6">
         {items.map(({ key, text }) => (
-          <li key={key}>{scaleIngredientLine(text, factor, locale)}</li>
+          <li key={key}>{scaleIngredientLine(text, factor, contentLocale)}</li>
         ))}
       </ul>
       {hasUnscaledLines && (

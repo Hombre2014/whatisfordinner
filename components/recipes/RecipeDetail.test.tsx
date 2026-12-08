@@ -307,7 +307,7 @@ describe('RecipeDetail', () => {
       renderWithIntl(
         <RecipeDetail
           {...actions}
-          recipe={fullRecipe}
+          recipe={{ ...fullRecipe, language: 'bg' }}
           ingredients={input.ingredients}
         />,
         'bg'
@@ -553,7 +553,7 @@ describe('RecipeDetail', () => {
     renderWithIntl(
       <RecipeDetail
         {...actions}
-        recipe={recipe}
+        recipe={{ ...recipe, language: 'bg' }}
         ingredients={input.ingredients}
       />,
       'bg'
@@ -567,5 +567,54 @@ describe('RecipeDetail', () => {
     expect(
       screen.getByRole('link', { name: 'Назад към рецептите' })
     ).toHaveAttribute('href', '/bg/recipes');
+  });
+
+  it('keeps the units of an English recipe English on a Bulgarian page', () => {
+    renderWithIntl(
+      <RecipeDetail
+        {...actions}
+        recipe={{
+          ...recipe,
+          data: buildRecipeJsonLd({
+            ...input,
+            calories: 250,
+            protein: 12.5,
+            sodium: 1300,
+          }),
+        }}
+        ingredients={input.ingredients}
+      />,
+      'bg'
+    );
+
+    // The page chrome follows the page ...
+    expect(
+      screen.getByRole('heading', { name: 'Съставки' })
+    ).toBeInTheDocument();
+    // ... but the numbers with their units belong to the recipe.
+    expect(screen.getByText('10 min')).toBeInTheDocument();
+    expect(screen.getByText('250 kcal')).toBeInTheDocument();
+    expect(screen.getByText('12.5 g')).toBeInTheDocument();
+    expect(screen.getByText('1,300 mg')).toBeInTheDocument();
+    expect(screen.queryByText(/мин|ккал/)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveAttribute(
+      'lang',
+      'en'
+    );
+  });
+
+  it('keeps the units of a Bulgarian recipe Bulgarian on an English page', () => {
+    renderWithIntl(
+      <RecipeDetail
+        {...actions}
+        recipe={{ ...recipe, language: 'bg' }}
+        ingredients={input.ingredients}
+      />
+    );
+
+    expect(screen.getByText('10 мин')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Ingredients' })
+    ).toBeInTheDocument();
   });
 });

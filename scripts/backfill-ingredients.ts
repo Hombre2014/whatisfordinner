@@ -1,7 +1,10 @@
-import { backfillIngredients } from '../lib/ingredients/backfill-ingredients';
+import {
+  backfillIngredients,
+  isDryRun,
+} from '../lib/ingredients/backfill-ingredients';
 
 const main = async () => {
-  const dryRun = process.argv.includes('--dry');
+  const dryRun = isDryRun(process.argv.slice(2));
   const report = await backfillIngredients({ dryRun });
   console.log(
     `${dryRun ? 'Would read' : 'Read'} ${report.read} ingredient lines: ` +
