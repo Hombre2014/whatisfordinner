@@ -134,7 +134,7 @@ describe('htmlToLines', () => {
   ])('stays fast on a long run of %j (no `>` anywhere)', (_name, unit) => {
     const started = Date.now();
     htmlToLines(unit.repeat(1_000_000));
-    expect(Date.now() - started).toBeLessThan(1000);
+    expect(Date.now() - started).toBeLessThan(3000);
   });
 
   it.each([

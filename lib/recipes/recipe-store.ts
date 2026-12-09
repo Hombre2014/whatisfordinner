@@ -13,6 +13,8 @@ import {
 import { z } from 'zod';
 import { getDb } from '@/lib/db';
 import { recipeIngredients, recipes, type RecipeRow } from '@/lib/db/schema';
+import { getIngredientMatcher } from '@/lib/ingredients/ingredient-dictionary';
+import { readIngredientColumns } from '@/lib/ingredients/ingredient-columns';
 import { NO_FILTERS, type RecipeFilters } from './recipe-filters';
 import type { RecipeInput } from './recipe-input';
 import {
@@ -77,8 +79,11 @@ export const createRecipe = async (
   userId: string,
   input: RecipeInput,
   image?: StoredImage
-): Promise<string> =>
-  getDb().transaction(async tx => {
+): Promise<string> => {
+  // Read the lines before the transaction, so the dictionary lookup does not
+  // hold a connection open.
+  const matcher = await getIngredientMatcher();
+  return getDb().transaction(async tx => {
     const [created] = await tx
       .insert(recipes)
       .values({
@@ -101,10 +106,12 @@ export const createRecipe = async (
         recipeId: created.id,
         position,
         originalText,
+        ...readIngredientColumns(originalText, input.language, matcher),
       }))
     );
     return created.id;
   });
+};
 
 const uuidSchema = z.uuid();
 
@@ -188,6 +195,7 @@ export const updateRecipe = async (
 ): Promise<{ replacedImageId: string | null } | null> => {
   if (!uuidSchema.safeParse(recipeId).success) return null;
 
+  const matcher = await getIngredientMatcher();
   return getDb().transaction(async tx => {
     const [existing] = await tx
       .select({ data: recipes.data, imagePublicId: recipes.imagePublicId })
@@ -229,6 +237,7 @@ export const updateRecipe = async (
         recipeId,
         position,
         originalText,
+        ...readIngredientColumns(originalText, input.language, matcher),
       }))
     );
     return {

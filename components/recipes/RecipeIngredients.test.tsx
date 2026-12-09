@@ -3,7 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderWithIntl } from '@/__tests__/render-with-intl';
 import { MAX_SCALED_SERVINGS } from '@/lib/recipes/scale-ingredient';
+import { getServingsMessage } from '@/lib/recipes/recipe-translator';
 import { RecipeIngredients } from './RecipeIngredients';
+
+/** The props the page passes for a recipe written in `language`. */
+const content = (language: 'en' | 'bg') => ({
+  contentLocale: language,
+  servingsMessage: getServingsMessage(language),
+});
 
 const items = [
   { key: 'a', text: '2 cups flour' },
@@ -21,7 +28,9 @@ const more = () => screen.getByRole('button', { name: 'More servings' });
 
 describe('RecipeIngredients', () => {
   it('shows the lines as written and the servings of the recipe', () => {
-    renderWithIntl(<RecipeIngredients items={items} baseServings={4} />);
+    renderWithIntl(
+      <RecipeIngredients items={items} baseServings={4} {...content('en')} />
+    );
 
     expect(lines()).toEqual([
       '2 cups flour',
@@ -38,7 +47,9 @@ describe('RecipeIngredients', () => {
 
   it('scales the amounts as the servings change', async () => {
     const user = userEvent.setup();
-    renderWithIntl(<RecipeIngredients items={items} baseServings={4} />);
+    renderWithIntl(
+      <RecipeIngredients items={items} baseServings={4} {...content('en')} />
+    );
 
     await user.click(more());
     await user.click(more());
@@ -55,7 +66,9 @@ describe('RecipeIngredients', () => {
 
   it('explains that lines without an amount are not scaled', async () => {
     const user = userEvent.setup();
-    renderWithIntl(<RecipeIngredients items={items} baseServings={4} />);
+    renderWithIntl(
+      <RecipeIngredients items={items} baseServings={4} {...content('en')} />
+    );
 
     await user.click(more());
 
@@ -69,7 +82,11 @@ describe('RecipeIngredients', () => {
   it('gives no explanation when every line can be scaled', async () => {
     const user = userEvent.setup();
     renderWithIntl(
-      <RecipeIngredients items={items.slice(0, 2)} baseServings={4} />
+      <RecipeIngredients
+        items={items.slice(0, 2)}
+        baseServings={4}
+        {...content('en')}
+      />
     );
 
     await user.click(more());
@@ -79,7 +96,9 @@ describe('RecipeIngredients', () => {
 
   it('goes back to the original with the reset button', async () => {
     const user = userEvent.setup();
-    renderWithIntl(<RecipeIngredients items={items} baseServings={4} />);
+    renderWithIntl(
+      <RecipeIngredients items={items} baseServings={4} {...content('en')} />
+    );
 
     await user.click(more());
     await user.click(screen.getByRole('button', { name: 'Back to 4' }));
@@ -93,7 +112,9 @@ describe('RecipeIngredients', () => {
 
   it('does not go below one serving', async () => {
     const user = userEvent.setup();
-    renderWithIntl(<RecipeIngredients items={items} baseServings={2} />);
+    renderWithIntl(
+      <RecipeIngredients items={items} baseServings={2} {...content('en')} />
+    );
 
     await user.click(fewer());
 
@@ -104,7 +125,11 @@ describe('RecipeIngredients', () => {
 
   it('does not go above the most servings', async () => {
     renderWithIntl(
-      <RecipeIngredients items={items} baseServings={MAX_SCALED_SERVINGS} />
+      <RecipeIngredients
+        items={items}
+        baseServings={MAX_SCALED_SERVINGS}
+        {...content('en')}
+      />
     );
 
     expect(more()).toBeDisabled();
@@ -112,7 +137,9 @@ describe('RecipeIngredients', () => {
   });
 
   it('shows only the list when the recipe has no servings', () => {
-    renderWithIntl(<RecipeIngredients items={items} baseServings={null} />);
+    renderWithIntl(
+      <RecipeIngredients items={items} baseServings={null} {...content('en')} />
+    );
 
     expect(screen.queryByRole('group')).not.toBeInTheDocument();
     expect(lines()).toEqual([
@@ -128,6 +155,7 @@ describe('RecipeIngredients', () => {
       <RecipeIngredients
         items={[{ key: 'a', text: '1,5 кг картофи' }]}
         baseServings={2}
+        {...content('bg')}
       />,
       'bg'
     );
@@ -143,5 +171,49 @@ describe('RecipeIngredients', () => {
     expect(
       screen.getByRole('button', { name: 'Обратно към 2' })
     ).toBeInTheDocument();
+  });
+
+  it('counts the servings in the language of the recipe, not of the page', async () => {
+    const user = userEvent.setup();
+    renderWithIntl(
+      <RecipeIngredients
+        items={[{ key: 'a', text: '1.5 cups flour' }]}
+        baseServings={2}
+        {...content('en')}
+      />,
+      'bg'
+    );
+
+    // The buttons are page chrome (Bulgarian); the count belongs to the recipe.
+    expect(screen.getByText('2 servings')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Повече порции' }));
+    await user.click(screen.getByRole('button', { name: 'Повече порции' }));
+    expect(screen.getByText('4 servings')).toBeInTheDocument();
+    // The decimal mark follows the recipe too ("3", then "4.5" below).
+    await user.click(screen.getByRole('button', { name: 'Повече порции' }));
+    expect(lines()).toEqual(['3.75 cups flour']);
+  });
+
+  it('marks the list with the language of the recipe', () => {
+    renderWithIntl(
+      <RecipeIngredients
+        items={items}
+        baseServings={null}
+        {...content('en')}
+      />,
+      'bg'
+    );
+    expect(screen.getByRole('list')).toHaveAttribute('lang', 'en');
+  });
+});
+
+describe('RecipeIngredients: language of the amounts', () => {
+  it('marks the servings count with the language of the recipe', () => {
+    renderWithIntl(
+      <RecipeIngredients items={items} baseServings={4} {...content('en')} />,
+      'bg'
+    );
+
+    expect(screen.getByText('4 servings')).toHaveAttribute('lang', 'en');
   });
 });

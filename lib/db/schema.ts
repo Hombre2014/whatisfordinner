@@ -4,11 +4,13 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgEnum,
   pgTable,
   primaryKey,
   text,
   timestamp,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 import type { Recipe, WithContext } from 'schema-dts';
@@ -126,9 +128,51 @@ export const recipes = pgTable(
 );
 
 /**
- * The ingredient lines of a recipe, in order, as the author wrote them. The
- * canonical ingredient, quantity and unit columns come later, with the
- * "What can I have for dinner?" search.
+ * The canonical ingredients ("olive-oil"). One row per ingredient; what it is
+ * called in each language lives in `ingredient_names`.
+ */
+export const ingredients = pgTable('ingredients', {
+  id: uuid().primaryKey().defaultRandom(),
+  /** A stable slug, used by the seed to find the row again. */
+  key: text().notNull().unique(),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/**
+ * The spellings of an ingredient, per language, normalized (lower case, no
+ * punctuation). `seed` rows come from the starter list; `user` rows are
+ * corrections, and the seed never overwrites them.
+ */
+export const ingredientNames = pgTable(
+  'ingredient_names',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ingredientId: uuid('ingredient_id')
+      .notNull()
+      .references(() => ingredients.id, { onDelete: 'cascade' }),
+    locale: localeEnum().notNull(),
+    name: text().notNull(),
+    source: text({ enum: ['seed', 'user'] })
+      .notNull()
+      .default('seed'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  table => [
+    // A spelling means one ingredient within a language.
+    unique('ingredient_names_locale_name_unique').on(table.locale, table.name),
+    index('ingredient_names_ingredient_id_idx').on(table.ingredientId),
+  ]
+);
+
+/**
+ * The ingredient lines of a recipe, in order. `original_text` is what the
+ * author wrote and is always kept; the other columns are what we read from it
+ * (see `lib/ingredients/parse-ingredient.ts`). `name` is null until the line
+ * has been parsed, which is how the backfill finds the rows still to do.
  */
 export const recipeIngredients = pgTable(
   'recipe_ingredients',
@@ -138,8 +182,24 @@ export const recipeIngredients = pgTable(
       .references(() => recipes.id, { onDelete: 'cascade' }),
     position: integer().notNull(),
     originalText: text('original_text').notNull(),
+    quantity: numeric({ precision: 10, scale: 3, mode: 'number' }),
+    quantityMax: numeric('quantity_max', {
+      precision: 10,
+      scale: 3,
+      mode: 'number',
+    }),
+    unit: text(),
+    name: text(),
+    note: text(),
+    optional: boolean().notNull().default(false),
+    ingredientId: uuid('ingredient_id').references(() => ingredients.id, {
+      onDelete: 'set null',
+    }),
   },
-  table => [primaryKey({ columns: [table.recipeId, table.position] })]
+  table => [
+    primaryKey({ columns: [table.recipeId, table.position] }),
+    index('recipe_ingredients_ingredient_id_idx').on(table.ingredientId),
+  ]
 );
 
 export type RecipeRow = typeof recipes.$inferSelect;

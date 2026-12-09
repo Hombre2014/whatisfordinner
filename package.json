@@ -1,6 +1,6 @@
 {
   "name": "whatisfordinner",
-  "version": "0.0.12",
+  "version": "0.0.13",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -17,7 +17,9 @@
     "prepare": "husky",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "db:seed-ingredients": "tsx --env-file=.env.local scripts/seed-ingredients.ts",
+    "db:backfill-ingredients": "tsx --env-file=.env.local scripts/backfill-ingredients.ts"
   },
   "dependencies": {
     "@clerk/localizations": "^4.28.0",

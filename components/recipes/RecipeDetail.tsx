@@ -8,6 +8,10 @@ import { DeleteRecipeButton } from './DeleteRecipeButton';
 import { RecipeIngredients } from './RecipeIngredients';
 import { readRecipeDetails } from '@/lib/recipes/recipe-json-ld';
 import { parseServings } from '@/lib/recipes/scale-ingredient';
+import {
+  createRecipeTranslator,
+  getServingsMessage,
+} from '@/lib/recipes/recipe-translator';
 import type { RecipeWithIngredients } from '@/lib/recipes/recipe-store';
 import {
   NUTRITION_FIELDS,
@@ -57,7 +61,8 @@ export const RecipeDetail = ({
   deleteAction,
 }: RecipeDetailProps) => {
   const t = useTranslations('Recipes.detail');
-  const tList = useTranslations('Recipes.list');
+  // The words after a number belong to the recipe, so they follow its language.
+  const tContent = createRecipeTranslator(recipe.language);
   const tNames = useTranslations('Recipes.languageNames');
   const tDiets = useTranslations('Recipes.diets');
   const {
@@ -73,15 +78,28 @@ export const RecipeDetail = ({
   } = readRecipeDetails(recipe.data);
 
   const minutes = (value: number | null) =>
-    value === null ? null : tList('minutes', { count: value });
+    value === null ? null : tContent('list.minutes', { count: value });
+  // The language name is page chrome; every other value is the recipe's own.
   const facts = [
-    { label: t('language'), value: tNames(recipe.language) },
-    { label: t('category'), value: category },
-    { label: t('cuisine'), value: cuisine },
-    { label: t('prepTime'), value: minutes(recipe.prepMinutes) },
-    { label: t('cookTime'), value: minutes(recipe.cookMinutes) },
-    { label: t('totalTime'), value: minutes(recipe.totalMinutes) },
-    { label: t('servings'), value: servings },
+    { label: t('language'), value: tNames(recipe.language), lang: undefined },
+    { label: t('category'), value: category, lang: recipe.language },
+    { label: t('cuisine'), value: cuisine, lang: recipe.language },
+    {
+      label: t('prepTime'),
+      value: minutes(recipe.prepMinutes),
+      lang: recipe.language,
+    },
+    {
+      label: t('cookTime'),
+      value: minutes(recipe.cookMinutes),
+      lang: recipe.language,
+    },
+    {
+      label: t('totalTime'),
+      value: minutes(recipe.totalMinutes),
+      lang: recipe.language,
+    },
+    { label: t('servings'), value: servings, lang: recipe.language },
   ].filter(fact => fact.value !== null);
 
   const nutritionFacts = NUTRITION_FIELDS.flatMap(field => {
@@ -92,7 +110,7 @@ export const RecipeDetail = ({
           {
             field,
             label: t(`nutrition.${field}`),
-            value: t(NUTRITION_UNITS[field], { value }),
+            value: tContent(`detail.${NUTRITION_UNITS[field]}`, { value }),
           },
         ];
   });
@@ -106,7 +124,9 @@ export const RecipeDetail = ({
         {t('back')}
       </Link>
       <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
-        <h1 className="text-3xl font-bold">{recipe.name}</h1>
+        <h1 lang={recipe.language} className="text-3xl font-bold">
+          {recipe.name}
+        </h1>
         <div className="flex flex-wrap items-center gap-2">
           <FavoriteButton
             action={favoriteAction}
@@ -136,7 +156,10 @@ export const RecipeDetail = ({
         </div>
       )}
       {description && (
-        <p className="mt-3 whitespace-pre-line text-muted-foreground">
+        <p
+          lang={recipe.language}
+          className="mt-3 whitespace-pre-line text-muted-foreground"
+        >
           {description}
         </p>
       )}
@@ -147,7 +170,7 @@ export const RecipeDetail = ({
             <dt className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
               {fact.label}
             </dt>
-            <dd>{fact.value}</dd>
+            <dd lang={fact.lang}>{fact.value}</dd>
           </div>
         ))}
       </dl>
@@ -181,7 +204,7 @@ export const RecipeDetail = ({
           >
             {t('keywords')}
           </h2>
-          <ul className="mt-2 flex flex-wrap gap-2">
+          <ul lang={recipe.language} className="mt-2 flex flex-wrap gap-2">
             {keywords.map(keyword => (
               <li
                 key={keyword}
@@ -199,12 +222,14 @@ export const RecipeDetail = ({
         <RecipeIngredients
           items={withKeys(ingredients)}
           baseServings={parseServings(servings)}
+          contentLocale={recipe.language}
+          servingsMessage={getServingsMessage(recipe.language)}
         />
       </section>
 
       <section className="mt-10">
         <h2 className="text-xl font-bold">{t('steps')}</h2>
-        <ol className="mt-3 list-decimal space-y-3 pl-6">
+        <ol lang={recipe.language} className="mt-3 list-decimal space-y-3 pl-6">
           {withKeys(steps).map(({ key, text }) => (
             <li key={key} className="whitespace-pre-line">
               {text}
@@ -220,7 +245,9 @@ export const RecipeDetail = ({
             {nutritionFacts.map(fact => (
               <div key={fact.field}>
                 <dt className="text-sm text-muted-foreground">{fact.label}</dt>
-                <dd className="font-medium">{fact.value}</dd>
+                <dd lang={recipe.language} className="font-medium">
+                  {fact.value}
+                </dd>
               </div>
             ))}
           </dl>

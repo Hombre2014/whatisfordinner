@@ -167,10 +167,10 @@ Each milestone is small enough to review and merge on its own. After a merge, th
 
 ### M5: Kitchen
 
-- [ ] Ingredient parsing (moved here from M4: own rules plus a unit dictionary and an ingredient dictionary, planned as v0.0.13)
+- [x] Ingredient parsing (moved here from M4: own rules plus a unit dictionary and an ingredient dictionary; v0.0.13)
 - [ ] Equipment
 - [ ] Fridge and pantry (items, quantities, expiry)
-- [ ] Canonical ingredient dictionary in English and Bulgarian
+- [x] Canonical ingredient dictionary in English and Bulgarian (v0.0.13: the seed list and the tables; the correction screen comes with the pantry)
 
 ### M6: Profile
 
@@ -240,7 +240,7 @@ Order can change. M10 (help) can move earlier if useful, and the profile (M6) ma
 
 - Translation provider: Azure Translator first; compare Bulgarian quality with DeepL on real recipes (M9).
 - Nutrition source: Edamam (needs attribution, limited free tier) or USDA FoodData Central (free, more work) (M9).
-- Ingredient parsing: decided in the design talk for v0.0.12, own rules plus two dictionaries (units and ingredients) instead of an npm library or the Spoonacular endpoint (M5, planned as v0.0.13). Still open: how the dictionary grows.
+- Ingredient parsing: decided in the design talk for v0.0.12, own rules plus two dictionaries (units and ingredients) instead of an npm library or the Spoonacular endpoint (M5, built in v0.0.13). Still open: the correction screen for unmatched names, which arrives with the pantry.
 - How friends find each other: email only, or also a username (M8).
 - Whether barcode scanning is in v1 or moves to the Roadmap (M5).
 

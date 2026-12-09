@@ -16,6 +16,11 @@ type Query = Promise<unknown[]> & {
 const holder = vi.hoisted(() => ({ db: undefined as unknown }));
 vi.mock('@/lib/db', () => ({ getDb: () => holder.db }));
 
+const dictionary = vi.hoisted(() => ({
+  getIngredientMatcher: vi.fn(),
+}));
+vi.mock('@/lib/ingredients/ingredient-dictionary', () => dictionary);
+
 const { recipeIngredients, recipes } = await import('@/lib/db/schema');
 const {
   RECIPE_PAGE_SIZE,
@@ -70,8 +75,15 @@ holder.db = fake;
 
 const input = makeRecipeInput({ steps: ['Chop.', 'Simmer.'] });
 
+const match = vi.fn((name: string) =>
+  name === 'tomatoes' ? 'tomato-id' : null
+);
+
 describe('recipe-store', () => {
   beforeEach(() => {
+    dictionary.getIngredientMatcher.mockReset();
+    dictionary.getIngredientMatcher.mockResolvedValue({ match });
+    match.mockClear();
     inserts.length = 0;
     fake.select.mockReset();
     fake.update.mockReset();
@@ -123,8 +135,47 @@ describe('recipe-store', () => {
       const [, ingredients] = inserts;
       expect(ingredients.table).toBe(recipeIngredients);
       expect(ingredients.values).toEqual([
-        { recipeId: 'recipe-1', position: 0, originalText: '4 tomatoes' },
-        { recipeId: 'recipe-1', position: 1, originalText: '1 onion' },
+        {
+          recipeId: 'recipe-1',
+          position: 0,
+          originalText: '4 tomatoes',
+          quantity: 4,
+          quantityMax: null,
+          unit: null,
+          name: 'tomatoes',
+          note: null,
+          optional: false,
+          ingredientId: 'tomato-id',
+        },
+        {
+          recipeId: 'recipe-1',
+          position: 1,
+          originalText: '1 onion',
+          quantity: 1,
+          quantityMax: null,
+          unit: null,
+          name: 'onion',
+          note: null,
+          optional: false,
+          ingredientId: null,
+        },
+      ]);
+    });
+
+    it('looks the names up in the recipe language', async () => {
+      await createRecipe('user-1', { ...input, language: 'bg' });
+
+      expect(match).toHaveBeenCalledWith('tomatoes', 'bg');
+    });
+
+    it('still saves the lines, unlinked, when the dictionary is missing', async () => {
+      dictionary.getIngredientMatcher.mockResolvedValue(null);
+
+      await createRecipe('user-1', input);
+
+      expect(inserts[1].values).toMatchObject([
+        { originalText: '4 tomatoes', name: 'tomatoes', ingredientId: null },
+        { originalText: '1 onion', name: 'onion', ingredientId: null },
       ]);
     });
 
@@ -429,9 +480,22 @@ describe('recipe-store', () => {
         {
           table: recipeIngredients,
           values: [
-            { recipeId: id, position: 0, originalText: '5 tomatoes' },
-            { recipeId: id, position: 1, originalText: 'salt' },
-            { recipeId: id, position: 2, originalText: 'basil' },
+            expect.objectContaining({
+              recipeId: id,
+              position: 0,
+              originalText: '5 tomatoes',
+              quantity: 5,
+              name: 'tomatoes',
+              ingredientId: 'tomato-id',
+            }),
+            expect.objectContaining({
+              position: 1,
+              originalText: 'salt',
+              quantity: null,
+              name: 'salt',
+              ingredientId: null,
+            }),
+            expect.objectContaining({ position: 2, originalText: 'basil' }),
           ],
         },
       ]);
