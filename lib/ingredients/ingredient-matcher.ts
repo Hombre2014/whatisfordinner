@@ -145,10 +145,6 @@ const variants = (words: string[]): string[] => {
   ];
 };
 
-/** Every end of the phrase, longest first, but not the whole phrase. */
-const tails = (words: string[]): string[][] =>
-  words.slice(1).map((_, index) => words.slice(index + 1));
-
 /** Builds a matcher over the known names. */
 export const createIngredientMatcher = (
   entries: readonly IngredientNameEntry[]
@@ -178,14 +174,18 @@ export const createIngredientMatcher = (
         .filter(word => word !== '');
       if (words.length === 0) return null;
 
-      // The phrase as written first, then its end, longest first: a known
-      // compound such as "minced beef" must win over "beef" in "fresh minced
-      // beef", so descriptors are removed only after these tries.
+      // Longest end first. The end of the phrase as written and the end of the
+      // phrase with descriptors left out are both tried at each length, so a
+      // longer known name wins: "minced beef" beats "beef" in "fresh minced
+      // beef", and "ground beef" beats "beef" in "ground lean beef".
+      const whole = lookup(words, locale);
+      if (whole !== null) return whole;
+
       const plain = words.filter(word => !DESCRIPTORS.has(word));
-      const attempts = [words, ...tails(words), plain, ...tails(plain)];
-      for (const attempt of attempts) {
-        if (attempt.length === 0) continue;
-        const found = lookup(attempt, locale);
+      for (let size = words.length - 1; size >= 1; size--) {
+        const found =
+          lookup(words.slice(-size), locale) ??
+          (size <= plain.length ? lookup(plain.slice(-size), locale) : null);
         if (found !== null) return found;
       }
       return null;

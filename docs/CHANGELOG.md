@@ -31,8 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed in 0.0.13
 
 - **Review fixes on PR #15.**
-  - The backfill stops before writing when the dictionary cannot be loaded, instead of marking lines read with no link. Lines saved during an outage are linked the next time that recipe is saved; the docs and comments now say so.
-  - The matcher tries a known compound name as written before it removes descriptors, so "fresh minced beef" resolves to `ground-beef`, not `beef`.
+  - The backfill stops before writing when the dictionary cannot be loaded, instead of marking lines read with no link. A line saved during an outage is matched again the next time that recipe is saved, and only then linked if the dictionary has the name; the docs and comments now say so.
+  - The matcher prefers the longest known name. "fresh minced beef" resolves to `ground-beef`, not `beef`, and "ground lean beef" resolves to `ground-beef` too.
   - A malformed mixed fraction (`1 1/2/3 cups flour`) is no longer read as the amount `1`.
   - Percentages with a vulgar fraction or a leading dot (`1½% milk`, `.5% milk`) stay in the name. A leading dot that starts an amount is kept in the name (`.5% milk` no longer becomes `5% milk`).
   - The servings count and the times and nutrition values carry the recipe's `lang` attribute, so they are not announced in the page language.
