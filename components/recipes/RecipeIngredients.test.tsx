@@ -206,3 +206,14 @@ describe('RecipeIngredients', () => {
     expect(screen.getByRole('list')).toHaveAttribute('lang', 'en');
   });
 });
+
+describe('RecipeIngredients: language of the amounts', () => {
+  it('marks the servings count with the language of the recipe', () => {
+    renderWithIntl(
+      <RecipeIngredients items={items} baseServings={4} {...content('en')} />,
+      'bg'
+    );
+
+    expect(screen.getByText('4 servings')).toHaveAttribute('lang', 'en');
+  });
+});

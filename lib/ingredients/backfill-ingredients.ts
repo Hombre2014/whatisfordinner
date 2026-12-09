@@ -1,7 +1,6 @@
 import { and, asc, eq, gt, isNull, or } from 'drizzle-orm';
 import { getDb } from '@/lib/db';
 import { recipeIngredients, recipes } from '@/lib/db/schema';
-import { createIngredientMatcher } from './ingredient-matcher';
 import { readIngredientColumns } from './ingredient-columns';
 import { getIngredientMatcher } from './ingredient-dictionary';
 
@@ -18,6 +17,18 @@ export interface BackfillReport {
   dryRun: boolean;
 }
 
+/** The lines after the last one read, in primary key order. */
+const pastCursor = (after: { recipeId: string; position: number } | null) =>
+  after
+    ? or(
+        gt(recipeIngredients.recipeId, after.recipeId),
+        and(
+          eq(recipeIngredients.recipeId, after.recipeId),
+          gt(recipeIngredients.position, after.position)
+        )
+      )
+    : undefined;
+
 /**
  * Reads the ingredient lines saved before the ingredient model existed
  * (`name IS NULL`) and fills in their columns. Lines already read are not
@@ -30,7 +41,14 @@ export const backfillIngredients = async (
 ): Promise<BackfillReport> => {
   const dryRun = options.dryRun ?? false;
   const db = getDb();
-  const matcher = (await getIngredientMatcher()) ?? createIngredientMatcher([]);
+  // Without the dictionary a line would be marked read with no link, and the
+  // backfill would never look at it again. So stop before any write.
+  const matcher = await getIngredientMatcher();
+  if (matcher === null) {
+    throw new Error(
+      'The ingredient dictionary could not be loaded. Nothing was changed; run the backfill again.'
+    );
+  }
   const report: BackfillReport = {
     read: 0,
     linked: 0,
@@ -56,20 +74,7 @@ export const backfillIngredients = async (
       })
       .from(recipeIngredients)
       .innerJoin(recipes, eq(recipes.id, recipeIngredients.recipeId))
-      .where(
-        and(
-          isNull(recipeIngredients.name),
-          after
-            ? or(
-                gt(recipeIngredients.recipeId, after.recipeId),
-                and(
-                  eq(recipeIngredients.recipeId, after.recipeId),
-                  gt(recipeIngredients.position, after.position)
-                )
-              )
-            : undefined
-        )
-      )
+      .where(and(isNull(recipeIngredients.name), pastCursor(after)))
       .orderBy(asc(recipeIngredients.recipeId), asc(recipeIngredients.position))
       .limit(BATCH_SIZE);
     if (rows.length === 0) break;

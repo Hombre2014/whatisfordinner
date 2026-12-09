@@ -77,7 +77,8 @@ const APPROXIMATELY = new RegExp(
   'iu'
 );
 
-const NUMBER = String.raw`\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?|[.,]\d+`;
+// A plain number is not taken when a fraction follows it ("1 1/2/3" is not 1).
+const NUMBER = String.raw`\d+\s+\d+\/\d+|\d+\/\d+|(?:\d+(?:[.,]\d+)?|[.,]\d+)(?!\s+\d+\/)`;
 const RANGE_WORD = String.raw`-|–|—|to|or|до|или`;
 // A number must not run on into another digit, a fraction bar, or another
 // decimal mark and digit ("1,2,3" is not 1.2 followed by ",3").
@@ -88,8 +89,10 @@ const QUANTITY_RANGE = new RegExp(
 );
 const QUANTITY_ONE = new RegExp(`^(${NUMBER})${NUMBER_END}`, 'u');
 /** "2% milk", "1-2 % milk": the number says what the food is, not how much. */
+// The same number grammar as an amount, so "1½%" (read as "1 1/2%") and ".5%"
+// are recognized too.
 const PERCENTAGE = new RegExp(
-  String.raw`^\d[\d.,/]*(?:\s*(?:${RANGE_WORD})\s*\d[\d.,/]*)?\s*%`,
+  String.raw`^(?:${NUMBER})(?:\s*(?:${RANGE_WORD})\s*(?:${NUMBER}))?\s*%`,
   'iu'
 );
 /** The start of a range whose ends could not both be read ("2-1,2,3"). */
@@ -162,11 +165,30 @@ const splitNotes = (text: string) => {
   return { head: head.trim(), notes };
 };
 
-const tidyName = (text: string): string =>
-  text
-    .replace(/\s+/g, ' ')
-    .replace(/^[\s,;:.\-–—*•]+|[\s,;:.\-–—]+$/gu, '')
-    .trim();
+/** Characters that may begin a name without being part of it. */
+const LEADING_JUNK = /[\s,;:\-–—*•]/u;
+/** Characters that may end a name without being part of it. */
+const TRAILING_JUNK = /[\s,;:.\-–—]/u;
+
+/**
+ * Trims the punctuation at both ends of a name. A loop instead of a regex:
+ * a trailing `+$` pattern backtracks quadratically on long input. A leading
+ * dot stays when a digit follows it (".5% milk" starts with the amount).
+ */
+const tidyName = (text: string): string => {
+  const collapsed = text.replace(/\s+/g, ' ').trim();
+  let start = 0;
+  while (
+    start < collapsed.length &&
+    (LEADING_JUNK.test(collapsed[start]) ||
+      (collapsed[start] === '.' && !/\d/.test(collapsed[start + 1] ?? '')))
+  ) {
+    start++;
+  }
+  let end = collapsed.length;
+  while (end > start && TRAILING_JUNK.test(collapsed[end - 1])) end--;
+  return collapsed.slice(start, end);
+};
 
 /** Reads the amount at the start: a number, a range, or "a" / "half". */
 const readQuantity = (

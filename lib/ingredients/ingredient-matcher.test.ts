@@ -102,3 +102,18 @@ describe('createIngredientMatcher', () => {
     expect(createIngredientMatcher([]).match('salt', 'en')).toBeNull();
   });
 });
+
+describe('createIngredientMatcher: known compound names', () => {
+  const matcher = createIngredientMatcher([
+    { ingredientId: 'ground-beef', locale: 'en', name: 'minced beef' },
+    { ingredientId: 'beef', locale: 'en', name: 'beef' },
+  ]);
+
+  it.each([
+    ['fresh minced beef', 'ground-beef'],
+    ['minced beef', 'ground-beef'],
+    ['fresh beef', 'beef'],
+  ])('matches %j to %s', (name, id) => {
+    expect(matcher.match(name, 'en')).toBe(id);
+  });
+});

@@ -114,10 +114,12 @@ describe('backfillIngredients', () => {
     expect(report.read).toBe(2);
   });
 
-  it('reads without linking when the dictionary is missing', async () => {
+  it('refuses to run without the dictionary and writes nothing', async () => {
     holder.getIngredientMatcher.mockResolvedValue(null);
-    const report = await backfillIngredients();
-    expect(report).toMatchObject({ read: 2, linked: 0 });
+
+    await expect(backfillIngredients()).rejects.toThrow('dictionary');
+    // A line written now would be marked read and never linked later.
+    expect(set).not.toHaveBeenCalled();
   });
 
   it('does nothing when there is nothing to read', async () => {

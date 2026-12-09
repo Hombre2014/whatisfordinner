@@ -77,7 +77,11 @@ export const RecipeIngredients = ({
             <MinusIcon aria-hidden="true" />
           </Button>
           {/* Announced politely, so a screen reader hears the new number. */}
-          <output aria-live="polite" className="min-w-24 text-center">
+          <output
+            aria-live="polite"
+            lang={contentLocale}
+            className="min-w-24 text-center"
+          >
             {tContent('servingsCount', { count: servings })}
           </output>
           <Button

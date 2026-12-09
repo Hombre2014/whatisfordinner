@@ -14,8 +14,9 @@ let cached: { matcher: IngredientMatcher; loadedAt: number } | null = null;
  * The matcher over every known ingredient name, cached per process (a
  * correction made elsewhere is seen within `DICTIONARY_TTL_MS`). Returns
  * `null` when the dictionary cannot be loaded: saving a recipe must never
- * fail because of it, the lines are just left unlinked and linked by the
- * backfill later. A failure is not cached, so the next save tries again.
+ * fail because of it, the lines are saved unlinked and are linked the next
+ * time that recipe is saved. The backfill refuses to run without it. A failure
+ * is not cached, so the next save tries again.
  */
 export const getIngredientMatcher =
   async (): Promise<IngredientMatcher | null> => {

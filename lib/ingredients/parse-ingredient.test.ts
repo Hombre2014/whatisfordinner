@@ -207,3 +207,31 @@ describe('parseIngredientLine: never gives up the line', () => {
     expect(Date.now() - started).toBeLessThan(1500);
   });
 });
+
+describe('parseIngredientLine: review regressions', () => {
+  it('rejects a malformed mixed fraction as a whole', () => {
+    expect(parse('1 1/2/3 cups flour')).toMatchObject({
+      quantity: null,
+      unit: null,
+      name: '1 1/2/3 cups flour',
+    });
+    expect(parse('1 1/2 cups flour')).toMatchObject({
+      quantity: 1.5,
+      unit: 'cup',
+    });
+  });
+
+  // A vulgar fraction is written out ("1 1/2") before the line is read.
+  it.each([
+    ['1½% milk', '1 1/2% milk'],
+    ['.5% milk', '.5% milk'],
+    ['1 1/2% milk', '1 1/2% milk'],
+  ])('keeps a percentage in the name: %j', (line, name) => {
+    expect(parse(line)).toMatchObject({ quantity: null, unit: null, name });
+  });
+
+  it('keeps a leading decimal point of an amount, but strips other leading dots', () => {
+    expect(parse('.5 cup milk')).toMatchObject({ quantity: 0.5, unit: 'cup' });
+    expect(parse('... salt')).toMatchObject({ name: 'salt' });
+  });
+});

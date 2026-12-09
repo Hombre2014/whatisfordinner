@@ -618,3 +618,24 @@ describe('RecipeDetail', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('RecipeDetail: language of the recipe values', () => {
+  it('marks the times and nutrition values with the language of the recipe', () => {
+    renderWithIntl(
+      <RecipeDetail
+        {...actions}
+        recipe={{
+          ...recipe,
+          data: buildRecipeJsonLd({ ...input, calories: 250 }),
+        }}
+        ingredients={input.ingredients}
+      />,
+      'bg'
+    );
+
+    expect(screen.getByText('10 min')).toHaveAttribute('lang', 'en');
+    expect(screen.getByText('250 kcal')).toHaveAttribute('lang', 'en');
+    // The label of a fact stays in the page language, without a language mark.
+    expect(screen.getByText('Подготовка')).not.toHaveAttribute('lang');
+  });
+});

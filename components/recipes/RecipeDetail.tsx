@@ -79,14 +79,27 @@ export const RecipeDetail = ({
 
   const minutes = (value: number | null) =>
     value === null ? null : tContent('list.minutes', { count: value });
+  // The language name is page chrome; every other value is the recipe's own.
   const facts = [
-    { label: t('language'), value: tNames(recipe.language) },
-    { label: t('category'), value: category },
-    { label: t('cuisine'), value: cuisine },
-    { label: t('prepTime'), value: minutes(recipe.prepMinutes) },
-    { label: t('cookTime'), value: minutes(recipe.cookMinutes) },
-    { label: t('totalTime'), value: minutes(recipe.totalMinutes) },
-    { label: t('servings'), value: servings },
+    { label: t('language'), value: tNames(recipe.language), lang: undefined },
+    { label: t('category'), value: category, lang: recipe.language },
+    { label: t('cuisine'), value: cuisine, lang: recipe.language },
+    {
+      label: t('prepTime'),
+      value: minutes(recipe.prepMinutes),
+      lang: recipe.language,
+    },
+    {
+      label: t('cookTime'),
+      value: minutes(recipe.cookMinutes),
+      lang: recipe.language,
+    },
+    {
+      label: t('totalTime'),
+      value: minutes(recipe.totalMinutes),
+      lang: recipe.language,
+    },
+    { label: t('servings'), value: servings, lang: recipe.language },
   ].filter(fact => fact.value !== null);
 
   const nutritionFacts = NUTRITION_FIELDS.flatMap(field => {
@@ -157,7 +170,7 @@ export const RecipeDetail = ({
             <dt className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
               {fact.label}
             </dt>
-            <dd>{fact.value}</dd>
+            <dd lang={fact.lang}>{fact.value}</dd>
           </div>
         ))}
       </dl>
@@ -232,7 +245,9 @@ export const RecipeDetail = ({
             {nutritionFacts.map(fact => (
               <div key={fact.field}>
                 <dt className="text-sm text-muted-foreground">{fact.label}</dt>
-                <dd className="font-medium">{fact.value}</dd>
+                <dd lang={recipe.language} className="font-medium">
+                  {fact.value}
+                </dd>
               </div>
             ))}
           </dl>
