@@ -5,3 +5,4 @@ pnpm-lock.yaml
 public
 docs/CHANGELOG.md
 drizzle/meta
+lib/recipes/import/fixtures

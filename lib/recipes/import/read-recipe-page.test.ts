@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ safeFetch: vi.fn() }));
 vi.mock('@/lib/net/safe-fetch', () => ({ safeFetch: mocks.safeFetch }));
 
+import { readFileSync } from 'node:fs';
+
 const { MAX_PAGE_BYTES, fetchRecipePage, readRecipeFromHtml } =
   await import('./read-recipe-page');
 
@@ -101,6 +103,88 @@ describe('fetchRecipePage', () => {
 });
 
 describe('readRecipeFromHtml', () => {
+  const RDFA_PAGE = `<html lang="en"><body>
+    <div vocab="https://schema.org/" typeof="Recipe">
+      <span property="name">Tomato soup</span>
+      <div property="recipeIngredient">4 tomatoes</div>
+      <div property="recipeInstructions">Simmer.</div>
+      <img property="image" src="/soup.jpg">
+    </div></body></html>`;
+
+  it('reads RDFa when the page has no JSON-LD', () => {
+    const result = readRecipeFromHtml(RDFA_PAGE, context);
+
+    expect(result).toMatchObject({
+      ok: true,
+      input: {
+        name: 'Tomato soup',
+        ingredients: ['4 tomatoes'],
+        steps: ['Simmer.'],
+        language: 'en',
+      },
+      imageUrl: 'https://example.com/soup.jpg',
+    });
+  });
+
+  it('reads microdata when the page has no JSON-LD', () => {
+    const result = readRecipeFromHtml(
+      `<div itemscope itemtype="https://schema.org/Recipe">
+        <span itemprop="name">Tomato soup</span>
+        <span itemprop="recipeIngredient">4 tomatoes</span>
+        <span itemprop="recipeInstructions">Simmer.</span>
+      </div>`,
+      context
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      input: { name: 'Tomato soup', ingredients: ['4 tomatoes'] },
+    });
+  });
+
+  it('prefers JSON-LD when the page has both', () => {
+    const markup = `<div itemscope itemtype="https://schema.org/Recipe">
+        <span itemprop="name">Markup name</span></div>`;
+
+    const result = readRecipeFromHtml(
+      page(RECIPE).replace('<head>', `<head>${markup}`),
+      context
+    );
+
+    expect(result).toMatchObject({ ok: true, input: { name: 'Tomato soup' } });
+  });
+
+  it('imports the example page: ingredient rows and the steps list', () => {
+    const html = readFileSync(
+      new URL('./fixtures/supichka-rdfa.html', import.meta.url),
+      'utf8'
+    );
+
+    const result = readRecipeFromHtml(html, context);
+
+    expect(result).toMatchObject({
+      ok: true,
+      input: {
+        name: 'Хумус от бял боб със сушени домати',
+        language: 'bg',
+        category: 'салати',
+        servings: 6,
+        prepMinutes: null,
+        cookMinutes: 5,
+      },
+    });
+    if (!result.ok) return;
+    expect(result.input.ingredients).toHaveLength(7);
+    expect(result.input.ingredients[0]).toBe('боб 1 чаена чаша (сварен)');
+    expect(result.input.steps).toHaveLength(2);
+  });
+
+  it('reports no recipe when neither source has one', () => {
+    expect(
+      readRecipeFromHtml('<html><body><p>Nothing</p></body></html>', context)
+    ).toEqual({ ok: false, error: 'noRecipe' });
+  });
+
   it('reads the recipe of a page', () => {
     const result = readRecipeFromHtml(page(RECIPE), context);
 

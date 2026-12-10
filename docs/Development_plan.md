@@ -51,6 +51,7 @@ Status: **draft for review.** Technical details (architecture, data model, APIs)
 - [x] **Add by URL:** the server reads the page's schema.org JSON-LD and imports the recipe, including a local copy of the main image. (M4; v0.0.12)
   - [x] Duplicate URLs are detected. (v0.0.12)
   - [x] When a site blocks the server, the user can paste the page HTML instead. (v0.0.12)
+  - [x] Pages that mark up the recipe inline (RDFa, microdata) are read when there is no JSON-LD. (v0.0.14)
 - [x] **Add manually:** a form covering all fields of the schema.org `Recipe` type, with sensible grouping so it is not overwhelming (basics, ingredients, steps, times, nutrition, media). (M3; the add and edit forms are done in v0.0.8 and v0.0.9; the photo in v0.0.11)
 - [x] Favorites, search, and filters (time, diet, cuisine, ingredients). (M3; favorites and the favorites filter in v0.0.9, search by name and ingredient and the time, diet and cuisine filters in v0.0.10)
 - [ ] Equipment filter in the library. (needs the recipe equipment table; with the kitchen in M5)
@@ -164,6 +165,7 @@ Each milestone is small enough to review and merge on its own. After a merge, th
 - [x] Image copy (v0.0.12: downloaded safely, checked by its first bytes, shrunk to 1,600 px by Cloudinary; the recipe is imported without it when the copy fails)
 - [x] Duplicate detection (v0.0.12: normalized link in `recipes.source_url`)
 - [x] "Paste page HTML" fallback (v0.0.12)
+- [x] Reading RDFa and microdata as a second source after JSON-LD (v0.0.14: `extract-markup-recipe`, `html-tree`; no new dependency)
 
 ### M5: Kitchen
 
