@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.14] - 2026-12-09
+
+### Added in 0.0.14
+
+- **The URL importer reads RDFa and microdata.** A page with no JSON-LD recipe is now read from its inline markup: `typeof="Recipe"` with `property`, or `itemscope` with `itemtype` and `itemprop`. The values are mapped into the same recipe fields as JSON-LD, so the same checks apply. Tested with a fixture cut from a real Bulgarian RDFa page.
+
+- **Ingredient rows and ordered-list steps for partly marked-up pages.** An ingredient marked up without its quantity now takes the text of its whole row (the nearest `li` or `tr`). When the recipe marks no steps, the first ordered list in it gives the steps. Found with a real Bulgarian RDFa page that was refused as "no name, ingredients or steps".
+
+### Fixed in 0.0.14
+
+- **Markup reader crash on names such as `<constructor>`.** The implied-close rules are now a `Map`, so an inherited object property can no longer be mistaken for a rule and throw during an import.
+- **List items that are not closed.** `<li><p>Salt<li><p>Oil` gave one ingredient ("Salt Oil"). A new list item now closes the nearest open item, even through an open paragraph, and nested lists keep their own items.
+
+- **Markup reader review fixes.** An explicit `content` value wins over the ingredient row text. A type from another vocabulary that ends in `Recipe` no longer replaces the schema.org recipe. Properties and ordered lists nested inside a named element are read. A nested item keeps its `@type`, so a section's name appears in the steps as it does for JSON-LD.
+
+### Changed in 0.0.14
+
+- JSON-LD is still read first; the inline markup is only the second source.
+- `.prettierignore` skips the HTML test fixtures, which are excerpts of real pages and are not complete documents.
+
 ## [0.0.13] - 2026-12-06
 
 ### Added in 0.0.13
@@ -333,6 +353,7 @@ Editing a recipe, favorites, images (Cloudinary), search and filters, servings s
   - `Technical_documentation.md` (placeholder)
   - `CHANGELOG.md`
 
+[0.0.14]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.13...v0.0.14
 [0.0.13]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.12...v0.0.13
 [0.0.12]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.11...v0.0.12
 [0.0.11]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.10...v0.0.11

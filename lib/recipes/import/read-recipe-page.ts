@@ -2,6 +2,7 @@ import type { AppLocale } from '@/i18n/routing';
 import { safeFetch, type SafeFetchErrorCode } from '@/lib/net/safe-fetch';
 import { decodePage } from './decode-page';
 import { extractJsonLdBlocks, findRecipeNode } from './extract-json-ld';
+import { findMarkupRecipeNode } from './extract-markup-recipe';
 import { readHtmlLanguage } from './html-tag';
 import { mapRecipe, type MappedRecipe } from './map-recipe';
 
@@ -62,7 +63,9 @@ export const readRecipeFromHtml = (
   html: string,
   context: { pageUrl: string | null; sourceUrl: string; uiLocale: AppLocale }
 ): MappedRecipe | { ok: false; error: 'noRecipe' } => {
-  const node = findRecipeNode(extractJsonLdBlocks(html));
+  // JSON-LD is the norm; RDFa and microdata are the fallback for pages without it.
+  const node =
+    findRecipeNode(extractJsonLdBlocks(html)) ?? findMarkupRecipeNode(html);
   if (!node) return { ok: false, error: 'noRecipe' };
 
   return mapRecipe(node, {
