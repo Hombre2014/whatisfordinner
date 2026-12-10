@@ -55,6 +55,36 @@ describe('parseHtmlTree', () => {
     expect(items?.map(textOf)).toEqual(['one', 'two']);
   });
 
+  it('closes an open list item through a paragraph left open inside it', () => {
+    const root = parseHtmlTree('<ul><li><p>Salt<li><p>Oil</ul>');
+
+    const list = find(root, 'ul');
+    const items = list?.children.filter(
+      (child): child is HtmlElement => child.kind === 'element'
+    );
+    expect(items?.map(child => child.name)).toEqual(['li', 'li']);
+    expect(items?.map(textOf)).toEqual(['Salt', 'Oil']);
+  });
+
+  it('keeps the items of a nested list inside their own item', () => {
+    const root = parseHtmlTree('<ul><li>A<ul><li>B</ul><li>C</ul>');
+
+    const items = find(root, 'ul')?.children.filter(
+      (child): child is HtmlElement => child.kind === 'element'
+    );
+    expect(items?.map(textOf)).toEqual(['AB', 'C']);
+    expect(find(items?.[0] ?? root, 'ul')?.children).toHaveLength(1);
+  });
+
+  it('treats names that are inherited object properties as plain elements', () => {
+    const root = parseHtmlTree(
+      '<ul><li><constructor>a</constructor><valueof>b</valueof></li></ul>'
+    );
+
+    expect(names(root)).toEqual(['ul', 'li', 'constructor', 'valueof']);
+    expect(textOf(root)).toBe('ab');
+  });
+
   it('closes an open paragraph when a block starts', () => {
     const root = parseHtmlTree('<p>Text<div>Block</div>');
 

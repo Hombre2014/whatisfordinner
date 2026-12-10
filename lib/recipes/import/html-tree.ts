@@ -48,26 +48,77 @@ const VOID_ELEMENTS = new Set([
 
 /** Elements whose content is code or styling, not text the user reads. */
 const DROPPED_CONTENT = new Set(['script', 'style']);
-const DROPPED_END: Record<string, RegExp> = {
-  script: /<\/script\s*>/gi,
-  style: /<\/style\s*>/gi,
-};
+const DROPPED_END = new Map<string, RegExp>([
+  ['script', /<\/script\s*>/gi],
+  ['style', /<\/style\s*>/gi],
+]);
 
 /**
- * An open element that a new element of the given name closes. Only the
- * common cases are listed: list items, definition terms, table cells and
- * paragraphs. Anything else is closed by its end tag, as the page says.
+ * How a start tag closes an open element, as the HTML parsing rules say. The
+ * search goes down the stack from the top, so it finds the nearest open
+ * element in `closes` even when other elements (a `p`, a `span`) are open
+ * above it; it stops at a `scope` element, so a nested list keeps its own
+ * items. Only these names have rules; any other element is closed by its end
+ * tag. A `Map`, not an object, so a name such as `constructor` is never
+ * mistaken for an inherited property.
  */
-const CLOSED_BY: Record<string, string[]> = {
-  li: ['li'],
-  dt: ['dt', 'dd'],
-  dd: ['dt', 'dd'],
-  td: ['td', 'th'],
-  th: ['td', 'th'],
-  tr: ['tr', 'td', 'th'],
-  option: ['option'],
-  p: ['p'],
-};
+interface ImpliedClose {
+  closes: ReadonlySet<string>;
+  scope: ReadonlySet<string>;
+}
+const IMPLIED_CLOSE = new Map<string, ImpliedClose>([
+  [
+    'li',
+    {
+      closes: new Set(['li']),
+      scope: new Set(['ul', 'ol', 'menu', 'table', 'td', 'th']),
+    },
+  ],
+  ['dt', { closes: new Set(['dt', 'dd']), scope: new Set(['dl']) }],
+  ['dd', { closes: new Set(['dt', 'dd']), scope: new Set(['dl']) }],
+  [
+    'td',
+    {
+      closes: new Set(['td', 'th']),
+      scope: new Set(['tr', 'table', 'tbody', 'thead', 'tfoot']),
+    },
+  ],
+  [
+    'th',
+    {
+      closes: new Set(['td', 'th']),
+      scope: new Set(['tr', 'table', 'tbody', 'thead', 'tfoot']),
+    },
+  ],
+  [
+    'tr',
+    {
+      closes: new Set(['tr']),
+      scope: new Set(['table', 'tbody', 'thead', 'tfoot']),
+    },
+  ],
+  [
+    'option',
+    {
+      closes: new Set(['option']),
+      scope: new Set(['select', 'datalist', 'optgroup']),
+    },
+  ],
+]);
+
+/** A new block element closes an open paragraph, unless a table or button is in between. */
+const PARAGRAPH = new Set(['p']);
+const PARAGRAPH_SCOPE = new Set([
+  'table',
+  'td',
+  'th',
+  'caption',
+  'button',
+  'template',
+  'object',
+  'marquee',
+]);
+
 /** Block elements that end an open paragraph. */
 const ENDS_PARAGRAPH = new Set([
   'address',
@@ -118,6 +169,24 @@ export const parseHtmlTree = (html: string): HtmlElement => {
     top().children.push({ kind: 'text', value });
   };
 
+  /**
+   * Closes the nearest open element named in `names` and everything above it,
+   * unless a `scope` element is met first (then nothing is closed).
+   */
+  const closeNearest = (
+    names: ReadonlySet<string>,
+    scope: ReadonlySet<string>
+  ): void => {
+    for (let index = stack.length - 1; index > 0; index--) {
+      const open = stack[index].name;
+      if (names.has(open)) {
+        stack.length = index;
+        return;
+      }
+      if (scope.has(open)) return;
+    }
+  };
+
   const closeElement = (name: string): void => {
     for (let index = stack.length - 1; index > 0; index--) {
       if (stack[index].name === name) {
@@ -133,9 +202,9 @@ export const parseHtmlTree = (html: string): HtmlElement => {
     attributes: Map<string, string>,
     selfClosing: boolean
   ): void => {
-    const closes = CLOSED_BY[name];
-    if (closes && closes.includes(top().name)) stack.pop();
-    if (ENDS_PARAGRAPH.has(name) && top().name === 'p') stack.pop();
+    const implied = IMPLIED_CLOSE.get(name);
+    if (implied) closeNearest(implied.closes, implied.scope);
+    if (ENDS_PARAGRAPH.has(name)) closeNearest(PARAGRAPH, PARAGRAPH_SCOPE);
 
     const element: HtmlElement = {
       kind: 'element',
@@ -204,7 +273,8 @@ export const parseHtmlTree = (html: string): HtmlElement => {
 
     if (DROPPED_CONTENT.has(name) && !selfClosing) {
       // The content is skipped up to its end tag, without reading it as markup.
-      const close = DROPPED_END[name];
+      const close = DROPPED_END.get(name);
+      if (!close) break;
       close.lastIndex = position;
       const match = close.exec(html);
       if (!match) break;

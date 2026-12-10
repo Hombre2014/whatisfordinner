@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Ingredient rows and ordered-list steps for partly marked-up pages.** An ingredient marked up without its quantity now takes the text of its whole row (the nearest `li` or `tr`). When the recipe marks no steps, the first ordered list in it gives the steps. Found with a real Bulgarian RDFa page that was refused as "no name, ingredients or steps".
 
+### Fixed in 0.0.14
+
+- **Markup reader crash on names such as `<constructor>`.** The implied-close rules are now a `Map`, so an inherited object property can no longer be mistaken for a rule and throw during an import.
+- **List items that are not closed.** `<li><p>Salt<li><p>Oil` gave one ingredient ("Salt Oil"). A new list item now closes the nearest open item, even through an open paragraph, and nested lists keep their own items.
+
 ### Changed in 0.0.14
 
 - JSON-LD is still read first; the inline markup is only the second source.

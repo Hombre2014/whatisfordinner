@@ -116,6 +116,16 @@ describe('findMarkupRecipeNode', () => {
     });
   });
 
+  it('reads each ingredient of a list whose items are not closed', () => {
+    const node = findMarkupRecipeNode(
+      page(`<div itemscope itemtype="https://schema.org/Recipe">
+        <ul><li><p itemprop="recipeIngredient">Salt<li><p itemprop="recipeIngredient">Oil</ul>
+      </div>`)
+    );
+
+    expect(node).toEqual({ recipeIngredient: ['Salt', 'Oil'] });
+  });
+
   it('uses the first ordered list as steps when the page marks no steps', () => {
     const node = findMarkupRecipeNode(
       page(`<div itemscope itemtype="https://schema.org/Recipe">
