@@ -65,7 +65,7 @@ flowchart LR
 3. It runs the work in a transaction when more than one write is involved.
 4. It revalidates affected paths and returns a typed result: `{ ok: true, data }` or `{ ok: false, error }`.
 
-Webhook requests (for example, Clerk user events) have no user session. They verify the provider's signature instead. See [section 7.3](#73-webhooks).
+Webhook requests (for example, Clerk user events) have no user session. They verify the provider's signature instead. See [section 7.3](#73-webhooks-implemented-in-007).
 
 ## 3. Repository layout
 
@@ -306,7 +306,7 @@ The page is `/recipes/import` ("Add from a link", linked from the library next t
 
 **Known limits of the markup reader (0.0.14).** Only the first `Recipe` item is read. `itemref` (microdata) and linked items (RDFa `resource`, `about`) are not followed, and a link element's text is used only when it has no address. Two fallbacks cover pages that mark up only part of the recipe. (1) An ingredient takes the text of its whole row (the nearest `li` or `tr`), because the quantity often sits outside the element marked as the ingredient. (2) When the recipe marks no steps, the first `ol` in the recipe (not inside a nested item) gives the steps, one per item. Both are guesses for pages like the example, so a page with an unusual layout can still import the wrong text; the user fixes it in the edit form. A recipe with no usable name, ingredients or steps is still refused (`invalidRecipe`). The test fixture `lib/recipes/import/fixtures/supichka-rdfa.html` is a cut of that page; the Prettier check skips the fixtures folder.
 
-**Not built yet** (see [Roadmap.md](Roadmap.md)): importing several links, a bookmarklet, a throttle per user, "re-import". The ingredient lines are stored as written (`original_text`); parsing them into quantity, unit and ingredient is the next version (8.2). The route has no `maxDuration`; a whole import (page, photo, upload) normally takes a few seconds and is bounded by the 10 second page deadline plus the photo steps.
+**Not built yet** (see [Roadmap.md](Roadmap.md)): importing several links, a bookmarklet, a throttle per user, "re-import". Each ingredient line is stored as written (`original_text`) and also parsed into quantity, unit, name and note, and linked to the ingredient dictionary when it matches (8.2, implemented in 0.0.13). Importing goes through `createRecipe`, so the same parsing applies to imported recipes. The route has no `maxDuration`; a whole import (page, photo, upload) normally takes a few seconds and is bounded by the 10 second page deadline plus the photo steps.
 
 **Code:** `lib/net/` (`ip-guard.ts`, `safe-fetch.ts`), `lib/recipes/import/` (`decode-page`, `extract-json-ld`, `extract-markup-recipe`, `html-tag`, `html-text`, `html-tree`, `map-recipe`, `read-recipe-page`, `import-image`, `import-form`), `lib/recipes/normalize-source-url.ts`.
 
