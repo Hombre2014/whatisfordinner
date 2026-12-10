@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Markup reader crash on names such as `<constructor>`.** The implied-close rules are now a `Map`, so an inherited object property can no longer be mistaken for a rule and throw during an import.
 - **List items that are not closed.** `<li><p>Salt<li><p>Oil` gave one ingredient ("Salt Oil"). A new list item now closes the nearest open item, even through an open paragraph, and nested lists keep their own items.
 
+- **Markup reader review fixes.** An explicit `content` value wins over the ingredient row text. A type from another vocabulary that ends in `Recipe` no longer replaces the schema.org recipe. Properties and ordered lists nested inside a named element are read. A nested item keeps its `@type`, so a section's name appears in the steps as it does for JSON-LD.
+
 ### Changed in 0.0.14
 
 - JSON-LD is still read first; the inline markup is only the second source.

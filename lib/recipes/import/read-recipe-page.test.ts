@@ -142,6 +142,41 @@ describe('readRecipeFromHtml', () => {
     });
   });
 
+  it('gives the same steps for a section in microdata as in JSON-LD', () => {
+    const microdata = `<div itemscope itemtype="https://schema.org/Recipe">
+        <span itemprop="name">Soup</span>
+        <span itemprop="recipeIngredient">1 onion</span>
+        <div itemprop="recipeInstructions" itemscope itemtype="https://schema.org/HowToSection">
+          <span itemprop="name">Sauce</span>
+          <span itemprop="itemListElement" itemscope itemtype="https://schema.org/HowToStep"><span itemprop="text">Mix.</span></span>
+          <span itemprop="itemListElement" itemscope itemtype="https://schema.org/HowToStep"><span itemprop="text">Heat.</span></span>
+        </div></div>`;
+    const jsonLd = {
+      '@type': 'Recipe',
+      name: 'Soup',
+      recipeIngredient: ['1 onion'],
+      recipeInstructions: [
+        {
+          '@type': 'HowToSection',
+          name: 'Sauce',
+          itemListElement: [
+            { '@type': 'HowToStep', text: 'Mix.' },
+            { '@type': 'HowToStep', text: 'Heat.' },
+          ],
+        },
+      ],
+    };
+
+    const fromMicrodata = readRecipeFromHtml(microdata, context);
+    const fromJsonLd = readRecipeFromHtml(page(jsonLd), context);
+
+    expect(fromMicrodata).toMatchObject({
+      ok: true,
+      input: { steps: ['Sauce: Mix.', 'Heat.'] },
+    });
+    expect(fromMicrodata).toEqual(fromJsonLd);
+  });
+
   it('prefers JSON-LD when the page has both', () => {
     const markup = `<div itemscope itemtype="https://schema.org/Recipe">
         <span itemprop="name">Markup name</span></div>`;

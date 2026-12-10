@@ -7,6 +7,20 @@ const SUPICHKA = new URL('./fixtures/supichka-rdfa.html', import.meta.url);
 
 const page = (body: string) => `<html lang="en"><body>${body}</body></html>`;
 
+/**
+ * The node without its `@type` keys, at every level. The shape tests compare
+ * the properties; the type tests below check `@type` on their own.
+ */
+const untyped = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(untyped);
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => key !== '@type')
+      .map(([key, inner]) => [key, untyped(inner)])
+  );
+};
+
 describe('findMarkupRecipeNode', () => {
   it('returns null when the page marks up no recipe', () => {
     expect(
@@ -25,7 +39,7 @@ describe('findMarkupRecipeNode', () => {
       </div>`)
     );
 
-    expect(node).toEqual({
+    expect(untyped(node)).toEqual({
       name: 'Tomato soup',
       totalTime: 'PT45M',
       image: '/soup.jpg',
@@ -41,7 +55,7 @@ describe('findMarkupRecipeNode', () => {
       </div>`)
     );
 
-    expect(node).toEqual({ name: 'Soup', recipeYield: '4 servings' });
+    expect(untyped(node)).toEqual({ name: 'Soup', recipeYield: '4 servings' });
   });
 
   it('accepts the Recipe type written with the full schema.org address', () => {
@@ -51,7 +65,7 @@ describe('findMarkupRecipeNode', () => {
       )
     );
 
-    expect(node).toEqual({ name: 'A' });
+    expect(untyped(node)).toEqual({ name: 'A' });
   });
 
   it('ignores items of other types', () => {
@@ -62,7 +76,7 @@ describe('findMarkupRecipeNode', () => {
         <span itemprop="name">Soup</span></div>`)
     );
 
-    expect(node).toEqual({ name: 'Soup' });
+    expect(untyped(node)).toEqual({ name: 'Soup' });
   });
 
   it('keeps a nested item as an object and does not mix its properties in', () => {
@@ -78,7 +92,7 @@ describe('findMarkupRecipeNode', () => {
       </div>`)
     );
 
-    expect(node).toEqual({
+    expect(untyped(node)).toEqual({
       name: 'Soup',
       nutrition: { calories: '120 kcal' },
       image: { url: '/photo.jpg' },
@@ -95,7 +109,7 @@ describe('findMarkupRecipeNode', () => {
       </div>`)
     );
 
-    expect(node).toEqual({ name: 'Soup' });
+    expect(untyped(node)).toEqual({ name: 'Soup' });
   });
 
   it('gives an ingredient the text of its whole row', () => {
@@ -111,7 +125,7 @@ describe('findMarkupRecipeNode', () => {
       </div>`)
     );
 
-    expect(node).toEqual({
+    expect(untyped(node)).toEqual({
       recipeIngredient: ['Flour 2 cups', 'Salt', 'Oil 1 tbsp'],
     });
   });
@@ -123,7 +137,7 @@ describe('findMarkupRecipeNode', () => {
       </div>`)
     );
 
-    expect(node).toEqual({ recipeIngredient: ['Salt', 'Oil'] });
+    expect(untyped(node)).toEqual({ recipeIngredient: ['Salt', 'Oil'] });
   });
 
   it('uses the first ordered list as steps when the page marks no steps', () => {
@@ -135,7 +149,7 @@ describe('findMarkupRecipeNode', () => {
       </div>`)
     );
 
-    expect(node).toEqual({
+    expect(untyped(node)).toEqual({
       name: 'Soup',
       recipeInstructions: ['Chop.', 'Boil.'],
     });
@@ -149,7 +163,7 @@ describe('findMarkupRecipeNode', () => {
       </div>`)
     );
 
-    expect(node).toEqual({ recipeInstructions: 'Marked step.' });
+    expect(untyped(node)).toEqual({ recipeInstructions: 'Marked step.' });
   });
 
   it('does not take steps from a list inside a nested item', () => {
@@ -161,7 +175,7 @@ describe('findMarkupRecipeNode', () => {
       </div>`)
     );
 
-    expect(node).toEqual({});
+    expect(untyped(node)).toEqual({});
   });
 
   it('gives one value per item of a named list', () => {
@@ -174,7 +188,7 @@ describe('findMarkupRecipeNode', () => {
       </div>`)
     );
 
-    expect(node).toEqual({
+    expect(untyped(node)).toEqual({
       recipeInstructions: ['Chop the onion.', 'Simmer for 10 minutes.'],
     });
   });
@@ -189,7 +203,7 @@ describe('findMarkupRecipeNode', () => {
       </div>`)
     );
 
-    expect(node).toEqual({
+    expect(untyped(node)).toEqual({
       url: '/soup',
       author: 'Ann',
       keywords: ['soup', 'cheap'],
@@ -204,7 +218,10 @@ describe('findMarkupRecipeNode', () => {
       </div>`)
     );
 
-    expect(node).toEqual({ datePublished: '2026-12-01', video: '/clip.mp4' });
+    expect(untyped(node)).toEqual({
+      datePublished: '2026-12-01',
+      video: '/clip.mp4',
+    });
   });
 
   it('decodes entities in values and text, and keeps Cyrillic text', () => {
@@ -215,7 +232,7 @@ describe('findMarkupRecipeNode', () => {
       </div>`)
     );
 
-    expect(node).toEqual({
+    expect(untyped(node)).toEqual({
       name: 'Хумус & ½ боб',
       description: 'Tom & Jerry',
     });
@@ -230,7 +247,7 @@ describe('findMarkupRecipeNode', () => {
       </div>`)
     );
 
-    expect(node).toEqual({ name: 'Tomato soup', text: 'Mix well' });
+    expect(untyped(node)).toEqual({ name: 'Tomato soup', text: 'Mix well' });
   });
 
   it('reads the first recipe when there are several', () => {
@@ -241,7 +258,7 @@ describe('findMarkupRecipeNode', () => {
         <span itemprop="name">Second</span></div>`)
     );
 
-    expect(node).toEqual({ name: 'First' });
+    expect(untyped(node)).toEqual({ name: 'First' });
   });
 
   it('skips script text inside the recipe', () => {
@@ -251,7 +268,7 @@ describe('findMarkupRecipeNode', () => {
       </div>`)
     );
 
-    expect(node).toEqual({ name: 'Soup' });
+    expect(untyped(node)).toEqual({ name: 'Soup' });
   });
 
   it('reads the real RDFa recipe page: name, ingredients, times and image', () => {
@@ -267,5 +284,67 @@ describe('findMarkupRecipeNode', () => {
     expect(node?.recipeIngredient).toContain('боб 1 чаена чаша (сварен)');
     expect(node?.recipeInstructions).toHaveLength(2);
     expect(String(node?.description)).toContain('Хумусът зае своето място');
+  });
+
+  it('keeps an explicit ingredient content instead of the row text', () => {
+    const node = findMarkupRecipeNode(
+      page(`<div itemscope itemtype="https://schema.org/Recipe"><ul>
+        <li><meta itemprop="recipeIngredient" content="2 cups flour"><span>Flour</span></li>
+      </ul></div>`)
+    );
+
+    expect(node).toMatchObject({ recipeIngredient: '2 cups flour' });
+  });
+
+  it('skips a type of another vocabulary that only ends in Recipe', () => {
+    const node = findMarkupRecipeNode(
+      page(`<div itemscope itemtype="https://example.org/Recipe">
+        <span itemprop="name">Wrong</span></div>
+        <div itemscope itemtype="https://schema.org/Recipe">
+        <span itemprop="name">Right</span></div>`)
+    );
+
+    expect(node).toMatchObject({ name: 'Right' });
+  });
+
+  it('refuses a bare RDFa term under another vocabulary', () => {
+    const node = findMarkupRecipeNode(
+      page(`<div vocab="https://example.org/" typeof="Recipe">
+        <span property="name">Wrong</span></div>`)
+    );
+
+    expect(node).toBeNull();
+  });
+
+  it('reads properties and a list nested inside a named element', () => {
+    const node = findMarkupRecipeNode(
+      page(`<div itemscope itemtype="https://schema.org/Recipe">
+        <div itemprop="description">Intro <span itemprop="name">Soup</span>
+          <ol><li>Mix.</li></ol></div>
+      </div>`)
+    );
+
+    expect(node).toMatchObject({ name: 'Soup', recipeInstructions: ['Mix.'] });
+  });
+
+  it('keeps the schema.org type of the recipe and of a nested item', () => {
+    const node = findMarkupRecipeNode(
+      page(`<div itemscope itemtype="https://schema.org/Recipe">
+        <div itemprop="recipeInstructions" itemscope itemtype="https://schema.org/HowToSection">
+          <span itemprop="name">Sauce</span>
+          <span itemprop="itemListElement" itemscope itemtype="https://schema.org/HowToStep">
+            <span itemprop="text">Mix.</span></span>
+        </div>
+      </div>`)
+    );
+
+    expect(node).toMatchObject({
+      '@type': 'Recipe',
+      recipeInstructions: {
+        '@type': 'HowToSection',
+        name: 'Sauce',
+        itemListElement: { text: 'Mix.' },
+      },
+    });
   });
 });

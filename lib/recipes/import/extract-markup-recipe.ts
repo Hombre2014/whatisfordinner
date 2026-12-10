@@ -49,8 +49,12 @@ const BLOCK_ELEMENTS = new Set([
   'tr',
 ]);
 
-/** A schema.org property or type name without its vocabulary prefix. */
+/** A schema.org property name without its vocabulary prefix. */
 const SCHEMA_PREFIX = /^(?:schema:|https?:\/\/schema\.org\/)/i;
+/** A schema.org type written as a full address (microdata `itemtype`, RDFa). */
+const SCHEMA_TYPE_URL = /^https?:\/\/schema\.org\/([a-z]+)$/i;
+/** A schema.org type written with the conventional `schema:` prefix (RDFa). */
+const SCHEMA_TYPE_PREFIX = /^schema:([a-z]+)$/i;
 
 const tokens = (value: string | undefined): string[] =>
   (value ?? '').split(/\s+/).filter(token => token !== '');
@@ -70,15 +74,43 @@ const propertyNames = (element: HtmlElement): string[] =>
 const isItemRoot = (element: HtmlElement): boolean =>
   element.attributes.has('itemscope') || element.attributes.has('typeof');
 
-/** The type names of an item, without vocabulary, such as `Recipe`. */
-const itemTypes = (element: HtmlElement): string[] =>
-  [
-    ...tokens(element.attributes.get('itemtype')),
-    ...tokens(element.attributes.get('typeof')),
-  ].map(type => type.replace(SCHEMA_PREFIX, '').replace(/^.*[/#:]/, ''));
+/**
+ * The vocabulary in force at an element: its own RDFa `vocab`, else the one it
+ * inherits. An empty `vocab` clears the inherited one, as in RDFa.
+ */
+const vocabularyOf = (
+  element: HtmlElement,
+  inherited: string | undefined
+): string | undefined => element.attributes.get('vocab')?.trim() ?? inherited;
 
-const isRecipeItem = (element: HtmlElement): boolean =>
-  isItemRoot(element) && itemTypes(element).includes('Recipe');
+const isSchemaVocabulary = (vocabulary: string | undefined): boolean =>
+  vocabulary !== undefined && /^https?:\/\/schema\.org\/?$/i.test(vocabulary);
+
+/**
+ * The schema.org types an item names. Only types of the schema.org vocabulary
+ * count: `https://example.org/Recipe` is another type that happens to end in
+ * `Recipe`, so it is refused. A bare RDFa term belongs to the vocabulary in
+ * force; with none set, it is taken as schema.org.
+ */
+const schemaTypesOf = (
+  element: HtmlElement,
+  vocabulary: string | undefined
+): string[] => {
+  const microdata = tokens(element.attributes.get('itemtype')).map(
+    type => SCHEMA_TYPE_URL.exec(type)?.[1]
+  );
+  const rdfa = tokens(element.attributes.get('typeof')).map(type => {
+    const match = SCHEMA_TYPE_PREFIX.exec(type) ?? SCHEMA_TYPE_URL.exec(type);
+    if (match) return match[1];
+    const bare = /^[a-z]+$/i.test(type);
+    return bare && (vocabulary === undefined || isSchemaVocabulary(vocabulary))
+      ? type
+      : undefined;
+  });
+  return [...microdata, ...rdfa].filter(
+    (type): type is string => type !== undefined
+  );
+};
 
 /** The text of a node, with spaces between blocks and entities decoded. */
 const textOf = (node: HtmlNode): string => {
@@ -141,16 +173,26 @@ const valuesOf = (element: HtmlElement): string[] =>
 
 /**
  * The properties of one item. A nested item is read as an object of its own
- * and its properties do not leak into this one.
+ * and its properties do not leak into this one. Its `@type` is kept (the
+ * schema.org types it names), because the mapper reads a `HowToSection`'s name
+ * only when its type says so.
  *
  * Two fallbacks for pages that mark up only part of the recipe (0.0.14):
  * an ingredient takes the text of its whole row (`li` or `tr`), because the
- * quantity is often outside the element marked as the ingredient; and when
- * the item has no `recipeInstructions`, the first ordered list in it gives the
- * steps. The list is a guess, so it is used only when the page marks no steps.
+ * quantity is often outside the element marked as the ingredient, unless the
+ * element gives its own `content`; and when the item has no `recipeInstructions`,
+ * the first ordered list in it gives the steps. The list is a guess, so it is
+ * used only when the page marks no steps.
+ *
+ * The walk goes on through a named element's children, so a property nested in
+ * another one (or a list inside a description) is still read.
  */
-const readItem = (item: HtmlElement): Json => {
+const readItem = (item: HtmlElement, vocabulary: string | undefined): Json => {
   const node: Json = {};
+  const types = schemaTypesOf(item, vocabulary);
+  if (types.length === 1) node['@type'] = types[0];
+  else if (types.length > 1) node['@type'] = types;
+
   // Held in an object so the walk below can set it (a plain `let` assigned
   // inside a closure is narrowed to `null` by TypeScript).
   const ordered: { steps: string[] | null } = { steps: null };
@@ -158,11 +200,17 @@ const readItem = (item: HtmlElement): Json => {
   const addNamed = (
     element: HtmlElement,
     names: string[],
-    row: HtmlElement | null
+    row: HtmlElement | null,
+    elementVocabulary: string | undefined
   ): void => {
     let values: unknown[];
-    if (isItemRoot(element)) values = [readItem(element)];
-    else if (row && names.includes('recipeIngredient')) {
+    if (isItemRoot(element)) {
+      values = [readItem(element, elementVocabulary)];
+    } else if (
+      row &&
+      names.includes('recipeIngredient') &&
+      element.attributes.get('content') === undefined
+    ) {
       values = [cleanText(textOf(row))];
     } else values = valuesOf(element);
     for (const name of names) {
@@ -170,22 +218,40 @@ const readItem = (item: HtmlElement): Json => {
     }
   };
 
-  const visit = (element: HtmlElement, row: HtmlElement | null): void => {
+  const visitChildren = (
+    element: HtmlElement,
+    row: HtmlElement | null,
+    elementVocabulary: string | undefined
+  ): void => {
+    const inner = ROW_ELEMENTS.has(element.name) ? element : row;
+    for (const child of element.children) {
+      if (child.kind === 'element') visit(child, inner, elementVocabulary);
+    }
+  };
+
+  const visit = (
+    element: HtmlElement,
+    row: HtmlElement | null,
+    inherited: string | undefined
+  ): void => {
+    const elementVocabulary = vocabularyOf(element, inherited);
     const names = propertyNames(element);
-    if (names.length > 0) return addNamed(element, names, row);
+    if (names.length > 0) {
+      addNamed(element, names, row, elementVocabulary);
+      // A nested item is read on its own, so the walk stops at its start.
+      if (!isItemRoot(element)) visitChildren(element, row, elementVocabulary);
+      return;
+    }
     // A nested item without a name is not part of this one.
     if (isItemRoot(element)) return;
     if (element.name === 'ol' && ordered.steps === null) {
       ordered.steps = listItems(element);
     }
-    const inner = ROW_ELEMENTS.has(element.name) ? element : row;
-    for (const child of element.children) {
-      if (child.kind === 'element') visit(child, inner);
-    }
+    visitChildren(element, row, elementVocabulary);
   };
 
   for (const child of item.children) {
-    if (child.kind === 'element') visit(child, null);
+    if (child.kind === 'element') visit(child, null, vocabulary);
   }
   if (!('recipeInstructions' in node) && ordered.steps?.length) {
     node.recipeInstructions = ordered.steps;
@@ -193,12 +259,24 @@ const readItem = (item: HtmlElement): Json => {
   return node;
 };
 
-/** The first recipe item in document order, or `null` when there is none. */
-const findRecipeItem = (element: HtmlElement): HtmlElement | null => {
+/**
+ * The first recipe item in document order, with the vocabulary in force there,
+ * or `null` when there is none.
+ */
+const findRecipeItem = (
+  element: HtmlElement,
+  inherited: string | undefined
+): { item: HtmlElement; vocabulary: string | undefined } | null => {
   for (const child of element.children) {
     if (child.kind !== 'element') continue;
-    if (isRecipeItem(child)) return child;
-    const found = findRecipeItem(child);
+    const vocabulary = vocabularyOf(child, inherited);
+    if (
+      isItemRoot(child) &&
+      schemaTypesOf(child, vocabulary).includes('Recipe')
+    ) {
+      return { item: child, vocabulary };
+    }
+    const found = findRecipeItem(child, vocabulary);
     if (found) return found;
   }
   return null;
@@ -210,6 +288,6 @@ const findRecipeItem = (element: HtmlElement): HtmlElement | null => {
  * `readRecipeFromHtml`), so this is the second source.
  */
 export const findMarkupRecipeNode = (html: string): Json | null => {
-  const item = findRecipeItem(parseHtmlTree(html));
-  return item ? readItem(item) : null;
+  const found = findRecipeItem(parseHtmlTree(html), undefined);
+  return found ? readItem(found.item, found.vocabulary) : null;
 };
