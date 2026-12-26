@@ -25,7 +25,8 @@ export const INGREDIENT_CATEGORIES = [
 
 export type IngredientCategory = (typeof INGREDIENT_CATEGORIES)[number];
 
-const KEYS_BY_CATEGORY: Record<IngredientCategory, readonly string[]> = {
+/** The raw assignments, before the lookup below. Exported so a test can check them. */
+export const KEYS_BY_CATEGORY: Record<IngredientCategory, readonly string[]> = {
   produce: [
     'onion',
     'red-onion',
