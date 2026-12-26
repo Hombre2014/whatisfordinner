@@ -417,7 +417,7 @@ One photo per recipe, optional. A gallery of several photos is on the roadmap.
 5. **Dictionary.** Migration 0009 adds `ingredients.category` and `is_staple`. `pnpm db:seed-ingredients` sets both for new rows and updates them for existing rows. It never changes a name, so user corrections are kept. Run it after `pnpm db:migrate`.
 6. **Correction screen** (`/kitchen/corrections`, `corrections.ts`): lists the user’s recipe lines with no `ingredient_id`, newest recipe first, 50 at a time. Choosing an ingredient links the line (`recipe_ingredients.ingredient_id`; the recipe’s JSON-LD does not change). With "remember this spelling" ticked (the default), the line’s name is added as a `user` spelling in the recipe’s language, so the same name links on later saves, for every user, because the dictionary is shared. A spelling that another ingredient already has is not changed. The kitchen page links to the screen while lines wait.
 
-**Known limits (0.0.15).** No barcode (Roadmap, next). No equipment yet (M5, still open). No expiry notifications. Staples are stored but not used until the dinner search (M7). A spelling one user teaches affects every user, so a wrong one can mislabel an ingredient for others; there is no review step yet.
+**Known limits (0.0.15).** No barcode yet: it is planned in v1 under M5, and if it does not fit, it is the first item after the release. No equipment yet (M5, still open). No expiry notifications. Staples are stored but not used until the dinner search (M7). A spelling one user teaches affects every user, so a wrong one can mislabel an ingredient for others; there is no review step yet.
 
 **Code:** `lib/kitchen/` (`storage-input`, `storage-store`, `storage-save`, `storage-view`, `storage-form-state`, `storage-form-values`, `storage-locations`, `expiry`, `ingredient-picker`, `corrections`, `correction-save`, `correction-form-state`, `kitchen-query`), `lib/ingredients/seed-meta.ts`, `components/kitchen/`, `app/[locale]/kitchen/`.
 
@@ -515,17 +515,17 @@ Summary of the rules in [security.instructions.md](../.github/instructions/secur
 
 ## 15. Open decisions
 
-| Decision                         | Options                                           | Needed by                       |
-| -------------------------------- | ------------------------------------------------- | ------------------------------- |
-| Visual identity (palette, fonts) | Decided: Fresh Basil, Rubik + Nunito Sans         | Done (M1)                       |
-| Ingredient parsing               | Decided: own rules and two dictionaries (0.0.13)  | Done (0.0.13)                   |
-| Nutrition source                 | Edamam or USDA FoodData Central                   | M9                              |
-| Translation provider             | Azure first; compare Bulgarian quality with DeepL | M9                              |
-| End-to-end tests                 | Playwright (likely)                               | When the first full flow exists |
-| CI                               | GitHub Actions on pull requests                   | M2                              |
-| How friends find each other      | Email only, or also a username                    | M8                              |
-| Barcode scanning in v1           | Include or move to the Roadmap                    | M5                              |
-| Public help center               | Public and signed-in, or signed-in only           | M10                             |
+| Decision                         | Options                                             | Needed by                       |
+| -------------------------------- | --------------------------------------------------- | ------------------------------- |
+| Visual identity (palette, fonts) | Decided: Fresh Basil, Rubik + Nunito Sans           | Done (M1)                       |
+| Ingredient parsing               | Decided: own rules and two dictionaries (0.0.13)    | Done (0.0.13)                   |
+| Nutrition source                 | Edamam or USDA FoodData Central                     | M9                              |
+| Translation provider             | Azure first; compare Bulgarian quality with DeepL   | M9                              |
+| End-to-end tests                 | Playwright (likely)                                 | When the first full flow exists |
+| CI                               | GitHub Actions on pull requests                     | M2                              |
+| How friends find each other      | Email only, or also a username                      | M8                              |
+| Barcode scanning in v1           | Decided: in v1 if it fits; else first after release | M5                              |
+| Public help center               | Public and signed-in, or signed-in only             | M10                             |
 
 ## 16. Related documents
 

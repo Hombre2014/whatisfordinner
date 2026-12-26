@@ -4,9 +4,11 @@ Ideas and features beyond version 1. Everything in the agreed v1 scope lives in 
 
 ## Next up (mandatory, right after the first release)
 
-- **Barcode scanning for the kitchen (Open Food Facts).** The next item after 0.0.15: scan a product to add a fridge, pantry or freezer item, with the name and amount filled in from the product. Deferred from 0.0.15 by decision; kept in v1 if time allows (see the open decisions in the Development plan).
-
 - **Importer: recipes with no name, ingredients or steps marked up.** Done in 0.0.14 for pages like `https://www.supichka.com/рецепта/994/хумус-от-бял-боб-със-сушени-домати`: an ingredient takes its whole row, and an ordered list gives the steps. Still open: pages whose steps are not in an ordered list.
+
+## Fallback if it does not fit in v1
+
+- **Barcode scanning for the kitchen (Open Food Facts).** Planned in v1 under M5 (see the Development plan). If it does not fit in v1, it is the first item after the release: scan a product to add a fridge, pantry or freezer item, with the name and amount filled in from the product.
 
 ## Later
 
