@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.15] - 2026-12-26
+
+### Added in 0.0.15
+
+- **My kitchen: fridge, pantry and freezer.** Each item has a name, an optional amount and unit, an optional "use by" date and, when it matches the dictionary, a link to the ingredient. The kitchen shows the items expiring first, marks the ones expired or expiring within three days, and lets the user add by typing or by picking from the ingredient list, grouped by category.
+- **Correction screen** (`/kitchen/corrections`). Recipe lines the dictionary could not link are listed; the user picks the ingredient, and can ask the app to remember the spelling for everyone.
+- **Ingredient categories and staples.** The dictionary has a category and a staple flag for each starter ingredient. Migration 0009 adds the columns and the `storage_items` table.
+
+### Changed in 0.0.15
+
+- `pnpm db:seed-ingredients` also sets the category and staple flag of existing ingredients. It never changes a name, so user corrections are kept. Run it after `pnpm db:migrate`.
+- The kitchen page is no longer a placeholder.
+
 ## [0.0.14] - 2026-12-09
 
 ### Added in 0.0.14
@@ -353,6 +366,7 @@ Editing a recipe, favorites, images (Cloudinary), search and filters, servings s
   - `Technical_documentation.md` (placeholder)
   - `CHANGELOG.md`
 
+[0.0.15]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.14...v0.0.15
 [0.0.14]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.13...v0.0.14
 [0.0.13]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.12...v0.0.13
 [0.0.12]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.11...v0.0.12

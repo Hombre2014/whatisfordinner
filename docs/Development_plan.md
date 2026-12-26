@@ -39,10 +39,10 @@ Status: **draft for review.** Technical details (architecture, data model, APIs)
 ### 2.2 My kitchen
 
 - [ ] **Equipment:** oven, stove, grill or barbecue, air fryer, microwave, mixer, food processor, blender, slow cooker, pressure cooker and more, plus custom items. (M5)
-- [ ] **Fridge** and **pantry** (and optionally freezer): items with an optional quantity, unit and expiry date. (M5)
-  - [ ] Add items by typing.
-  - [ ] Add items by picking from a categorized ingredient list.
-  - [ ] Add items by scanning a barcode with Open Food Facts (later in v1, if time allows; see the open decisions).
+- [x] **Fridge** and **pantry** (and optionally freezer): items with an optional quantity, unit and expiry date. (M5; v0.0.15)
+  - [x] Add items by typing. (v0.0.15)
+  - [x] Add items by picking from a categorized ingredient list. (v0.0.15)
+  - [ ] Add items by scanning a barcode with Open Food Facts (later in v1, if time allows; see the open decisions). Deferred: the next item after 0.0.15, see the Roadmap.
 - [ ] Recipes that need equipment the user does not have are hidden or flagged. (M7)
 
 ### 2.3 Recipe library
@@ -171,8 +171,9 @@ Each milestone is small enough to review and merge on its own. After a merge, th
 
 - [x] Ingredient parsing (moved here from M4: own rules plus a unit dictionary and an ingredient dictionary; v0.0.13)
 - [ ] Equipment
-- [ ] Fridge and pantry (items, quantities, expiry)
+- [x] Fridge, pantry and freezer (items, quantities, expiry; v0.0.15)
 - [x] Canonical ingredient dictionary in English and Bulgarian (v0.0.13: the seed list and the tables; the correction screen comes with the pantry)
+- [x] Correction screen for recipe lines the dictionary could not link, with an option to remember the spelling for everyone (v0.0.15)
 
 ### M6: Profile
 

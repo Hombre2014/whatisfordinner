@@ -3,12 +3,10 @@ import { describe, expect, it } from 'vitest';
 import DinnerPage from '@/app/[locale]/dinner/page';
 import FriendsPage from '@/app/[locale]/friends/page';
 import HelpPage from '@/app/[locale]/help/page';
-import KitchenPage from '@/app/[locale]/kitchen/page';
 import { renderWithIntl } from './render-with-intl';
 
 describe('Placeholder pages', () => {
   it.each([
-    ['My Kitchen', KitchenPage],
     ['Friends', FriendsPage],
     ['Help', HelpPage],
     ['What can I have for dinner?', DinnerPage],
@@ -22,10 +20,13 @@ describe('Placeholder pages', () => {
   });
 
   it('shows the Bulgarian texts when the locale is bg', () => {
-    renderWithIntl(<KitchenPage />, 'bg');
+    renderWithIntl(<DinnerPage />, 'bg');
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Моята кухня' })
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'Какво да сготвя за вечеря?',
+      })
     ).toBeInTheDocument();
     expect(screen.getByText('Очаквайте скоро')).toBeInTheDocument();
   });

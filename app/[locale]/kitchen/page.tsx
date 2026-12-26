@@ -1,8 +1,25 @@
-import { PlaceholderPage } from '@/components/layout/PlaceholderPage';
+import { Suspense } from 'react';
+import { KitchenContent } from '@/components/kitchen/KitchenContent';
+import { RecipePageSkeleton } from '@/components/recipes/RecipePageSkeleton';
 import { getPageMetadata } from '@/lib/page-metadata';
+import { deleteStorageItemAction, saveStorageItemAction } from './actions';
 
 export const generateMetadata = () => getPageMetadata('kitchen');
 
-export default function KitchenPage() {
-  return <PlaceholderPage page="kitchen" />;
+export default function KitchenPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ place?: string }>;
+}) {
+  // The kitchen reads the signed-in user and the place in the URL, which are
+  // only known at request time, so the Promise is awaited inside the boundary.
+  return (
+    <Suspense fallback={<RecipePageSkeleton />}>
+      <KitchenContent
+        searchParams={searchParams}
+        saveAction={saveStorageItemAction}
+        deleteAction={deleteStorageItemAction}
+      />
+    </Suspense>
+  );
 }

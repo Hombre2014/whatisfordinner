@@ -7,6 +7,8 @@ vi.mock('@/lib/db', () => ({ getDb: () => holder.db }));
 
 const { seedIngredients } = await import('./seed-ingredients');
 
+const updates: { key: string; set: Record<string, unknown> }[] = [];
+
 const inserted: { table: unknown; values: { [key: string]: unknown }[] }[] = [];
 let existingNames = 0;
 
@@ -27,6 +29,14 @@ holder.db = {
       };
     },
   }),
+  update: () => ({
+    set: (set: Record<string, unknown>) => ({
+      where: () => {
+        updates.push({ key: '?', set });
+        return Promise.resolve();
+      },
+    }),
+  }),
   select: () => ({
     from: () => ({
       where: () =>
@@ -46,6 +56,7 @@ const data = [
 describe('seedIngredients', () => {
   beforeEach(() => {
     inserted.length = 0;
+    updates.length = 0;
     existingNames = 0;
   });
 
@@ -53,7 +64,11 @@ describe('seedIngredients', () => {
     const report = await seedIngredients(data);
 
     expect(inserted[0].table).toBe(ingredients);
-    expect(inserted[0].values).toEqual([{ key: 'a' }, { key: 'b' }]);
+    expect(inserted[0].values).toEqual([
+      { key: 'a', category: 'other', isStaple: false },
+      { key: 'b', category: 'other', isStaple: false },
+    ]);
+    expect(updates).toHaveLength(2);
     expect(inserted[1].table).toBe(ingredientNames);
     expect(inserted[1].values).toEqual([
       { ingredientId: 'id-a', locale: 'en', name: 'apple', source: 'seed' },

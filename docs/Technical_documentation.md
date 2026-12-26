@@ -205,7 +205,7 @@ erDiagram
 
 **`ingredients`** — the canonical ingredient dictionary, shared by all users.
 `id`, `key` (unique, for example `chicken-breast`), `category` (produce, dairy, meat, ...), `parent_id` (for example `chicken-breast` → `chicken`), `is_staple` (salt, water, oil, ... assumed to be on hand).
-**Implemented in 0.0.13** (migration `drizzle/0008_add-ingredient-model.sql`): `id`, `key` (unique) and `created_at` only. `category`, `parent_id` and `is_staple` arrive with the pantry (M5) and the dinner search (M7). Filled by `pnpm db:seed-ingredients` from `lib/ingredients/seed-data.ts` (about 270 common ingredients).
+**Implemented in 0.0.13** (migration `drizzle/0008_add-ingredient-model.sql`): `id`, `key` (unique) and `created_at` only. **`category` and `is_staple` implemented in 0.0.15** (migration 0009, values from `lib/ingredients/seed-meta.ts`); `parent_id` arrives with the dinner search (M7). Filled by `pnpm db:seed-ingredients` from `lib/ingredients/seed-data.ts` (about 270 common ingredients).
 
 **`ingredient_names`** — every name an ingredient can have, per language.
 `ingredient_id`, `locale` (`en` or `bg`), `name`, `is_plural`, `is_synonym`. This table makes matching language-independent: "пилешки гърди", "chicken breast" and "chicken breasts" all resolve to one ingredient.
@@ -215,7 +215,7 @@ erDiagram
 **`user_equipment`** — `user_id`, `equipment_id` (nullable), `custom_name` (for items not in the catalog).
 
 **`storage_items`** — what the user has.
-`id`, `user_id`, `location` (`fridge`, `pantry` or `freezer`), `ingredient_id` (nullable until matched), `name` (as entered), `quantity`, `unit`, `expires_on`, `barcode`.
+**Implemented in 0.0.15** (migration `drizzle/0009_add-kitchen-storage.sql`): `id`, `user_id` (`ON DELETE CASCADE`), `location` (`fridge`, `pantry` or `freezer`), `ingredient_id` (nullable until matched, `ON DELETE SET NULL`), `name` (as entered), `quantity numeric(10,3)`, `unit`, `expires_on` (a date), `created_at` and `updated_at`, indexed by `(user_id, location)`. `barcode` arrives with the barcode scanning (Roadmap).
 
 **`recipes`** — one row per recipe in a user's library.
 `id`, `user_id`, `data jsonb` (the full schema.org `Recipe`, stored as-is), plus extracted columns for lists and filters: `name`, `language`, `source_url`, `origin` (`own`, `web` or `api`), `favorite`, `image_url`, `image_public_id` (Cloudinary), `prep_minutes`, `cook_minutes`, `total_minutes`, `derived_from_recipe_id` (nullable, `ON DELETE SET NULL`), `derived_from_share_id` (nullable, FK to `recipe_shares`, `ON DELETE SET NULL`), timestamps. The two `derived_from_*` columns live on the **recipient's own copy**, so recording where a copy came from only ever writes to a row the recipient owns.
@@ -286,7 +286,7 @@ Webhook routes are public in `proxy.ts`: it only gates page navigation, and API 
 
 Full rules: [.github/instructions/security.instructions.md](../.github/instructions/security.instructions.md) and [routes.instructions.md](../.github/instructions/routes.instructions.md).
 
-## 8. Key flows (adding a recipe by hand Implemented in 0.0.8; editing, deleting and favorites in 0.0.9; library search and filters in 0.0.10; photos and servings scaling in 0.0.11; the URL importer in 0.0.12; RDFa and microdata in 0.0.14; the rest Planned)
+## 8. Key flows (adding a recipe by hand Implemented in 0.0.8; editing, deleting and favorites in 0.0.9; library search and filters in 0.0.10; photos and servings scaling in 0.0.11; the URL importer in 0.0.12; RDFa and microdata in 0.0.14; the kitchen (fridge, pantry, freezer and the correction screen) in 0.0.15; the rest Planned)
 
 ### 8.1 URL importer (Implemented in 0.0.12; RDFa and microdata in 0.0.14)
 
@@ -323,7 +323,7 @@ No library: our own rules, in `lib/ingredients/`, because the lines are English 
 3. **Dictionary** (`ingredient-dictionary.ts`): `getIngredientMatcher()` loads every name from `ingredient_names` and caches it for 5 minutes per process. If the load fails it returns `null`, so saving a recipe never fails because of it; the lines are saved unlinked. The next save of that recipe tries the match again, and it links the line only if the dictionary is available and has the name. The backfill refuses to run without the dictionary and writes nothing. A line whose name matches no entry is marked read with `ingredient_id` null; that is a real "unknown ingredient", and it stays unlinked until the dictionary gains the name and the recipe is saved again.
 4. **Where it runs:** `createRecipe` and `updateRecipe` read the lines before the transaction (`readIngredientColumns`) and write the columns with the line. Importing a recipe goes through `createRecipe`, so it is covered too.
 5. **Scripts** (run by the user, like `db:migrate`; they read `.env.local`): `pnpm db:seed-ingredients` (idempotent; reports how many ingredients and names were new) and `pnpm db:backfill-ingredients` (reads only lines with `name IS NULL`; `-- --dry` counts without writing; run the seed first so the lines get linked).
-6. Later (M5, M7): the correction screen (a `user` name row teaches the dictionary), hierarchy matching ("a pantry `chicken` can satisfy `chicken-breast` only if the user allows it"), and the search itself.
+6. Done in 0.0.15 (M5): the correction screen, where a `user` name row teaches the dictionary (section 8.12). Later (M7): hierarchy matching ("a pantry `chicken` can satisfy `chicken-breast` only if the user allows it"), and the search itself.
 
 The dictionary is a start, not a finished list. Quality of this step decides how good "What can I have for dinner?" feels, so it gets the most test cases.
 
@@ -405,6 +405,21 @@ One photo per recipe, optional. A gallery of several photos is on the roadmap.
 2. **What it scales.** `scaleIngredientLine(line, factor, locale)` (`lib/recipes/scale-ingredient.ts`) multiplies the **leading amount** of a line and keeps the rest as written: `2`, `1.5`, `1.125` (a dot and any number of digits), `1,5` (a decimal comma with one or two digits), `1/2`, `1 1/2`, `1½`, `½`, thousands such as `1,500`, and ranges (`2-3`, `2 - 3`, `2–3`, `2 to 3`, `2 до 3`, with both ends scaled). A line that does not start with an amount (`Salt to taste`, `Juice of 2 lemons`, `щипка сол`) or whose amount is a percentage (`100% juice` and `100 % juice`, with or without a space) stays as it is, and so does a line whose first number cannot be read whole (`1,5555`, `1,2,3`: scaling half a number would give a wrong amount), and so does every line when the factor is 1. The unit may touch the number (`500g`). A small result is never shown as zero: `1/8 tsp` for a quarter of the servings is `0.031 tsp` (two significant digits), while an amount close to a positive whole number is still rounded to it (`0.97 cup` is `1 cup`). When some lines cannot be scaled (and `hasLeadingAmount` agrees with the scaler on which), a short hint says so.
 3. **How the result is written.** Amounts under 10 become the nearest kitchen fraction when they are within 0.04 of one (`⅛ ¼ ⅓ ⅜ ½ ⅝ ⅔ ¾ ⅞`, for example `1 ½`), otherwise a decimal with at most 2 digits. A number that was written as a decimal stays a decimal (`1,5` becomes `4,5`, not `4 ½`). From 10 up it has at most one decimal and from 100 up it is whole (nobody weighs 187.5 g). The decimal mark follows the page language (`4,5` in Bulgarian, `4.5` in English).
 4. **What it does not do.** No unit conversion (1,000 g stays grams), no amounts in the middle of a line (`1 can (14 oz)` scales the `1` only), and nutrition is not changed: it is already per serving. This is a text-level rule because ingredients are still free text. When ingredients get structured quantities and units (M4 and M5), the function is replaced by real arithmetic.
+
+### 8.12 Kitchen: fridge, pantry and freezer (Implemented in 0.0.15)
+
+`/kitchen` shows one place at a time (`?place=fridge`, `pantry` or `freezer`; the fridge by default). An item has a name, an optional amount and unit, an optional "use by" date and an optional dictionary ingredient. Add, change and remove are server actions (`app/[locale]/kitchen/actions.ts`). Each one checks the signed-in user, and every query is scoped by `user_id`, so another user’s item gets the same answer as a missing one.
+
+1. **Checks** (`storage-input.ts`): the place must be one of the three; the name is required, up to 100 characters; the amount is a number above 0 and at most 1,000,000 with up to three decimals, with a point or a comma; the unit must be a key of `units.ts` (there is no conversion); the date must be a real calendar date; the picked ingredient must be a UUID. Every wrong field is reported at once, and the typed values come back.
+2. **Linking** (`storage-store.ts`): an ingredient picked from the list is kept; a typed name is matched with the same matcher as recipe lines. No match, or no dictionary, saves the item unlinked, so saving never fails because of the dictionary.
+3. **Expiry** (`expiry.ts`): compared as calendar days in UTC. An item is expired once its date has passed, "expires soon" from the day itself up to three days ahead (`EXPIRING_SOON_DAYS`), and otherwise shows its date. There are no notifications.
+4. **Picker** (`ingredient-picker.ts`): the dictionary grouped by category (`INGREDIENT_CATEGORIES` in `seed-meta.ts`) and labeled from the starter list in the user’s language. Spellings that users add are matched, but the picker does not list them.
+5. **Dictionary.** Migration 0009 adds `ingredients.category` and `is_staple`. `pnpm db:seed-ingredients` sets both for new rows and updates them for existing rows. It never changes a name, so user corrections are kept. Run it after `pnpm db:migrate`.
+6. **Correction screen** (`/kitchen/corrections`, `corrections.ts`): lists the user’s recipe lines with no `ingredient_id`, newest recipe first, 50 at a time. Choosing an ingredient links the line (`recipe_ingredients.ingredient_id`; the recipe’s JSON-LD does not change). With "remember this spelling" ticked (the default), the line’s name is added as a `user` spelling in the recipe’s language, so the same name links on later saves, for every user, because the dictionary is shared. A spelling that another ingredient already has is not changed. The kitchen page links to the screen while lines wait.
+
+**Known limits (0.0.15).** No barcode (Roadmap, next). No equipment yet (M5, still open). No expiry notifications. Staples are stored but not used until the dinner search (M7). A spelling one user teaches affects every user, so a wrong one can mislabel an ingredient for others; there is no review step yet.
+
+**Code:** `lib/kitchen/` (`storage-input`, `storage-store`, `storage-save`, `storage-view`, `storage-form-state`, `storage-form-values`, `storage-locations`, `expiry`, `ingredient-picker`, `corrections`, `correction-save`, `correction-form-state`, `kitchen-query`), `lib/ingredients/seed-meta.ts`, `components/kitchen/`, `app/[locale]/kitchen/`.
 
 ## 9. External services
 

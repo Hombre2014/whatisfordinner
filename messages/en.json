@@ -282,5 +282,80 @@
       "resetServings": "Back to {count}",
       "scaleHint": "Amounts are scaled where a line starts with one. Other lines stay as written."
     }
+  },
+  "Kitchen": {
+    "tabsLabel": "Where your food is kept",
+    "places": {
+      "fridge": "Fridge",
+      "pantry": "Pantry",
+      "freezer": "Freezer"
+    },
+    "emptyTitle": "Nothing here yet",
+    "emptyText": "Add what you have and it will show up here.",
+    "addItem": "Add item",
+    "editItem": "Edit",
+    "deleteItem": "Remove",
+    "form": {
+      "heading": "Add an item",
+      "headingEdit": "Edit item",
+      "name": "Name",
+      "pickIngredient": "Pick from the list (optional)",
+      "pickHint": "Picking fills in the name. You can change it.",
+      "quantity": "Amount (optional)",
+      "unit": "Unit",
+      "noUnit": "No unit",
+      "expiresOn": "Use by (optional)",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "expiry": {
+      "expired": "Expired on {date}",
+      "soon": "Expires soon: {date}",
+      "ok": "Use by {date}"
+    },
+    "errors": {
+      "location": "Choose where it is kept.",
+      "name": "Enter a name of up to 100 characters.",
+      "quantity": "Enter an amount above 0, up to 1,000,000.",
+      "unit": "Choose a unit from the list.",
+      "expiresOn": "Enter a real date.",
+      "ingredientId": "Choose an ingredient from the list."
+    },
+    "formError": {
+      "saveFailed": "The item could not be saved. Try again.",
+      "notFound": "This item is no longer in your kitchen."
+    },
+    "corrections": {
+      "link": "{count, plural, one {# recipe line to check} other {# recipe lines to check}}",
+      "title": "Check ingredient lines",
+      "description": "These lines from your recipes are not linked to an ingredient yet. Pick the right one, and the app will remember it.",
+      "empty": "Every ingredient line of your recipes is linked.",
+      "recipe": "From {recipe}",
+      "asWritten": "As written",
+      "pick": "Ingredient",
+      "teach": "Remember this spelling for everyone",
+      "save": "Link",
+      "saved": "Linked.",
+      "notFound": "This line is no longer in your recipes.",
+      "invalid": "Choose an ingredient from the list.",
+      "failed": "The line could not be linked. Try again.",
+      "back": "Back to my kitchen"
+    },
+    "categories": {
+      "produce": "Fruit and vegetables",
+      "dairy": "Dairy",
+      "eggs": "Eggs",
+      "meat": "Meat",
+      "fish": "Fish and seafood",
+      "grains": "Grains and pasta",
+      "legumes": "Beans and tofu",
+      "nuts-seeds": "Nuts and seeds",
+      "baking": "Baking and sweets",
+      "condiments": "Sauces and preserves",
+      "oils": "Oils and fats",
+      "herbs-spices": "Herbs and spices",
+      "drinks": "Drinks",
+      "other": "Other"
+    }
   }
 }
