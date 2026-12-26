@@ -17,11 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A correction is refused when the recipe line changed after the form was shown, and the link and the remembered spelling are saved together or not at all.
 - A kitchen form with an identifier that is not text is refused instead of adding a new item.
+- The ingredient picker's error message is now linked to the picker, so screen readers announce it.
+- The whole correction form is validated with one schema, so a malformed recipe id is reported as invalid instead of as a missing line.
 
 ### Changed in 0.0.15
 
 - `pnpm db:seed-ingredients` also sets the category and staple flag of existing ingredients. It never changes a name, so user corrections are kept. Run it after `pnpm db:migrate`.
 - The kitchen page is no longer a placeholder.
+- Barcode scanning is planned in v1; if it does not fit, it is the first item after the release (Roadmap, Development plan and technical documentation).
+- Tests now check that kitchen updates and deletes are limited to the signed-in user, and that every starter ingredient has exactly one category.
 
 ## [0.0.14] - 2026-12-09
 
