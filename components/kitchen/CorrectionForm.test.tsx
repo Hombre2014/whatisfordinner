@@ -45,6 +45,7 @@ describe('CorrectionForm', () => {
     expect(sent.get('ingredientId')).toBe('onion-id');
     expect(sent.get('recipeId')).toBe(LINE.recipeId);
     expect(sent.get('position')).toBe('2');
+    expect(sent.get('originalText')).toBe('2 onions');
     expect(sent.get('teach')).toBe('on');
   });
 

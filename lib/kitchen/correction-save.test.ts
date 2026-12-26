@@ -18,6 +18,7 @@ const form = (fields: Record<string, string>) => {
 const valid = {
   recipeId: RECIPE,
   position: '3',
+  originalText: '2 onions',
   ingredientId: INGREDIENT,
   teach: 'on',
 };
@@ -40,6 +41,7 @@ describe('saveCorrection', () => {
       'user-1',
       RECIPE,
       3,
+      '2 onions',
       INGREDIENT,
       true
     );
@@ -48,7 +50,12 @@ describe('saveCorrection', () => {
   it('does not teach when the box is not ticked', async () => {
     await saveCorrection(
       'user-1',
-      form({ recipeId: RECIPE, position: '3', ingredientId: INGREDIENT }),
+      form({
+        recipeId: RECIPE,
+        position: '3',
+        originalText: '2 onions',
+        ingredientId: INGREDIENT,
+      }),
       IDLE_CORRECTION_STATE
     );
 
@@ -56,6 +63,7 @@ describe('saveCorrection', () => {
       'user-1',
       RECIPE,
       3,
+      '2 onions',
       INGREDIENT,
       false
     );

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Call = { method: string; args: unknown[] };
@@ -27,6 +28,7 @@ const builder = (method: string) => {
     'set',
     'values',
     'onConflictDoNothing',
+    'for',
   ]) {
     query[name] = record(name);
   }
@@ -39,6 +41,10 @@ holder.db = {
   select: () => builder('select'),
   insert: () => builder('insert'),
   update: () => builder('update'),
+  transaction: (run: (tx: unknown) => unknown) => {
+    holder.calls.push({ method: 'transaction', args: [] });
+    return run(holder.db);
+  },
 };
 vi.mock('@/lib/db', () => ({ getDb: () => holder.db }));
 
@@ -46,6 +52,7 @@ const { correctLine, listUnlinkedLines } = await import('./corrections');
 
 const USER = 'user-1';
 const RECIPE = '0b9f5d7e-2d3a-4c36-9b1e-6f4a8c1d2e3f';
+const LINE = '2 onions';
 const INGREDIENT = '7c1f2a3b-4d5e-4f60-8a71-92b3c4d5e6f7';
 
 const calls = (method: string): Call[] =>
@@ -88,27 +95,27 @@ describe('correctLine', () => {
   it('refuses a line of another user, and changes nothing', async () => {
     holder.selects = [[]];
 
-    await expect(correctLine(USER, RECIPE, 1, INGREDIENT, true)).resolves.toBe(
-      false
-    );
+    await expect(
+      correctLine(USER, RECIPE, 1, LINE, INGREDIENT, true)
+    ).resolves.toBe(false);
     expect(calls('update.set')).toHaveLength(0);
   });
 
   it('refuses a line that does not exist', async () => {
     holder.selects = [[{ language: 'en' }], []];
 
-    await expect(correctLine(USER, RECIPE, 9, INGREDIENT, true)).resolves.toBe(
-      false
-    );
+    await expect(
+      correctLine(USER, RECIPE, 9, LINE, INGREDIENT, true)
+    ).resolves.toBe(false);
     expect(calls('update.set')).toHaveLength(0);
   });
 
   it('links the line and teaches the name as a user spelling', async () => {
     holder.selects = [[{ language: 'bg' }], [{ name: 'Пилешки гърди' }]];
 
-    await expect(correctLine(USER, RECIPE, 1, INGREDIENT, true)).resolves.toBe(
-      true
-    );
+    await expect(
+      correctLine(USER, RECIPE, 1, LINE, INGREDIENT, true)
+    ).resolves.toBe(true);
     expect(calls('update.set')[0].args[0]).toEqual({
       ingredientId: INGREDIENT,
     });
@@ -123,7 +130,7 @@ describe('correctLine', () => {
   it('links without teaching when the user does not ask', async () => {
     holder.selects = [[{ language: 'en' }], [{ name: 'onion' }]];
 
-    await correctLine(USER, RECIPE, 1, INGREDIENT, false);
+    await correctLine(USER, RECIPE, 1, LINE, INGREDIENT, false);
 
     expect(calls('update.set')).toHaveLength(1);
     expect(calls('insert.values')).toHaveLength(0);
@@ -132,15 +139,40 @@ describe('correctLine', () => {
   it('does not teach an empty spelling', async () => {
     holder.selects = [[{ language: 'en' }], [{ name: '  !! ' }]];
 
-    await correctLine(USER, RECIPE, 1, INGREDIENT, true);
+    await correctLine(USER, RECIPE, 1, LINE, INGREDIENT, true);
 
     expect(calls('insert.values')).toHaveLength(0);
   });
 
+  it('refuses a line whose text changed since the form was shown', async () => {
+    // The query matches on the text too, so a replaced line is not found.
+    holder.selects = [[{ language: 'en' }], []];
+
+    await expect(
+      correctLine(USER, RECIPE, 1, LINE, INGREDIENT, true)
+    ).resolves.toBe(false);
+    const where = calls('select.where')[1].args[0];
+    expect(
+      new PgDialect().sqlToQuery(
+        where as Parameters<PgDialect['sqlToQuery']>[0]
+      ).params
+    ).toEqual([RECIPE, 1, LINE]);
+    expect(calls('update.set')).toHaveLength(0);
+    expect(calls('insert.values')).toHaveLength(0);
+  });
+
+  it('writes the link and the spelling in one transaction', async () => {
+    holder.selects = [[{ language: 'en' }], [{ name: 'onion' }]];
+
+    await correctLine(USER, RECIPE, 1, LINE, INGREDIENT, true);
+
+    expect(calls('transaction')).toHaveLength(1);
+  });
+
   it('refuses a malformed id before any query', async () => {
-    await expect(correctLine(USER, 'nope', 1, INGREDIENT, true)).resolves.toBe(
-      false
-    );
+    await expect(
+      correctLine(USER, 'nope', 1, LINE, INGREDIENT, true)
+    ).resolves.toBe(false);
     expect(calls('select.from')).toHaveLength(0);
   });
 });

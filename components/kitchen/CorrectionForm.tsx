@@ -54,6 +54,7 @@ export const CorrectionForm = ({
       <input type="hidden" name="locale" value={locale} />
       <input type="hidden" name="recipeId" value={line.recipeId} />
       <input type="hidden" name="position" value={line.position} />
+      <input type="hidden" name="originalText" value={line.originalText} />
 
       <p className="text-sm text-muted-foreground">
         {t('recipe', { recipe: line.recipeName })}

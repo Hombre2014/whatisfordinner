@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Correction screen** (`/kitchen/corrections`). Recipe lines the dictionary could not link are listed; the user picks the ingredient, and can ask the app to remember the spelling for everyone.
 - **Ingredient categories and staples.** The dictionary has a category and a staple flag for each starter ingredient. Migration 0009 adds the columns and the `storage_items` table.
 
+### Fixed in 0.0.15
+
+- A correction is refused when the recipe line changed after the form was shown, and the link and the remembered spelling are saved together or not at all.
+
 ### Changed in 0.0.15
 
 - `pnpm db:seed-ingredients` also sets the category and staple flag of existing ingredients. It never changes a name, so user corrections are kept. Run it after `pnpm db:migrate`.

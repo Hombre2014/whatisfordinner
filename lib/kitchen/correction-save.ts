@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_INGREDIENT_LENGTH } from '@/lib/recipes/recipe-input';
 import { correctLine } from './corrections';
 
 export {
@@ -13,6 +14,7 @@ const POSITION_PATTERN = /^\d{1,6}$/;
 const correctionSchema = z.object({
   recipeId: z.uuid(),
   position: z.string().regex(POSITION_PATTERN).transform(Number),
+  originalText: z.string().min(1).max(MAX_INGREDIENT_LENGTH),
   ingredientId: z.uuid(),
   teach: z
     .literal('on')
@@ -22,7 +24,7 @@ const correctionSchema = z.object({
 
 /**
  * Links one recipe line to the ingredient the user chose. The form carries the
- * recipe id, the line's position, the chosen ingredient and whether to teach
+ * recipe id, the line's position and text, the chosen ingredient and whether to teach
  * the name; the owner is checked in `correctLine`.
  */
 export const saveCorrection = async (
@@ -34,17 +36,19 @@ export const saveCorrection = async (
   const parsed = correctionSchema.safeParse({
     recipeId: formData.get('recipeId'),
     position: formData.get('position'),
+    originalText: formData.get('originalText'),
     ingredientId: formData.get('ingredientId'),
     teach: formData.get('teach') ?? undefined,
   });
   if (!parsed.success) return { attempt, status: 'invalid' };
-  const { recipeId, position, ingredientId, teach } = parsed.data;
+  const { recipeId, position, originalText, ingredientId, teach } = parsed.data;
 
   try {
     const saved = await correctLine(
       userId,
       recipeId,
       position,
+      originalText,
       ingredientId,
       teach
     );

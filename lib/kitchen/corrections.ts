@@ -69,56 +69,57 @@ export const countUnlinkedLines = async (userId: string): Promise<number> => {
  * name read from the line is also added as a `user` spelling, so the same
  * name links on the next save (and for every user, as the dictionary is
  * shared). A spelling that another ingredient already has is not changed.
+ *
+ * A recipe edit writes its lines again, so a position alone does not say which
+ * line the user saw: `originalText` must still be what stands there. The link
+ * and the spelling are one transaction, with the recipe row locked as
+ * `updateRecipe` locks it, so both are saved or neither is.
+ *
  * Returns `false` when the user has no such line.
  */
 export const correctLine = async (
   userId: string,
   recipeId: string,
   position: number,
+  originalText: string,
   ingredientId: string,
   teach: boolean
 ): Promise<boolean> => {
   if (!uuidSchema.safeParse(recipeId).success) return false;
   if (!uuidSchema.safeParse(ingredientId).success) return false;
 
-  const db = getDb();
-  const [recipe] = await db
-    .select({ language: recipes.language })
-    .from(recipes)
-    .where(and(eq(recipes.id, recipeId), eq(recipes.userId, userId)))
-    .limit(1);
-  if (!recipe) return false;
+  return getDb().transaction(async tx => {
+    const [recipe] = await tx
+      .select({ language: recipes.language })
+      .from(recipes)
+      .where(and(eq(recipes.id, recipeId), eq(recipes.userId, userId)))
+      .limit(1)
+      .for('update');
+    if (!recipe) return false;
 
-  const [line] = await db
-    .select({ name: recipeIngredients.name })
-    .from(recipeIngredients)
-    .where(
-      and(
-        eq(recipeIngredients.recipeId, recipeId),
-        eq(recipeIngredients.position, position)
-      )
-    )
-    .limit(1);
-  if (!line) return false;
-
-  await db
-    .update(recipeIngredients)
-    .set({ ingredientId })
-    .where(
-      and(
-        eq(recipeIngredients.recipeId, recipeId),
-        eq(recipeIngredients.position, position)
-      )
+    const sameLine = and(
+      eq(recipeIngredients.recipeId, recipeId),
+      eq(recipeIngredients.position, position),
+      eq(recipeIngredients.originalText, originalText)
     );
+    const [line] = await tx
+      .select({ name: recipeIngredients.name })
+      .from(recipeIngredients)
+      .where(sameLine)
+      .limit(1);
+    if (!line) return false;
 
-  const name = normalizeIngredientName(line.name ?? '');
-  if (teach && name !== '') {
-    await db
-      .insert(ingredientNames)
-      .values({ ingredientId, locale: recipe.language, name, source: 'user' })
-      .onConflictDoNothing({
-        target: [ingredientNames.locale, ingredientNames.name],
-      });
-  }
-  return true;
+    await tx.update(recipeIngredients).set({ ingredientId }).where(sameLine);
+
+    const name = normalizeIngredientName(line.name ?? '');
+    if (teach && name !== '') {
+      await tx
+        .insert(ingredientNames)
+        .values({ ingredientId, locale: recipe.language, name, source: 'user' })
+        .onConflictDoNothing({
+          target: [ingredientNames.locale, ingredientNames.name],
+        });
+    }
+    return true;
+  });
 };
