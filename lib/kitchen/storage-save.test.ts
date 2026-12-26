@@ -87,6 +87,33 @@ describe('saveStorageItem', () => {
     expect(store.createStorageItem).not.toHaveBeenCalled();
   });
 
+  it('refuses an id that is not text instead of adding an item', async () => {
+    const data = form(valid);
+    data.set('id', new File(['x'], 'id.txt'));
+
+    const state = await saveStorageItem(
+      'user-1',
+      data,
+      EMPTY_STORAGE_FORM_STATE,
+      'en'
+    );
+
+    expect(state).toMatchObject({ formError: 'notFound', saved: false });
+    expect(store.createStorageItem).not.toHaveBeenCalled();
+    expect(store.updateStorageItem).not.toHaveBeenCalled();
+  });
+
+  it('adds an item when the id is empty', async () => {
+    await saveStorageItem(
+      'user-1',
+      form({ ...valid, id: '' }),
+      EMPTY_STORAGE_FORM_STATE,
+      'en'
+    );
+
+    expect(store.createStorageItem).toHaveBeenCalledTimes(1);
+  });
+
   it('reports an item that is not the user’s as not found', async () => {
     store.updateStorageItem.mockResolvedValue(false);
 

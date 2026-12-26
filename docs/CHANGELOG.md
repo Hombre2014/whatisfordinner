@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed in 0.0.15
 
 - A correction is refused when the recipe line changed after the form was shown, and the link and the remembered spelling are saved together or not at all.
+- A kitchen form with an identifier that is not text is refused instead of adding a new item.
 
 ### Changed in 0.0.15
 

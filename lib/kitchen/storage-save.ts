@@ -40,9 +40,20 @@ export const saveStorageItem = async (
     };
   }
 
-  const itemId = formData.get('id');
+  // No id (or an empty one) adds an item. Anything but text, such as a file,
+  // is a bad identifier: it must not fall through to adding.
+  const itemId = formData.get('id') ?? '';
+  if (typeof itemId !== 'string') {
+    return {
+      attempt,
+      errors: {},
+      formError: 'notFound',
+      values,
+      saved: false,
+    };
+  }
   try {
-    if (typeof itemId === 'string' && itemId !== '') {
+    if (itemId !== '') {
       const updated = await updateStorageItem(
         userId,
         itemId,

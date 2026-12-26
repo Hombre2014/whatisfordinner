@@ -163,12 +163,12 @@ describe('StorageItemForm accessibility', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    const picker = await screen.findByLabelText(
-      'Pick from the list (optional)'
-    );
+    // The form is remounted with the result, so wait for the error before
+    // looking the picker up.
     const error = await screen.findByText(
       'Choose an ingredient from the list.'
     );
+    const picker = screen.getByLabelText('Pick from the list (optional)');
     expect(picker).toHaveAttribute('aria-invalid', 'true');
     expect(picker.getAttribute('aria-describedby')).toContain(error.id);
     expect(error.id).not.toBe('');
