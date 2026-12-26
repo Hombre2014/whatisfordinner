@@ -141,7 +141,11 @@ export const StorageItemForm = ({
           defaultValue={values.ingredientId}
           onChange={pickIngredient}
           aria-invalid={pickError ? true : undefined}
-          aria-describedby={`${ids}-pick-hint`}
+          aria-describedby={
+            pickError
+              ? `${ids}-pick-hint ${ids}-ingredient-error`
+              : `${ids}-pick-hint`
+          }
           className="w-full"
         >
           <IngredientOptions
@@ -152,7 +156,14 @@ export const StorageItemForm = ({
         <p id={`${ids}-pick-hint`} className="text-sm text-muted-foreground">
           {t('form.pickHint')}
         </p>
-        {pickError && <p className="text-sm text-destructive">{pickError}</p>}
+        {pickError && (
+          <p
+            id={`${ids}-ingredient-error`}
+            className="text-sm text-destructive"
+          >
+            {pickError}
+          </p>
+        )}
       </div>
 
       <div className="grid gap-1.5">

@@ -145,3 +145,32 @@ describe('StorageItemForm', () => {
     expect(action).not.toHaveBeenCalled();
   });
 });
+
+describe('StorageItemForm accessibility', () => {
+  it('describes the picker by its hint and by its error when there is one', async () => {
+    const action = vi.fn().mockResolvedValue({
+      ...RESULT,
+      errors: { ingredientId: true },
+    });
+    renderWithIntl(
+      <StorageItemForm
+        action={action}
+        groups={GROUPS}
+        location="fridge"
+        onDone={vi.fn()}
+      />
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    const picker = await screen.findByLabelText(
+      'Pick from the list (optional)'
+    );
+    const error = await screen.findByText(
+      'Choose an ingredient from the list.'
+    );
+    expect(picker).toHaveAttribute('aria-invalid', 'true');
+    expect(picker.getAttribute('aria-describedby')).toContain(error.id);
+    expect(error.id).not.toBe('');
+  });
+});
