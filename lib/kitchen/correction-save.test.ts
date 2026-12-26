@@ -76,6 +76,9 @@ describe('saveCorrection', () => {
     { ...valid, position: '1.5' },
     { ...valid, ingredientId: 'nope' },
     { ...valid, recipeId: undefined },
+    { ...valid, recipeId: 'nope' },
+    { ...valid, teach: 'yes' },
+    { ...valid, position: '1234567' },
   ])('refuses a malformed submit before any change', async fields => {
     const data = new FormData();
     for (const [key, value] of Object.entries(fields)) {

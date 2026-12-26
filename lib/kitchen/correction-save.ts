@@ -9,6 +9,17 @@ import type { CorrectionState } from './correction-form-state';
 
 const POSITION_PATTERN = /^\d{1,6}$/;
 
+/** The correction form. An unticked checkbox is not sent at all. */
+const correctionSchema = z.object({
+  recipeId: z.uuid(),
+  position: z.string().regex(POSITION_PATTERN).transform(Number),
+  ingredientId: z.uuid(),
+  teach: z
+    .literal('on')
+    .optional()
+    .transform(value => value === 'on'),
+});
+
 /**
  * Links one recipe line to the ingredient the user chose. The form carries the
  * recipe id, the line's position, the chosen ingredient and whether to teach
@@ -20,24 +31,20 @@ export const saveCorrection = async (
   previous: CorrectionState
 ): Promise<CorrectionState> => {
   const attempt = previous.attempt + 1;
-  const recipeId = formData.get('recipeId');
-  const position = formData.get('position');
-  const ingredientId = formData.get('ingredientId');
-  const teach = formData.get('teach') === 'on';
-
-  const valid =
-    typeof recipeId === 'string' &&
-    typeof position === 'string' &&
-    POSITION_PATTERN.test(position) &&
-    typeof ingredientId === 'string' &&
-    z.uuid().safeParse(ingredientId).success;
-  if (!valid) return { attempt, status: 'invalid' };
+  const parsed = correctionSchema.safeParse({
+    recipeId: formData.get('recipeId'),
+    position: formData.get('position'),
+    ingredientId: formData.get('ingredientId'),
+    teach: formData.get('teach') ?? undefined,
+  });
+  if (!parsed.success) return { attempt, status: 'invalid' };
+  const { recipeId, position, ingredientId, teach } = parsed.data;
 
   try {
     const saved = await correctLine(
       userId,
       recipeId,
-      Number(position),
+      position,
       ingredientId,
       teach
     );
