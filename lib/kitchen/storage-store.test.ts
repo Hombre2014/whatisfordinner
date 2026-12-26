@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Call = { method: string; args: unknown[] };
@@ -160,5 +161,32 @@ describe('deleteStorageItem', () => {
 
     await expect(deleteStorageItem(USER, ITEM)).resolves.toBe(true);
     expect(calls('delete.where')).toHaveLength(1);
+  });
+});
+
+describe('ownership in the queries', () => {
+  /** The parameters of a WHERE clause, as the database receives them. */
+  const parametersOf = (where: unknown): unknown[] =>
+    new PgDialect().sqlToQuery(where as Parameters<PgDialect['sqlToQuery']>[0])
+      .params;
+
+  it('updates only the item of the signed-in user', async () => {
+    holder.rows = [{ id: ITEM }];
+    await updateStorageItem(USER, ITEM, input, 'en');
+
+    expect(parametersOf(calls('update.where')[0].args[0])).toEqual([
+      ITEM,
+      USER,
+    ]);
+  });
+
+  it('deletes only the item of the signed-in user', async () => {
+    holder.rows = [{ id: ITEM }];
+    await deleteStorageItem(USER, ITEM);
+
+    expect(parametersOf(calls('delete.where')[0].args[0])).toEqual([
+      ITEM,
+      USER,
+    ]);
   });
 });
