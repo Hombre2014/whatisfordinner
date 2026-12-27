@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `user_equipment` table has an `updated_at` column (migration 0011), like the other tables.
 - The equipment backfill no longer overwrites a recipe that is saved while it runs.
 - A test now checks that saving the standard equipment keeps the user's own items.
+- Two additions of your own equipment at the same moment can no longer pass the limit of 50 or add one name twice.
 
 ## [0.0.15] - 2026-12-26
 

@@ -1,6 +1,6 @@
 import { and, asc, eq, isNotNull } from 'drizzle-orm';
 import { getDb } from '@/lib/db';
-import { userEquipment } from '@/lib/db/schema';
+import { userEquipment, users } from '@/lib/db/schema';
 import { equipmentKeysOf, type EquipmentKey } from './catalog';
 import type { CustomEquipment } from './equipment-state';
 
@@ -13,11 +13,13 @@ export interface UserEquipment {
   custom: CustomEquipment[];
 }
 
-/** The user's equipment. Every query is scoped by the user's id. */
-export const listUserEquipment = async (
+type Db = ReturnType<typeof getDb>;
+
+const readEquipment = async (
+  db: Pick<Db, 'select'>,
   userId: string
 ): Promise<UserEquipment> => {
-  const rows = await getDb()
+  const rows = await db
     .select({
       id: userEquipment.id,
       key: userEquipment.key,
@@ -33,6 +35,10 @@ export const listUserEquipment = async (
     ),
   };
 };
+
+/** The user's equipment. Every query is scoped by the user's id. */
+export const listUserEquipment = (userId: string): Promise<UserEquipment> =>
+  readEquipment(getDb(), userId);
 
 /** Replaces the user's standard items; their own items are not touched. */
 export const setStandardEquipment = async (
@@ -59,22 +65,31 @@ export const setStandardEquipment = async (
  * Adds an item the user named. A name they already have, in any letter case,
  * is not added again. Returns `full` when the user has the most allowed.
  */
-export const addCustomEquipment = async (
+export const addCustomEquipment = (
   userId: string,
   name: string
-): Promise<'added' | 'exists' | 'full'> => {
-  const { custom } = await listUserEquipment(userId);
-  const wanted = name.toLocaleLowerCase();
-  if (custom.some(item => item.name.toLocaleLowerCase() === wanted)) {
-    return 'exists';
-  }
-  if (custom.length >= MAX_CUSTOM_EQUIPMENT) return 'full';
-  await getDb()
-    .insert(userEquipment)
-    .values({ userId, customName: name })
-    .onConflictDoNothing();
-  return 'added';
-};
+): Promise<'added' | 'exists' | 'full'> =>
+  getDb().transaction(async tx => {
+    // Additions of one user wait here for each other, so that two cannot both
+    // pass the checks below. `no key update` does not block rows that only
+    // reference the user, such as a new recipe.
+    await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('no key update');
+    const { custom } = await readEquipment(tx, userId);
+    const wanted = name.toLocaleLowerCase();
+    if (custom.some(item => item.name.toLocaleLowerCase() === wanted)) {
+      return 'exists';
+    }
+    if (custom.length >= MAX_CUSTOM_EQUIPMENT) return 'full';
+    await tx
+      .insert(userEquipment)
+      .values({ userId, customName: name })
+      .onConflictDoNothing();
+    return 'added';
+  });
 
 /** Removes one of the user's own items. `false` when there is none such. */
 export const removeCustomEquipment = async (

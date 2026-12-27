@@ -11,6 +11,7 @@ const holder = vi.hoisted(() => ({
 const builder = (method: string) => {
   const query: Record<string, unknown> = {};
   for (const name of [
+    'for',
     'from',
     'where',
     'orderBy',
@@ -98,6 +99,23 @@ describe('addCustomEquipment', () => {
       userId: 'user-1',
       customName: 'Wok',
     });
+  });
+
+  it('locks the user before reading the items, then adds', async () => {
+    await addCustomEquipment('user-1', 'Wok');
+
+    expect(holder.calls.map(call => call.method)).toEqual([
+      'select.from',
+      'select.where',
+      'select.for',
+      'select.from',
+      'select.where',
+      'select.orderBy',
+      'insert.values',
+      'insert.onConflictDoNothing',
+    ]);
+    expect(calls('select.for')[0].args).toEqual(['no key update']);
+    expect(parametersOf(calls('select.where')[0].args[0])).toEqual(['user-1']);
   });
 
   it('does not add a name twice in another letter case', async () => {
