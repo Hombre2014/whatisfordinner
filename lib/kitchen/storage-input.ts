@@ -37,20 +37,51 @@ const uuidSchema = z.uuid();
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const QUANTITY_PATTERN = /^\d+(?:\.\d{1,3})?$/;
 
-const text = (data: FormData, name: string): string => {
-  const value = data.get(name);
-  return typeof value === 'string' ? value.trim() : '';
-};
-
-/** Reads the form as text, without checking it. */
-export const readStorageForm = (data: FormData): StorageFormValues => ({
-  location: text(data, 'location'),
-  name: text(data, 'name'),
-  quantity: text(data, 'quantity'),
-  unit: text(data, 'unit'),
-  expiresOn: text(data, 'expiresOn'),
-  ingredientId: text(data, 'ingredientId'),
+/** A submitted field: text, or `null` when the form did not send it. */
+const rawField = z.string().nullable();
+const rawFormSchema = z.object({
+  location: rawField,
+  name: rawField,
+  quantity: rawField,
+  unit: rawField,
+  expiresOn: rawField,
+  ingredientId: rawField,
 });
+
+const FIELDS = rawFormSchema.keyof().options;
+
+/**
+ * Reads the form as text. A field that is not text (a file, say) is reported
+ * in `errors`, so it can never pass as an empty, optional field.
+ */
+export const readStorageForm = (
+  data: FormData
+): {
+  values: StorageFormValues;
+  errors: Partial<Record<StorageFieldError, true>>;
+} => {
+  const raw = Object.fromEntries(FIELDS.map(name => [name, data.get(name)]));
+  const parsed = rawFormSchema.safeParse(raw);
+  const errors: Partial<Record<StorageFieldError, true>> = {};
+  for (const issue of parsed.error?.issues ?? []) {
+    errors[issue.path[0] as StorageFieldError] = true;
+  }
+  const text = (name: StorageFieldError): string => {
+    const value = raw[name];
+    return typeof value === 'string' ? value.trim() : '';
+  };
+  return {
+    values: {
+      location: text('location'),
+      name: text('name'),
+      quantity: text('quantity'),
+      unit: text('unit'),
+      expiresOn: text('expiresOn'),
+      ingredientId: text('ingredientId'),
+    },
+    errors,
+  };
+};
 
 /** Whether `value` is a real calendar date, such as 2026-02-28 (not 02-30). */
 export const isCalendarDate = (value: string): boolean => {

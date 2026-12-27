@@ -106,14 +106,27 @@ describe('readStorageForm', () => {
     data.set('name', '  Rice ');
 
     expect(readStorageForm(data)).toEqual({
-      location: 'pantry',
-      name: 'Rice',
-      quantity: '',
-      unit: '',
-      expiresOn: '',
-      ingredientId: '',
+      values: {
+        location: 'pantry',
+        name: 'Rice',
+        quantity: '',
+        unit: '',
+        expiresOn: '',
+        ingredientId: '',
+      },
+      errors: {},
     });
   });
+
+  it.each(['quantity', 'unit', 'expiresOn', 'ingredientId'])(
+    'reports a %s that is not text',
+    field => {
+      const data = new FormData();
+      data.set(field, new File(['x'], 'x.txt'));
+
+      expect(readStorageForm(data).errors).toEqual({ [field]: true });
+    }
+  );
 });
 
 describe('isCalendarDate', () => {

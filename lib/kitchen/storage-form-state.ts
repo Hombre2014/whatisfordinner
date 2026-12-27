@@ -12,6 +12,10 @@ export interface StorageFormState {
   saved: boolean;
 }
 
+/** The outcome of removing an item; `null` before the first try. */
+export type DeleteItemState =
+  { ok: true } | { ok: false; error: 'notFound' | 'deleteFailed' } | null;
+
 export const EMPTY_STORAGE_FORM_STATE: StorageFormState = {
   attempt: 0,
   errors: {},

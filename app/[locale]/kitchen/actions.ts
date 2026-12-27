@@ -12,6 +12,7 @@ import {
   removeStorageItem,
   type StorageFormState,
 } from '@/lib/kitchen/storage-save';
+import type { DeleteItemState } from '@/lib/kitchen/storage-form-state';
 
 /** Adds or changes one of the signed-in user's fridge, pantry or freezer items. */
 export async function saveStorageItemAction(
@@ -25,15 +26,27 @@ export async function saveStorageItemAction(
   return state;
 }
 
-/** Removes one of the signed-in user's items. */
+/**
+ * Removes one of the signed-in user's items. The list is revalidated whatever
+ * happens, so an item already removed elsewhere leaves the screen too.
+ */
 export async function deleteStorageItemAction(
+  _previous: DeleteItemState,
   formData: FormData
-): Promise<void> {
+): Promise<DeleteItemState> {
   const user = await requireCurrentUser();
   const locale = readFormLocale(formData);
-  if (await removeStorageItem(user.id, formData)) {
-    revalidatePath(`/${locale}/kitchen`);
+  let result: DeleteItemState;
+  try {
+    result = (await removeStorageItem(user.id, formData))
+      ? { ok: true }
+      : { ok: false, error: 'notFound' };
+  } catch {
+    // Never log here: the error can carry connection details.
+    result = { ok: false, error: 'deleteFailed' };
   }
+  revalidatePath(`/${locale}/kitchen`);
+  return result;
 }
 
 /** Links one of the signed-in user's unlinked recipe lines to an ingredient. */

@@ -27,13 +27,13 @@ export const saveStorageItem = async (
   previous: StorageFormState,
   locale: IngredientLocale
 ): Promise<StorageFormState> => {
-  const values = readStorageForm(formData);
+  const { values, errors: typeErrors } = readStorageForm(formData);
   const attempt = previous.attempt + 1;
   const checked = validateStorageForm(values);
-  if (!checked.ok) {
+  if (!checked.ok || Object.keys(typeErrors).length > 0) {
     return {
       attempt,
-      errors: checked.errors,
+      errors: { ...(checked.ok ? {} : checked.errors), ...typeErrors },
       formError: null,
       values,
       saved: false,

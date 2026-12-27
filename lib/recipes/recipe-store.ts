@@ -229,16 +229,42 @@ export const updateRecipe = async (
       })
       .where(ownRecipe(userId, recipeId));
 
+    // The lines are written again below. A line whose text did not change keeps
+    // its link, which the user may have set on the correction screen without
+    // teaching the name to the dictionary.
+    const previousLines = await tx
+      .select({
+        originalText: recipeIngredients.originalText,
+        ingredientId: recipeIngredients.ingredientId,
+      })
+      .from(recipeIngredients)
+      .where(eq(recipeIngredients.recipeId, recipeId));
+    const links = new Map(
+      previousLines.flatMap(line =>
+        line.ingredientId
+          ? [[line.originalText, line.ingredientId] as const]
+          : []
+      )
+    );
+
     await tx
       .delete(recipeIngredients)
       .where(eq(recipeIngredients.recipeId, recipeId));
     await tx.insert(recipeIngredients).values(
-      input.ingredients.map((originalText, position) => ({
-        recipeId,
-        position,
-        originalText,
-        ...readIngredientColumns(originalText, input.language, matcher),
-      }))
+      input.ingredients.map((originalText, position) => {
+        const columns = readIngredientColumns(
+          originalText,
+          input.language,
+          matcher
+        );
+        return {
+          recipeId,
+          position,
+          originalText,
+          ...columns,
+          ingredientId: links.get(originalText) ?? columns.ingredientId,
+        };
+      })
     );
     return {
       replacedImageId: image.kind === 'keep' ? null : existing.imagePublicId,

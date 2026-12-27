@@ -80,6 +80,28 @@ describe('KitchenItems', () => {
     expect(screen.getByLabelText('Name')).toHaveValue('Milk');
   });
 
+  it('says why an item could not be removed', async () => {
+    const deleteAction = vi
+      .fn()
+      .mockResolvedValue({ ok: false, error: 'deleteFailed' });
+    renderWithIntl(
+      <KitchenItems
+        location="fridge"
+        items={[milk]}
+        groups={GROUPS}
+        saveAction={vi.fn()}
+        deleteAction={deleteAction}
+      />
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The item could not be removed.'
+    );
+    expect((deleteAction.mock.calls[0][1] as FormData).get('id')).toBe('milk');
+  });
+
   it('offers to remove each item', () => {
     renderItems([milk]);
 

@@ -69,6 +69,21 @@ describe('saveStorageItem', () => {
     expect(store.createStorageItem).not.toHaveBeenCalled();
   });
 
+  it('refuses a file sent as a quantity instead of clearing it', async () => {
+    const data = form({ ...valid, id: ITEM });
+    data.set('quantity', new File(['x'], 'x.txt'));
+
+    const state = await saveStorageItem(
+      'user-1',
+      data,
+      EMPTY_STORAGE_FORM_STATE,
+      'en'
+    );
+
+    expect(state).toMatchObject({ saved: false, errors: { quantity: true } });
+    expect(store.updateStorageItem).not.toHaveBeenCalled();
+  });
+
   it('changes an item when the form carries its id', async () => {
     const state = await saveStorageItem(
       'user-1',

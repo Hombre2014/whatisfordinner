@@ -453,6 +453,27 @@ describe('recipe-store', () => {
       );
     });
 
+    it('keeps the link of a line whose text did not change', async () => {
+      arrange([{ data: {} }]);
+      fake.select
+        .mockReturnValueOnce(makeQuery([{ data: {} }]))
+        .mockReturnValueOnce(
+          makeQuery([
+            { originalText: 'basil', ingredientId: 'linked-by-hand' },
+            { originalText: 'salt', ingredientId: null },
+            { originalText: '4 tomatoes', ingredientId: 'old-line' },
+          ])
+        );
+
+      await updateRecipe('user-1', id, edited);
+
+      expect(inserts[0].values).toMatchObject([
+        { originalText: '5 tomatoes', ingredientId: 'tomato-id' },
+        { originalText: 'salt', ingredientId: null },
+        { originalText: 'basil', ingredientId: 'linked-by-hand' },
+      ]);
+    });
+
     it('replaces the row, the JSON-LD and the ingredient lines', async () => {
       const { set, deleteQuery } = arrange([{ data: {} }]);
 

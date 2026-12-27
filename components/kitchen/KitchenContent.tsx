@@ -4,7 +4,10 @@ import { cn } from '@/lib/utils';
 import { countUnlinkedLines } from '@/lib/kitchen/corrections';
 import { todayIsoDate } from '@/lib/kitchen/expiry';
 import { loadIngredientPicker } from '@/lib/kitchen/ingredient-picker';
-import type { StorageFormState } from '@/lib/kitchen/storage-form-state';
+import type {
+  DeleteItemState,
+  StorageFormState,
+} from '@/lib/kitchen/storage-form-state';
 import { ingredientLocaleOf, placeOf } from '@/lib/kitchen/kitchen-query';
 import { STORAGE_LOCATIONS } from '@/lib/kitchen/storage-locations';
 import { listStorageItems } from '@/lib/kitchen/storage-store';
@@ -28,7 +31,10 @@ export const KitchenContent = async ({
     previous: StorageFormState,
     formData: FormData
   ) => Promise<StorageFormState>;
-  deleteAction: (formData: FormData) => Promise<void>;
+  deleteAction: (
+    previous: DeleteItemState,
+    formData: FormData
+  ) => Promise<DeleteItemState>;
 }) => {
   const [user, query, locale, t, tPage] = await Promise.all([
     requireCurrentUser(),

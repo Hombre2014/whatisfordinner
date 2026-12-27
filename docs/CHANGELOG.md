@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A kitchen form with an identifier that is not text is refused instead of adding a new item.
 - The ingredient picker's error message is now linked to the picker, so screen readers announce it.
 - The whole correction form is validated with one schema, so a malformed recipe id is reported as invalid instead of as a missing line.
+- Editing a recipe keeps the ingredient link of every line whose text did not change, including links made on the correction screen without remembering the spelling.
+- A kitchen field that is not text is refused instead of being read as empty, which could clear a stored amount or date.
+- Removing a kitchen item always refreshes the list and says why when it did not work.
 
 ### Changed in 0.0.15
 
@@ -26,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The kitchen page is no longer a placeholder.
 - Barcode scanning is planned in v1; if it does not fit, it is the first item after the release (Roadmap, Development plan and technical documentation).
 - Tests now check that kitchen updates and deletes are limited to the signed-in user, and that every starter ingredient has exactly one category.
+- The kitchen server actions have their own tests.
 
 ## [0.0.14] - 2026-12-09
 

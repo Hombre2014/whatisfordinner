@@ -1,10 +1,13 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useState } from 'react';
+import { useActionState, useCallback, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import type { ExpiryState } from '@/lib/kitchen/expiry';
-import type { StorageFormState } from '@/lib/kitchen/storage-form-state';
+import type {
+  DeleteItemState,
+  StorageFormState,
+} from '@/lib/kitchen/storage-form-state';
 import type { StorageItemValues } from '@/lib/kitchen/storage-form-values';
 import type { StorageLocation } from '@/lib/kitchen/storage-locations';
 import type { PickerGroup } from '@/lib/kitchen/ingredient-picker';
@@ -20,6 +23,38 @@ type StorageFormAction = (
   previous: StorageFormState,
   formData: FormData
 ) => Promise<StorageFormState>;
+
+type DeleteAction = (
+  previous: DeleteItemState,
+  formData: FormData
+) => Promise<DeleteItemState>;
+
+/** The "Remove" button of one item, with the reason when it did not work. */
+const RemoveItemForm = ({
+  id,
+  action,
+}: {
+  id: string;
+  action: DeleteAction;
+}) => {
+  const t = useTranslations('Kitchen');
+  const locale = useLocale();
+  const [state, formAction, pending] = useActionState(action, null);
+  return (
+    <form action={formAction}>
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="locale" value={locale} />
+      <Button type="submit" variant="ghost" size="sm" disabled={pending}>
+        {t('deleteItem')}
+      </Button>
+      {state?.ok === false && (
+        <p role="alert" className="text-sm text-destructive">
+          {t(`formError.${state.error}`)}
+        </p>
+      )}
+    </form>
+  );
+};
 
 /** The date in the user's language, for example "30 Dec 2026". */
 const formatDate = (isoDate: string, locale: string): string =>
@@ -60,7 +95,7 @@ export const KitchenItems = ({
   items: KitchenItemView[];
   groups: PickerGroup[];
   saveAction: StorageFormAction;
-  deleteAction: (formData: FormData) => Promise<void>;
+  deleteAction: DeleteAction;
 }) => {
   const t = useTranslations('Kitchen');
   const locale = useLocale();
@@ -133,13 +168,7 @@ export const KitchenItems = ({
                     >
                       {t('editItem')}
                     </Button>
-                    <form action={deleteAction}>
-                      <input type="hidden" name="id" value={item.id} />
-                      <input type="hidden" name="locale" value={locale} />
-                      <Button type="submit" variant="ghost" size="sm">
-                        {t('deleteItem')}
-                      </Button>
-                    </form>
+                    <RemoveItemForm id={item.id} action={deleteAction} />
                   </div>
                 </div>
               )}

@@ -323,7 +323,8 @@
     },
     "formError": {
       "saveFailed": "The item could not be saved. Try again.",
-      "notFound": "This item is no longer in your kitchen."
+      "notFound": "This item is no longer in your kitchen.",
+      "deleteFailed": "The item could not be removed. Try again."
     },
     "corrections": {
       "link": "{count, plural, one {# recipe line to check} other {# recipe lines to check}}",
