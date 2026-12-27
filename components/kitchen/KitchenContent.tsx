@@ -8,11 +8,16 @@ import type {
   DeleteItemState,
   StorageFormState,
 } from '@/lib/kitchen/storage-form-state';
-import { ingredientLocaleOf, placeOf } from '@/lib/kitchen/kitchen-query';
-import { STORAGE_LOCATIONS } from '@/lib/kitchen/storage-locations';
+import {
+  KITCHEN_TABS,
+  ingredientLocaleOf,
+  tabOf,
+} from '@/lib/kitchen/kitchen-query';
+import { listUserEquipment } from '@/lib/equipment/user-equipment';
 import { listStorageItems } from '@/lib/kitchen/storage-store';
 import { toStorageItemView } from '@/lib/kitchen/storage-view';
 import { requireCurrentUser } from '@/lib/users/require-user';
+import { EquipmentList, type EquipmentActions } from './EquipmentList';
 import { KitchenItems } from './KitchenItems';
 
 /**
@@ -25,6 +30,7 @@ export const KitchenContent = async ({
   searchParams,
   saveAction,
   deleteAction,
+  equipmentActions,
 }: {
   searchParams: Promise<{ place?: string }>;
   saveAction: (
@@ -35,6 +41,7 @@ export const KitchenContent = async ({
     previous: DeleteItemState,
     formData: FormData
   ) => Promise<DeleteItemState>;
+  equipmentActions: EquipmentActions;
 }) => {
   const [user, query, locale, t, tPage] = await Promise.all([
     requireCurrentUser(),
@@ -43,15 +50,32 @@ export const KitchenContent = async ({
     getTranslations('Kitchen'),
     getTranslations('Pages'),
   ]);
-  const place = placeOf(query.place);
+  const tab = tabOf(query.place);
   const uiLocale = ingredientLocaleOf(locale);
   const today = todayIsoDate();
 
-  const [rows, groups, toCheck] = await Promise.all([
-    listStorageItems(user.id, place),
-    loadIngredientPicker(uiLocale),
-    countUnlinkedLines(user.id),
-  ]);
+  const toCheck = await countUnlinkedLines(user.id);
+  // Only what the open tab shows is loaded.
+  let content;
+  if (tab === 'equipment') {
+    const equipment = await listUserEquipment(user.id);
+    content = <EquipmentList {...equipment} actions={equipmentActions} />;
+  } else {
+    const [rows, groups] = await Promise.all([
+      listStorageItems(user.id, tab),
+      loadIngredientPicker(uiLocale),
+    ]);
+    content = (
+      <KitchenItems
+        key={tab}
+        location={tab}
+        items={rows.map(row => toStorageItemView(row, today))}
+        groups={groups}
+        saveAction={saveAction}
+        deleteAction={deleteAction}
+      />
+    );
+  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-6">
@@ -66,8 +90,8 @@ export const KitchenContent = async ({
 
       <nav aria-label={t('tabsLabel')}>
         <ul className="flex flex-wrap gap-2">
-          {STORAGE_LOCATIONS.map(item => {
-            const active = item === place;
+          {KITCHEN_TABS.map(item => {
+            const active = item === tab;
             return (
               <li key={item}>
                 <Link
@@ -88,14 +112,7 @@ export const KitchenContent = async ({
         </ul>
       </nav>
 
-      <KitchenItems
-        key={place}
-        location={place}
-        items={rows.map(row => toStorageItemView(row, today))}
-        groups={groups}
-        saveAction={saveAction}
-        deleteAction={deleteAction}
-      />
+      {content}
     </div>
   );
 };

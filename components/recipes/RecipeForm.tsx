@@ -20,6 +20,7 @@ import {
   type RecipeFormValues,
 } from '@/lib/recipes/recipe-input';
 import { RecipeDietFields } from './RecipeDietFields';
+import { RecipeEquipmentFields } from './RecipeEquipmentFields';
 import { RecipeFormSection } from './RecipeFormSection';
 import { RecipeImageField } from './RecipeImageField';
 import { RecipeRowFields } from './RecipeRowFields';
@@ -130,6 +131,7 @@ const RecipeFormFields = ({
   const t = useTranslations('Recipes.form');
   const tNames = useTranslations('Recipes.languageNames');
   const tDiets = useTranslations('Recipes.diets');
+  const tEquipment = useTranslations('Equipment');
   const locale = useLocale();
   const { values, errors } = state;
   const isEdit = recipeId !== undefined;
@@ -289,6 +291,17 @@ const RecipeFormFields = ({
           selected={values.diets}
           labelFor={diet => tDiets(diet)}
           error={errorText('diets')}
+        />
+      </RecipeFormSection>
+
+      <RecipeFormSection
+        title={t('equipmentSection')}
+        defaultOpen={values.equipment.length > 0}
+      >
+        <RecipeEquipmentFields
+          legend={t('equipmentLegend')}
+          selected={values.equipment}
+          labelFor={key => tEquipment(key)}
         />
       </RecipeFormSection>
 

@@ -364,6 +364,13 @@ describe('recipe-store', () => {
       expect(params).toEqual(['user-1', '{"VeganDiet"}']);
     });
 
+    it('filters by equipment the recipe uses', async () => {
+      const { sql, params } = await whereFor({ equipment: 'air-fryer' });
+
+      expect(sql).toContain('"equipment" @>');
+      expect(params).toEqual(['user-1', '{"air-fryer"}']);
+    });
+
     it('filters by cuisine without regard to case', async () => {
       const { sql, params } = await whereFor({ cuisine: 'Italian' });
 

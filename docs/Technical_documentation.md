@@ -211,8 +211,9 @@ erDiagram
 `ingredient_id`, `locale` (`en` or `bg`), `name`, `is_plural`, `is_synonym`. This table makes matching language-independent: "пилешки гърди", "chicken breast" and "chicken breasts" all resolve to one ingredient.
 **Implemented in 0.0.13:** `id`, `ingredient_id` (FK, `ON DELETE CASCADE`, indexed), `locale`, `name` (normalized: lower case, letters and digits, single spaces), `source` (`seed` or `user`) and `created_at`, with a unique constraint on `(locale, name)`: one spelling means one ingredient within a language. Singular and plural are both written out in the seed instead of flagged (`is_plural` and `is_synonym` were not needed). The seed uses `ON CONFLICT DO NOTHING`, so a `user` row (a correction, built with the pantry) is never overwritten.
 
-**`equipment`** — catalog of kitchen tools (oven, stove, grill, air fryer, microwave, mixer, food processor, blender, slow cooker, pressure cooker, ...). `id`, `key` (unique), localized names.
-**`user_equipment`** — `user_id`, `equipment_id` (nullable), `custom_name` (for items not in the catalog).
+**`equipment`** — planned as a catalog table. **Implemented in 0.0.16 without a table:** the standard list is `EQUIPMENT_KEYS` in `lib/equipment/catalog.ts` (16 appliances), with the names in `messages/*.json`, so it needs no seed.
+
+**`user_equipment`** — what the user has (**0.0.16**, migration `drizzle/0010_add-equipment.sql`): `id`, `user_id` (`ON DELETE CASCADE`), `key` (a standard item) or `custom_name` (an item the user named), and `created_at`; each is unique per user.
 
 **`storage_items`** — what the user has.
 **Implemented in 0.0.15** (migration `drizzle/0009_add-kitchen-storage.sql`): `id`, `user_id` (`ON DELETE CASCADE`), `location` (`fridge`, `pantry` or `freezer`), `ingredient_id` (nullable until matched, `ON DELETE SET NULL`), `name` (as entered), `quantity numeric(10,3)`, `unit`, `expires_on` (a date), `created_at` and `updated_at`, indexed by `(user_id, location)`. `barcode` arrives with the barcode scanning (Roadmap).
@@ -228,7 +229,7 @@ Nutrition is stored in `data.nutrition` (`NutritionInformation`).
 **Implemented in 0.0.8 (first part):** only `recipe_id` (FK, `ON DELETE CASCADE`), `position` and `original_text`, with the primary key `(recipe_id, position)`.
 **Added in 0.0.13** (migration `drizzle/0008_add-ingredient-model.sql`): `quantity numeric(10,3)` and `quantity_max` (the upper end of a range), `unit text` (a key of `lib/ingredients/units.ts`), `name text`, `note text`, `optional boolean not null default false` and `ingredient_id uuid` (FK to `ingredients`, `ON DELETE SET NULL`, indexed). `original_text` is always kept as the author wrote it. `name IS NULL` means "not read yet", which is how `pnpm db:backfill-ingredients` finds the lines saved before 0.0.13. `createRecipe` and `updateRecipe` fill the columns on every save.
 
-**`recipe_equipment`** — `recipe_id`, `equipment_id`. Filled from the schema.org `tool` field when present, otherwise inferred from instruction text ("preheat the oven"), and editable by the user.
+**`recipe_equipment`** — planned as a join table. **Implemented in 0.0.16** as the column `recipes.equipment` (`text[]`, like `diets`), a copy of the schema.org `tool` field in `recipes.data`.
 
 **`recipe_translations`** — `recipe_id`, `locale`, `data jsonb` (translated name, ingredient lines, steps), `is_machine`, `is_edited`, timestamps. The original in `recipes.data` is never overwritten.
 
@@ -286,7 +287,7 @@ Webhook routes are public in `proxy.ts`: it only gates page navigation, and API 
 
 Full rules: [.github/instructions/security.instructions.md](../.github/instructions/security.instructions.md) and [routes.instructions.md](../.github/instructions/routes.instructions.md).
 
-## 8. Key flows (adding a recipe by hand Implemented in 0.0.8; editing, deleting and favorites in 0.0.9; library search and filters in 0.0.10; photos and servings scaling in 0.0.11; the URL importer in 0.0.12; RDFa and microdata in 0.0.14; the kitchen (fridge, pantry, freezer and the correction screen) in 0.0.15; the rest Planned)
+## 8. Key flows (adding a recipe by hand Implemented in 0.0.8; editing, deleting and favorites in 0.0.9; library search and filters in 0.0.10; photos and servings scaling in 0.0.11; the URL importer in 0.0.12; RDFa and microdata in 0.0.14; the kitchen (fridge, pantry, freezer and the correction screen) in 0.0.15; equipment in 0.0.16; the rest Planned)
 
 ### 8.1 URL importer (Implemented in 0.0.12; RDFa and microdata in 0.0.14)
 
@@ -417,9 +418,18 @@ One photo per recipe, optional. A gallery of several photos is on the roadmap.
 5. **Dictionary.** Migration 0009 adds `ingredients.category` and `is_staple`. `pnpm db:seed-ingredients` sets both for new rows and updates them for existing rows. It never changes a name, so user corrections are kept. Run it after `pnpm db:migrate`.
 6. **Correction screen** (`/kitchen/corrections`, `corrections.ts`): lists the user’s recipe lines with no `ingredient_id`, newest recipe first, 50 at a time. The form carries the line's text, so a line that a recipe edit replaced or moved in the meantime is refused. The link and the spelling are saved in one transaction with the recipe row locked. Choosing an ingredient links the line (`recipe_ingredients.ingredient_id`; the recipe’s JSON-LD does not change). With "remember this spelling" ticked (the default), the line’s name is added as a `user` spelling in the recipe’s language, so the same name links on later saves, for every user, because the dictionary is shared. A spelling that another ingredient already has is not changed. The kitchen page links to the screen while lines wait. A later recipe edit keeps the link of every line whose text did not change; lines with the same text are matched one to one, in order (so removing one of two identical lines can move a link to the other).
 
-**Known limits (0.0.15).** No barcode yet: it is planned in v1 under M5, and if it does not fit, it is the first item after the release. No equipment yet (M5, still open). No expiry notifications. Staples are stored but not used until the dinner search (M7). A spelling one user teaches affects every user, so a wrong one can mislabel an ingredient for others; there is no review step yet.
+**Known limits (0.0.15).** No barcode yet: it is planned in v1 under M5, and if it does not fit, it is the first item after the release. Equipment followed in 0.0.16 (section 8.13). No expiry notifications. Staples are stored but not used until the dinner search (M7). A spelling one user teaches affects every user, so a wrong one can mislabel an ingredient for others; there is no review step yet.
 
 **Code:** `lib/kitchen/` (`storage-input`, `storage-store`, `storage-save`, `storage-view`, `storage-form-state`, `storage-form-values`, `storage-locations`, `expiry`, `ingredient-picker`, `corrections`, `correction-save`, `correction-form-state`, `kitchen-query`), `lib/ingredients/seed-meta.ts`, `components/kitchen/`, `app/[locale]/kitchen/`.
+
+### 8.13 Equipment (Implemented in 0.0.16)
+
+1. **The user's list.** The Equipment tab (`/kitchen?place=equipment`) has the standard items as checkboxes, saved together, and the user's own items (up to 50 names of 50 characters; a name is not added twice in another letter case). The server actions check the signed-in user, and every query is scoped by `user_id`.
+2. **A recipe's equipment** is chosen in the recipe form (standard items only), shown on the recipe page, stored as `tool` in the JSON-LD and copied to `recipes.equipment`. The library filter shows the recipes that use the chosen item.
+3. **Import.** `tool` (text or `HowToTool`) and the steps are read by `detectEquipment` (`lib/equipment/detect.ts`), which looks for appliance words in English and Bulgarian. It is a guess that the user can change in the form. A Dutch oven is not an oven.
+4. **Older recipes.** `pnpm db:backfill-equipment` (after `pnpm db:migrate`; `-- --dry` only counts) fills recipes with no equipment from their steps. Run it once: a recipe whose equipment the user cleared would be filled again on a second run.
+
+The user's own list is not used for filtering yet: hiding or flagging recipes that need missing equipment belongs to the dinner search (M7).
 
 ## 9. External services
 

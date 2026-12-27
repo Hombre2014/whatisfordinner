@@ -27,6 +27,7 @@ describe('parseRecipeFilters', () => {
       maxMinutes: 30,
       diet: 'VeganDiet',
       cuisine: 'Italian',
+      equipment: null,
       favoritesOnly: true,
     });
   });
@@ -107,6 +108,13 @@ describe('hasSearchOrFilters', () => {
   });
 });
 
+describe('the equipment filter', () => {
+  it('keeps a known item and ignores anything else', () => {
+    expect(parseRecipeFilters({ equipment: 'oven' }).equipment).toBe('oven');
+    expect(parseRecipeFilters({ equipment: 'anvil' }).equipment).toBeNull();
+  });
+});
+
 describe('libraryHref', () => {
   it('is the plain library without filters or page', () => {
     expect(libraryHref(NO_FILTERS)).toBe('/recipes');
@@ -124,12 +132,13 @@ describe('libraryHref', () => {
           maxMinutes: 30,
           diet: 'VeganDiet',
           cuisine: 'Italian',
+          equipment: 'air-fryer',
           favoritesOnly: true,
         },
         2
       )
     ).toBe(
-      '/recipes?q=tomato+soup&time=30&diet=VeganDiet&cuisine=Italian&favorites=1&page=2'
+      '/recipes?q=tomato+soup&time=30&diet=VeganDiet&cuisine=Italian&equipment=air-fryer&favorites=1&page=2'
     );
   });
 

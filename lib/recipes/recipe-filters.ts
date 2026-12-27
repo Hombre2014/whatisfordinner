@@ -1,3 +1,4 @@
+import { EQUIPMENT_KEYS, type EquipmentKey } from '../equipment/catalog';
 import { DIETS, MAX_LABEL_LENGTH, type Diet } from './recipe-input';
 import { parseFavoritesFilter } from './recipe-page';
 
@@ -17,6 +18,8 @@ export interface RecipeFilters {
   maxMinutes: number | null;
   diet: Diet | null;
   cuisine: string | null;
+  /** Only recipes that use this equipment. */
+  equipment: EquipmentKey | null;
   favoritesOnly: boolean;
 }
 
@@ -26,6 +29,7 @@ export const NO_FILTERS: RecipeFilters = {
   maxMinutes: null,
   diet: null,
   cuisine: null,
+  equipment: null,
   favoritesOnly: false,
 };
 
@@ -37,6 +41,7 @@ export interface LibraryQuery {
   time?: QueryValue;
   diet?: QueryValue;
   cuisine?: QueryValue;
+  equipment?: QueryValue;
   favorites?: QueryValue;
   page?: QueryValue;
 }
@@ -62,6 +67,9 @@ const parseMaxMinutes = (value: QueryValue): number | null => {
 const parseDiet = (value: QueryValue): Diet | null =>
   DIETS.find(diet => diet === value) ?? null;
 
+const parseEquipment = (value: QueryValue): EquipmentKey | null =>
+  EQUIPMENT_KEYS.find(key => key === value) ?? null;
+
 const parseCuisine = (value: QueryValue): string | null => {
   if (typeof value !== 'string') return null;
   const cuisine = value.trim();
@@ -78,6 +86,7 @@ export const parseRecipeFilters = (query: LibraryQuery): RecipeFilters => ({
   maxMinutes: parseMaxMinutes(query.time),
   diet: parseDiet(query.diet),
   cuisine: parseCuisine(query.cuisine),
+  equipment: parseEquipment(query.equipment),
   favoritesOnly: parseFavoritesFilter(query.favorites),
 });
 
@@ -86,7 +95,8 @@ export const hasSearchOrFilters = (filters: RecipeFilters): boolean =>
   filters.terms.length > 0 ||
   filters.maxMinutes !== null ||
   filters.diet !== null ||
-  filters.cuisine !== null;
+  filters.cuisine !== null ||
+  filters.equipment !== null;
 
 /**
  * The link to a page of the library with these filters. The first page needs
@@ -100,6 +110,7 @@ export const libraryHref = (filters: RecipeFilters, page = 1): string => {
   }
   if (filters.diet) params.set('diet', filters.diet);
   if (filters.cuisine) params.set('cuisine', filters.cuisine);
+  if (filters.equipment) params.set('equipment', filters.equipment);
   if (filters.favoritesOnly) params.set('favorites', '1');
   if (page > 1) params.set('page', String(page));
   const query = params.toString();

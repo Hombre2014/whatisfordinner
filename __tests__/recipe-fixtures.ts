@@ -15,6 +15,7 @@ export const makeRecipeInput = (
   cuisine: '',
   keywords: [],
   diets: [],
+  equipment: [],
   ingredients: ['4 tomatoes', '1 onion'],
   steps: ['Chop everything.', 'Simmer for 20 minutes.'],
   prepMinutes: 10,

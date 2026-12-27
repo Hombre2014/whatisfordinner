@@ -24,6 +24,7 @@ const recipe: RecipeRow = {
   sourceUrl: null,
   cuisine: null,
   diets: [],
+  equipment: [],
   createdAt: new Date(0),
   updatedAt: new Date(0),
 };
@@ -637,5 +638,27 @@ describe('RecipeDetail: language of the recipe values', () => {
     expect(screen.getByText('250 kcal')).toHaveAttribute('lang', 'en');
     // The label of a fact stays in the page language, without a language mark.
     expect(screen.getByText('Подготовка')).not.toHaveAttribute('lang');
+  });
+});
+
+describe('RecipeDetail: equipment', () => {
+  it('lists the equipment the recipe needs', () => {
+    renderWithIntl(
+      <RecipeDetail
+        recipe={{
+          ...recipe,
+          data: buildRecipeJsonLd(
+            makeRecipeInput({ equipment: ['oven', 'mixer'] })
+          ),
+        }}
+        ingredients={['flour']}
+        favoriteAction={vi.fn()}
+        deleteAction={vi.fn()}
+      />
+    );
+
+    const region = screen.getByRole('region', { name: 'Equipment' });
+    expect(within(region).getByText('Oven')).toBeInTheDocument();
+    expect(within(region).getByText('Mixer')).toBeInTheDocument();
   });
 });

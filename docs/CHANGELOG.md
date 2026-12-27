@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.16] - 2026-12-27
+
+### Added in 0.0.16
+
+- **Equipment tab in My Kitchen.** Tick what you have from a standard list of appliances and add your own items.
+- **Equipment of a recipe.** Choose it in the recipe form; it is shown on the recipe page and stored as the schema.org `tool` field. The library can be filtered by one item.
+- **Imported recipes** get their equipment from the page's `tool` field and from the words in the steps, in English and Bulgarian.
+- **`pnpm db:backfill-equipment`** fills the equipment of recipes saved earlier from their steps. Migration 0010 adds the `user_equipment` table and the `recipes.equipment` column; run `pnpm db:migrate` first.
+
 ## [0.0.15] - 2026-12-26
 
 ### Added in 0.0.15
@@ -381,6 +390,7 @@ Editing a recipe, favorites, images (Cloudinary), search and filters, servings s
   - `Technical_documentation.md` (placeholder)
   - `CHANGELOG.md`
 
+[0.0.16]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.15...v0.0.16
 [0.0.15]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.14...v0.0.15
 [0.0.14]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.13...v0.0.14
 [0.0.13]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.12...v0.0.13

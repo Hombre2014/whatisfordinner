@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { DIETS } from '@/lib/recipes/recipe-input';
+import { EQUIPMENT_KEYS } from '@/lib/equipment/catalog';
 import {
   NativeSelect,
   NativeSelectOption,
@@ -34,6 +35,7 @@ export const RecipeSearchForm = ({
 }: RecipeSearchFormProps) => {
   const t = useTranslations('Recipes.list');
   const tDiets = useTranslations('Recipes.diets');
+  const tEquipment = useTranslations('Equipment');
   // A cuisine from the link stays selectable even when no recipe uses it, so
   // the form shows what the list is filtered by.
   const selectedCuisine =
@@ -99,6 +101,21 @@ export const RecipeSearchForm = ({
         </NativeSelect>
       </div>
       <div className="grid gap-1.5">
+        <Label htmlFor="recipe-equipment">{t('equipmentLabel')}</Label>
+        <NativeSelect
+          name="equipment"
+          id="recipe-equipment"
+          defaultValue={filters.equipment ?? ''}
+        >
+          <NativeSelectOption value="">{t('equipmentAny')}</NativeSelectOption>
+          {EQUIPMENT_KEYS.map(key => (
+            <NativeSelectOption key={key} value={key}>
+              {tEquipment(key)}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+      </div>
+      <div className="grid gap-1.5">
         <Label htmlFor="recipe-cuisine">{t('cuisineLabel')}</Label>
         <NativeSelect
           name="cuisine"
@@ -123,6 +140,7 @@ export const RecipeSearchForm = ({
               maxMinutes: null,
               diet: null,
               cuisine: null,
+              equipment: null,
             })}
           >
             {t('clearFilters')}

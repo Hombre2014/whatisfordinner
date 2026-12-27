@@ -67,6 +67,7 @@ export interface RecipeWithIngredients {
 const filterColumns = (input: RecipeInput) => ({
   cuisine: input.cuisine === '' ? null : input.cuisine,
   diets: input.diets,
+  equipment: input.equipment,
   sourceUrl: normalizeSourceUrl(input.sourceUrl),
 });
 
@@ -341,6 +342,9 @@ const filterConditions = (filters: RecipeFilters): (SQL | undefined)[] => [
     ? undefined
     : lte(recipes.totalMinutes, filters.maxMinutes),
   filters.diet ? arrayContains(recipes.diets, [filters.diet]) : undefined,
+  filters.equipment
+    ? arrayContains(recipes.equipment, [filters.equipment])
+    : undefined,
   filters.cuisine
     ? sql`lower(${recipes.cuisine}) = lower(${filters.cuisine})`
     : undefined,

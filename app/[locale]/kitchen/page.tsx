@@ -2,7 +2,13 @@ import { Suspense } from 'react';
 import { KitchenContent } from '@/components/kitchen/KitchenContent';
 import { RecipePageSkeleton } from '@/components/recipes/RecipePageSkeleton';
 import { getPageMetadata } from '@/lib/page-metadata';
-import { deleteStorageItemAction, saveStorageItemAction } from './actions';
+import {
+  addEquipmentAction,
+  deleteStorageItemAction,
+  removeEquipmentAction,
+  saveEquipmentAction,
+  saveStorageItemAction,
+} from './actions';
 
 export const generateMetadata = () => getPageMetadata('kitchen');
 
@@ -19,6 +25,11 @@ export default function KitchenPage({
         searchParams={searchParams}
         saveAction={saveStorageItemAction}
         deleteAction={deleteStorageItemAction}
+        equipmentActions={{
+          save: saveEquipmentAction,
+          add: addEquipmentAction,
+          remove: removeEquipmentAction,
+        }}
       />
     </Suspense>
   );

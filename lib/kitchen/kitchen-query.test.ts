@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { ingredientLocaleOf, placeOf } from './kitchen-query';
+import { ingredientLocaleOf, tabOf } from './kitchen-query';
 
-describe('placeOf', () => {
+describe('tabOf', () => {
   it('keeps a known place', () => {
-    expect(placeOf('pantry')).toBe('pantry');
-    expect(placeOf('freezer')).toBe('freezer');
+    expect(tabOf('pantry')).toBe('pantry');
+    expect(tabOf('freezer')).toBe('freezer');
+    expect(tabOf('equipment')).toBe('equipment');
   });
 
   it('falls back to the fridge for a missing or unknown place', () => {
-    expect(placeOf(undefined)).toBe('fridge');
-    expect(placeOf('attic')).toBe('fridge');
+    expect(tabOf(undefined)).toBe('fridge');
+    expect(tabOf('attic')).toBe('fridge');
   });
 });
 

@@ -1,6 +1,16 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import {
+  addEquipment,
+  removeEquipment,
+  saveEquipment,
+} from '@/lib/equipment/equipment-save';
+import type {
+  AddEquipmentState,
+  RemoveEquipmentState,
+  SaveEquipmentState,
+} from '@/lib/equipment/equipment-state';
 import { readFormLocale } from '@/lib/recipes/form-locale';
 import { requireCurrentUser } from '@/lib/users/require-user';
 import {
@@ -61,5 +71,41 @@ export async function correctLineAction(
     revalidatePath(`/${locale}/kitchen/corrections`);
     revalidatePath(`/${locale}/kitchen`);
   }
+  return state;
+}
+
+/** Saves which standard equipment the signed-in user has. */
+export async function saveEquipmentAction(
+  _previous: SaveEquipmentState,
+  formData: FormData
+): Promise<SaveEquipmentState> {
+  const user = await requireCurrentUser();
+  const locale = readFormLocale(formData);
+  const state = await saveEquipment(user.id, formData);
+  if (state?.ok) revalidatePath(`/${locale}/kitchen`);
+  return state;
+}
+
+/** Adds an item the signed-in user named. */
+export async function addEquipmentAction(
+  previous: AddEquipmentState,
+  formData: FormData
+): Promise<AddEquipmentState> {
+  const user = await requireCurrentUser();
+  const locale = readFormLocale(formData);
+  const state = await addEquipment(user.id, formData, previous);
+  if (state?.error === null) revalidatePath(`/${locale}/kitchen`);
+  return state;
+}
+
+/** Removes one of the signed-in user's own items. */
+export async function removeEquipmentAction(
+  _previous: RemoveEquipmentState,
+  formData: FormData
+): Promise<RemoveEquipmentState> {
+  const user = await requireCurrentUser();
+  const locale = readFormLocale(formData);
+  const state = await removeEquipment(user.id, formData);
+  revalidatePath(`/${locale}/kitchen`);
   return state;
 }

@@ -6,6 +6,7 @@ import type {
   RestrictedDiet,
   NutritionInformation,
 } from 'schema-dts';
+import { equipmentKeysOf, type EquipmentKey } from '../equipment/catalog';
 import {
   DIETS,
   isHttpUrl,
@@ -101,6 +102,7 @@ export const buildRecipeJsonLd = (input: RecipeInput): WithContext<Recipe> => {
     keywords: input.keywords.length > 0 ? input.keywords.join(', ') : undefined,
     suitableForDiet:
       input.diets.length > 0 ? input.diets.map(dietUrl) : undefined,
+    tool: input.equipment.length > 0 ? input.equipment : undefined,
     recipeIngredient: input.ingredients,
     recipeInstructions: input.steps.map((text): HowToStep => ({
       '@type': 'HowToStep',
@@ -143,6 +145,7 @@ const detailsSchema = z.object({
   recipeCuisine: textOrNothing,
   keywords: textOrList,
   suitableForDiet: textOrList,
+  tool: textOrList,
   recipeInstructions: z.array(instructionSchema).catch([]),
   recipeYield: z.union([z.string(), z.number()]).nullish().catch(null),
   nutrition: z
@@ -170,6 +173,7 @@ export interface RecipeDetails {
   cuisine: string | null;
   keywords: string[];
   diets: Diet[];
+  equipment: EquipmentKey[];
   /** Per serving; `null` for a fact that was not given. */
   nutrition: Record<NutritionField, number | null>;
   /** A web link, or `null`. Anything else is dropped. */
@@ -195,6 +199,7 @@ const EMPTY_DETAILS: RecipeDetails = {
   cuisine: null,
   keywords: [],
   diets: [],
+  equipment: [],
   nutrition: EMPTY_NUTRITION,
   sourceUrl: null,
 };
@@ -267,6 +272,7 @@ export const readRecipeDetails = (data: unknown): RecipeDetails => {
     cuisine: clean(json.recipeCuisine),
     keywords: [...new Set(toList(json.keywords, true))],
     diets: DIETS.filter(diet => dietNames.has(diet)),
+    equipment: equipmentKeysOf(toList(json.tool, false)),
     nutrition: nutrition
       ? {
           calories: parseAmount(nutrition.calories),

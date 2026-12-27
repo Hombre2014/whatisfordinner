@@ -110,6 +110,7 @@ describe('mapRecipe: a full recipe', () => {
       cuisine: 'Italian',
       keywords: ['soup', 'tomato', 'quick'],
       diets: ['VeganDiet', 'GlutenFreeDiet'],
+      equipment: [],
       ingredients: ['4 tomatoes', '1 onion'],
       steps: ['Chop.', 'Simmer.'],
       prepMinutes: 10,
@@ -691,5 +692,31 @@ describe('mapRecipe: the photo address', () => {
     expect(image('https://cdn.example.com/a.jpg', { pageUrl: null })).toBe(
       'https://cdn.example.com/a.jpg'
     );
+  });
+});
+
+describe('equipment of an imported recipe', () => {
+  it('comes from the tool field and from the steps', async () => {
+    const { mapRecipe } = await import('./map-recipe');
+
+    const result = mapRecipe(
+      {
+        name: 'Cake',
+        recipeIngredient: ['flour'],
+        recipeInstructions: ['Bake for 30 minutes.'],
+        tool: [{ '@type': 'HowToTool', name: 'Stand mixer' }, 'blender'],
+      },
+      {
+        pageUrl: null,
+        pageLanguage: 'en',
+        uiLocale: 'en',
+        sourceUrl: '',
+      }
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      input: { equipment: ['oven', 'mixer', 'blender'] },
+    });
   });
 });

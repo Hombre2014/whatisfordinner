@@ -65,6 +65,7 @@ export const RecipeDetail = ({
   const tContent = createRecipeTranslator(recipe.language);
   const tNames = useTranslations('Recipes.languageNames');
   const tDiets = useTranslations('Recipes.diets');
+  const tEquipment = useTranslations('Equipment');
   const {
     steps,
     servings,
@@ -73,6 +74,7 @@ export const RecipeDetail = ({
     cuisine,
     keywords,
     diets,
+    equipment,
     nutrition,
     sourceUrl,
   } = readRecipeDetails(recipe.data);
@@ -190,6 +192,24 @@ export const RecipeDetail = ({
                 className="rounded-full bg-secondary px-3 py-1 text-sm text-secondary-foreground"
               >
                 {tDiets(diet)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {equipment.length > 0 && (
+        <section aria-labelledby="equipment-heading" className="mt-4">
+          <h2
+            id="equipment-heading"
+            className="text-xs font-bold tracking-wide text-muted-foreground uppercase"
+          >
+            {t('equipmentHeading')}
+          </h2>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {equipment.map(key => (
+              <li key={key} className="rounded-full border px-3 py-1 text-sm">
+                {tEquipment(key)}
               </li>
             ))}
           </ul>
