@@ -45,10 +45,9 @@ describe('saveEquipment', () => {
   it('reports a failed save', async () => {
     store.setStandardEquipment.mockRejectedValue(new Error('secret'));
 
-    await expect(saveEquipment('user-1', new FormData())).resolves.toEqual({
-      ok: false,
-      error: 'saveFailed',
-    });
+    await expect(
+      saveEquipment('user-1', form('equipment', 'oven'))
+    ).resolves.toEqual({ ok: false, error: 'saveFailed', keys: ['oven'] });
   });
 });
 

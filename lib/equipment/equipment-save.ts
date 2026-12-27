@@ -27,7 +27,7 @@ export const saveEquipment = async (
     await setStandardEquipment(userId, keys.data);
   } catch {
     // Never log here: the error can carry connection details.
-    return { ok: false, error: 'saveFailed' };
+    return { ok: false, error: 'saveFailed', keys: keys.data };
   }
   return { ok: true };
 };

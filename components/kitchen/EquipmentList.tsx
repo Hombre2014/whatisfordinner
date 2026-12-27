@@ -1,17 +1,17 @@
 'use client';
 
-import { useLocale, useTranslations } from 'next-intl';
 import { useActionState } from 'react';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
+import { useLocale, useTranslations } from 'next-intl';
 import { EQUIPMENT_KEYS, type EquipmentKey } from '@/lib/equipment/catalog';
 import {
-  MAX_EQUIPMENT_NAME_LENGTH,
-  type AddEquipmentState,
   type CustomEquipment,
-  type RemoveEquipmentState,
+  type AddEquipmentState,
   type SaveEquipmentState,
+  type RemoveEquipmentState,
+  MAX_EQUIPMENT_NAME_LENGTH,
 } from '@/lib/equipment/equipment-state';
 
 type Action<State> = (previous: State, formData: FormData) => Promise<State>;
@@ -40,9 +40,9 @@ const CustomItem = ({
         <input type="hidden" name="id" value={item.id} />
         <input type="hidden" name="locale" value={locale} />
         <Button
+          size="sm"
           type="submit"
           variant="ghost"
-          size="sm"
           disabled={pending}
           aria-label={t('removeItem', { name: item.name })}
         >
@@ -71,11 +71,15 @@ export const EquipmentList = ({
   custom: CustomEquipment[];
   actions: EquipmentActions;
 }) => {
-  const t = useTranslations('Kitchen.equipment');
-  const tNames = useTranslations('Equipment');
   const locale = useLocale();
+  const tNames = useTranslations('Equipment');
+  const t = useTranslations('Kitchen.equipment');
   const [saved, saveAction, saving] = useActionState(actions.save, null);
   const [added, addAction, adding] = useActionState(actions.add, null);
+  // React resets the form after every submit, also a failed one. The reset
+  // restores the defaults, so a failed save makes the sent items the default.
+  const ticked =
+    saved?.ok === false && saved.error === 'saveFailed' ? saved.keys : keys;
 
   return (
     <section aria-label={t('label')} className="space-y-8">
@@ -87,10 +91,10 @@ export const EquipmentList = ({
             {EQUIPMENT_KEYS.map(key => (
               <label key={key} className="flex items-center gap-2 text-sm">
                 <input
+                  value={key}
                   type="checkbox"
                   name="equipment"
-                  value={key}
-                  defaultChecked={keys.includes(key)}
+                  defaultChecked={ticked.includes(key)}
                   className="size-4 accent-primary"
                 />
                 {tNames(key)}
@@ -125,9 +129,9 @@ export const EquipmentList = ({
           </ul>
         )}
         <form
-          key={added?.attempt ?? 0}
-          action={addAction}
           noValidate
+          action={addAction}
+          key={added?.attempt ?? 0}
           className="flex flex-wrap items-end gap-3"
         >
           <input type="hidden" name="locale" value={locale} />
@@ -136,9 +140,9 @@ export const EquipmentList = ({
             <Input
               id="equipment-name"
               name="name"
-              maxLength={MAX_EQUIPMENT_NAME_LENGTH}
-              defaultValue={added?.name ?? ''}
               autoComplete="off"
+              defaultValue={added?.name ?? ''}
+              maxLength={MAX_EQUIPMENT_NAME_LENGTH}
               aria-invalid={added?.error ? true : undefined}
               aria-describedby={added?.error ? 'equipment-error' : undefined}
             />
@@ -148,8 +152,8 @@ export const EquipmentList = ({
           </Button>
           {added?.error && (
             <p
-              id="equipment-error"
               role="alert"
+              id="equipment-error"
               className="w-full text-sm text-destructive"
             >
               {t(`errors.${added.error}`)}

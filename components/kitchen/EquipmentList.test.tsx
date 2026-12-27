@@ -26,6 +26,26 @@ describe('EquipmentList', () => {
     expect(sent.getAll('equipment')).toEqual(['oven', 'blender']);
   });
 
+  it('keeps the ticked items when saving fails', async () => {
+    const fake = actions();
+    fake.save.mockResolvedValue({
+      ok: false,
+      error: 'saveFailed',
+      keys: ['blender'],
+    });
+    renderWithIntl(
+      <EquipmentList keys={['oven']} custom={[]} actions={fake} />
+    );
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Oven' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Blender' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await screen.findByRole('alert');
+    expect(screen.getByRole('checkbox', { name: 'Blender' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Oven' })).not.toBeChecked();
+  });
+
   it('keeps the name and says why it was not added', async () => {
     renderWithIntl(<EquipmentList keys={[]} custom={[]} actions={actions()} />);
 

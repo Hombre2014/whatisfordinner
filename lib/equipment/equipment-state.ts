@@ -1,4 +1,5 @@
 /** What the equipment forms show after a submit. Client-safe. */
+import type { EquipmentKey } from './catalog';
 
 /** An item the user named. */
 export interface CustomEquipment {
@@ -11,7 +12,11 @@ export const MAX_EQUIPMENT_NAME_LENGTH = 50;
 
 /** The outcome of saving the standard items; `null` before the first try. */
 export type SaveEquipmentState =
-  { ok: true } | { ok: false; error: 'invalid' | 'saveFailed' } | null;
+  | { ok: true }
+  | { ok: false; error: 'invalid' }
+  /** `keys` is what was ticked, so that a retry does not lose it. */
+  | { ok: false; error: 'saveFailed'; keys: EquipmentKey[] }
+  | null;
 
 /** The outcome of adding an item; `null` before the first try. */
 export type AddEquipmentState = {

@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Imported recipes** get their equipment from the page's `tool` field and from the words in the steps, in English and Bulgarian.
 - **`pnpm db:backfill-equipment`** fills the equipment of recipes saved earlier from their steps. Migration 0010 adds the `user_equipment` table and the `recipes.equipment` column; run `pnpm db:migrate` first.
 
+### Fixed in 0.0.16
+
+- A failed save on the Equipment tab keeps the ticked items, so they can be saved again.
+
 ## [0.0.15] - 2026-12-26
 
 ### Added in 0.0.15
