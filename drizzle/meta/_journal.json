@@ -78,6 +78,13 @@
       "when": 1798371517830,
       "tag": "0010_add-equipment",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798378360606,
+      "tag": "0011_add-user-equipment-updated-at",
+      "breakpoints": true
     }
   ]
 }

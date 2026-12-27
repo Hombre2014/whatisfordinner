@@ -213,7 +213,7 @@ erDiagram
 
 **`equipment`** — planned as a catalog table. **Implemented in 0.0.16 without a table:** the standard list is `EQUIPMENT_KEYS` in `lib/equipment/catalog.ts` (16 appliances), with the names in `messages/*.json`, so it needs no seed.
 
-**`user_equipment`** — what the user has (**0.0.16**, migration `drizzle/0010_add-equipment.sql`): `id`, `user_id` (`ON DELETE CASCADE`), `key` (a standard item) or `custom_name` (an item the user named), and `created_at`; each is unique per user.
+**`user_equipment`** — what the user has (**0.0.16**, migration `drizzle/0010_add-equipment.sql`): `id`, `user_id` (`ON DELETE CASCADE`), `key` (a standard item) or `custom_name` (an item the user named), and `created_at`; each is unique per user. Migration `drizzle/0011_add-user-equipment-updated-at.sql` adds `updated_at`.
 
 **`storage_items`** — what the user has.
 **Implemented in 0.0.15** (migration `drizzle/0009_add-kitchen-storage.sql`): `id`, `user_id` (`ON DELETE CASCADE`), `location` (`fridge`, `pantry` or `freezer`), `ingredient_id` (nullable until matched, `ON DELETE SET NULL`), `name` (as entered), `quantity numeric(10,3)`, `unit`, `expires_on` (a date), `created_at` and `updated_at`, indexed by `(user_id, location)`. `barcode` arrives with the barcode scanning (Roadmap).

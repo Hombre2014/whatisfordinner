@@ -200,6 +200,15 @@ describe('recipe-store', () => {
       expect(inserts[0].values).not.toHaveProperty('data.image');
     });
 
+    it('writes the equipment to its column and to the JSON-LD', async () => {
+      await createRecipe('user-1', { ...input, equipment: ['oven'] });
+
+      expect(inserts[0].values).toMatchObject({
+        equipment: ['oven'],
+        data: { tool: ['oven'] },
+      });
+    });
+
     it('copies the cuisine and the diets to the columns the filters use', async () => {
       await createRecipe('user-1', {
         ...input,
@@ -669,6 +678,18 @@ describe('recipe-store', () => {
         expect(row.diets).toEqual([]);
         expect(row.data).not.toHaveProperty('recipeCuisine');
         expect(row.data).not.toHaveProperty('suitableForDiet');
+      });
+
+      it('writes the equipment to its column and to the JSON-LD', async () => {
+        const { set } = arrange([{ data: stored }]);
+        await updateRecipe('user-1', id, { ...edited, equipment: ['oven'] });
+
+        expect(set).toHaveBeenCalledWith(
+          expect.objectContaining({
+            equipment: ['oven'],
+            data: expect.objectContaining({ tool: ['oven'] }),
+          })
+        );
       });
 
       it('replaces both properties when the edit gives new values', async () => {

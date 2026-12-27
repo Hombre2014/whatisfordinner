@@ -269,6 +269,10 @@ export const userEquipment = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
   },
   table => [
     unique('user_equipment_user_key_unique').on(table.userId, table.key),

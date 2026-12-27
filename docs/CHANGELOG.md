@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed in 0.0.16
 
 - A failed save on the Equipment tab keeps the ticked items, so they can be saved again.
+- The `user_equipment` table has an `updated_at` column (migration 0011), like the other tables.
 
 ## [0.0.15] - 2026-12-26
 
