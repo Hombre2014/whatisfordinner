@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  date,
   index,
   integer,
   jsonb,
@@ -15,6 +16,10 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { Recipe, WithContext } from 'schema-dts';
 import type { Diet } from '../recipes/recipe-input';
+import {
+  STORAGE_LOCATIONS,
+  type StorageLocation,
+} from '../kitchen/storage-locations';
 
 /**
  * Languages the app supports. Kept in sync by hand with `i18n/routing.ts`:
@@ -135,6 +140,10 @@ export const ingredients = pgTable('ingredients', {
   id: uuid().primaryKey().defaultRandom(),
   /** A stable slug, used by the seed to find the row again. */
   key: text().notNull().unique(),
+  /** One of `INGREDIENT_CATEGORIES` (`lib/ingredients/seed-meta.ts`). */
+  category: text().notNull().default('other'),
+  /** Assumed to be on hand in most kitchens (salt, water, oil, ...). */
+  isStaple: boolean('is_staple').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -201,5 +210,44 @@ export const recipeIngredients = pgTable(
     index('recipe_ingredients_ingredient_id_idx').on(table.ingredientId),
   ]
 );
+
+/** Where a storage item is kept. */
+export { STORAGE_LOCATIONS, type StorageLocation };
+
+/**
+ * What the user has in the fridge, the pantry or the freezer. `name` is what
+ * the user wrote or picked; `ingredient_id` is set when the name matches the
+ * dictionary, and stays null otherwise. Every query scopes by `user_id`.
+ */
+export const storageItems = pgTable(
+  'storage_items',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    location: text({ enum: STORAGE_LOCATIONS }).notNull(),
+    ingredientId: uuid('ingredient_id').references(() => ingredients.id, {
+      onDelete: 'set null',
+    }),
+    name: text().notNull(),
+    quantity: numeric({ precision: 10, scale: 3, mode: 'number' }),
+    unit: text(),
+    /** A calendar date (`YYYY-MM-DD`), read as text so no time zone applies. */
+    expiresOn: date('expires_on', { mode: 'string' }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  table => [
+    index('storage_items_user_location_idx').on(table.userId, table.location),
+    index('storage_items_ingredient_id_idx').on(table.ingredientId),
+  ]
+);
+
+export type StorageItemRow = typeof storageItems.$inferSelect;
 
 export type RecipeRow = typeof recipes.$inferSelect;

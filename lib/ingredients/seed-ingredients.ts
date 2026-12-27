@@ -1,7 +1,8 @@
-import { inArray } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { getDb } from '@/lib/db';
 import { ingredientNames, ingredients } from '@/lib/db/schema';
 import { normalizeIngredientName } from './ingredient-matcher';
+import { categoryOf, isStapleKey } from './seed-meta';
 import { SEED_INGREDIENTS, type SeedIngredient } from './seed-data';
 
 const BATCH_SIZE = 500;
@@ -16,6 +17,13 @@ export interface SeedReport {
   /** Names that were new. */
   namesAdded: number;
 }
+
+/** The row for a starter ingredient, with its category and staple flag. */
+const classified = (item: SeedIngredient) => ({
+  key: item.key,
+  category: categoryOf(item.key),
+  isStaple: isStapleKey(item.key),
+});
 
 const chunk = <T>(items: readonly T[], size: number): T[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
@@ -35,7 +43,7 @@ export const seedIngredients = async (
   for (const part of chunk(data, BATCH_SIZE)) {
     const added = await db
       .insert(ingredients)
-      .values(part.map(item => ({ key: item.key })))
+      .values(part.map(item => classified(item)))
       .onConflictDoNothing()
       .returning({ id: ingredients.id });
     ingredientsAdded += added.length;
@@ -51,6 +59,22 @@ export const seedIngredients = async (
       .from(ingredients)
       .where(inArray(ingredients.key, part));
     for (const row of rows) idByKey.set(row.key, row.id);
+  }
+
+  // Rows that already exist keep their names (a user may have corrected
+  // them), but their category and staple flag follow the curated lists.
+  for (const part of chunk(data, BATCH_SIZE)) {
+    await Promise.all(
+      part.map(item =>
+        db
+          .update(ingredients)
+          .set({
+            category: categoryOf(item.key),
+            isStaple: isStapleKey(item.key),
+          })
+          .where(eq(ingredients.key, item.key))
+      )
+    );
   }
 
   const names = data.flatMap(item =>

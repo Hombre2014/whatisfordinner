@@ -39,10 +39,10 @@ Status: **draft for review.** Technical details (architecture, data model, APIs)
 ### 2.2 My kitchen
 
 - [ ] **Equipment:** oven, stove, grill or barbecue, air fryer, microwave, mixer, food processor, blender, slow cooker, pressure cooker and more, plus custom items. (M5)
-- [ ] **Fridge** and **pantry** (and optionally freezer): items with an optional quantity, unit and expiry date. (M5)
-  - [ ] Add items by typing.
-  - [ ] Add items by picking from a categorized ingredient list.
-  - [ ] Add items by scanning a barcode with Open Food Facts (later in v1, if time allows; see the open decisions).
+- [x] **Fridge** and **pantry** (and optionally freezer): items with an optional quantity, unit and expiry date. (M5; v0.0.15)
+  - [x] Add items by typing. (v0.0.15)
+  - [x] Add items by picking from a categorized ingredient list. (v0.0.15)
+  - [ ] Add items by scanning a barcode with Open Food Facts (in v1 under M5, if it fits; if not, it is the first item after the release, see the Roadmap).
 - [ ] Recipes that need equipment the user does not have are hidden or flagged. (M7)
 
 ### 2.3 Recipe library
@@ -171,8 +171,9 @@ Each milestone is small enough to review and merge on its own. After a merge, th
 
 - [x] Ingredient parsing (moved here from M4: own rules plus a unit dictionary and an ingredient dictionary; v0.0.13)
 - [ ] Equipment
-- [ ] Fridge and pantry (items, quantities, expiry)
+- [x] Fridge, pantry and freezer (items, quantities, expiry; v0.0.15)
 - [x] Canonical ingredient dictionary in English and Bulgarian (v0.0.13: the seed list and the tables; the correction screen comes with the pantry)
+- [x] Correction screen for recipe lines the dictionary could not link, with an option to remember the spelling for everyone (v0.0.15)
 
 ### M6: Profile
 
@@ -244,7 +245,7 @@ Order can change. M10 (help) can move earlier if useful, and the profile (M6) ma
 - Nutrition source: Edamam (needs attribution, limited free tier) or USDA FoodData Central (free, more work) (M9).
 - Ingredient parsing: decided in the design talk for v0.0.12, own rules plus two dictionaries (units and ingredients) instead of an npm library or the Spoonacular endpoint (M5, built in v0.0.13). Still open: the correction screen for unmatched names, which arrives with the pantry.
 - How friends find each other: email only, or also a username (M8).
-- Whether barcode scanning is in v1 or moves to the Roadmap (M5).
+- Barcode scanning (M5): in v1 if it fits; otherwise it is the first item after the release. Decided.
 
 ## 8. Decisions already made
 

@@ -110,7 +110,10 @@ describe('RecipeImportForm', () => {
 
     await user.click(screen.getByRole('button', { name: 'Import recipe' }));
 
-    const field = await screen.findByLabelText('Link to the recipe page');
+    // The fields are rebuilt when the answer arrives, so wait for its error
+    // before looking the field up.
+    await screen.findByRole('alert');
+    const field = screen.getByLabelText('Link to the recipe page');
     expect(field).toHaveValue('oops');
     expect(field).toHaveAccessibleDescription(expect.stringContaining(message));
     expect(field).toBeInvalid();
@@ -169,7 +172,10 @@ describe('RecipeImportForm', () => {
       vi.fn().mockResolvedValue(answer({ error: 'invalidUrl', url: 'oops' }))
     );
     await user.click(screen.getByRole('button', { name: 'Import recipe' }));
-    const field = await screen.findByLabelText('Link to the recipe page');
+    // The fields are rebuilt when the answer arrives, so wait for its error
+    // before looking the field up.
+    await screen.findByRole('alert');
+    const field = screen.getByLabelText('Link to the recipe page');
     expect(field).toHaveAttribute('aria-invalid', 'true');
 
     await user.type(field, 'x');
@@ -240,8 +246,9 @@ describe('RecipeImportForm', () => {
     await user.click(screen.getByRole('button', { name: 'Import recipe' }));
 
     // The text comes from the form itself: the server does not send it back.
-    const field = await screen.findByLabelText('Page HTML');
-    await waitFor(() => expect(field).toBeInvalid());
+    await screen.findByRole('alert');
+    const field = screen.getByLabelText('Page HTML');
+    expect(field).toBeInvalid();
     expect(field).toHaveValue('<html>big</html>');
     expect(field.closest('details')).toHaveAttribute('open');
     expect(screen.getAllByRole('alert')).toHaveLength(1);

@@ -6,6 +6,10 @@ Ideas and features beyond version 1. Everything in the agreed v1 scope lives in 
 
 - **Importer: recipes with no name, ingredients or steps marked up.** Done in 0.0.14 for pages like `https://www.supichka.com/рецепта/994/хумус-от-бял-боб-със-сушени-домати`: an ingredient takes its whole row, and an ordered list gives the steps. Still open: pages whose steps are not in an ordered list.
 
+## Fallback if it does not fit in v1
+
+- **Barcode scanning for the kitchen (Open Food Facts).** Planned in v1 under M5 (see the Development plan). If it does not fit in v1, it is the first item after the release: scan a product to add a fridge, pantry or freezer item, with the name and amount filled in from the product.
+
 ## Later
 
 - **Importer extras (after v0.0.12):** import several links at once; a bookmarklet that sends the page the user is looking at (also helps sites that block the server); a throttle on imports per user; recipes on sites without schema.org JSON-LD (an optional text-extraction fallback such as Tavily Extract, which returns plain text and would need its own parsing, with the key kept server-only); a "re-import" that refreshes a recipe from its page.

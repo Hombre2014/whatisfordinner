@@ -229,16 +229,45 @@ export const updateRecipe = async (
       })
       .where(ownRecipe(userId, recipeId));
 
+    // The lines are written again below. A line whose text did not change keeps
+    // its link, which the user may have set on the correction screen without
+    // teaching the name to the dictionary. Lines with the same text can have
+    // different links, so they are matched one to one, in their order.
+    const previousLines = await tx
+      .select({
+        originalText: recipeIngredients.originalText,
+        ingredientId: recipeIngredients.ingredientId,
+      })
+      .from(recipeIngredients)
+      .where(eq(recipeIngredients.recipeId, recipeId))
+      .orderBy(recipeIngredients.position);
+    const links = new Map<string, (string | null)[]>();
+    for (const line of previousLines) {
+      const sameText = links.get(line.originalText) ?? [];
+      sameText.push(line.ingredientId);
+      links.set(line.originalText, sameText);
+    }
+
     await tx
       .delete(recipeIngredients)
       .where(eq(recipeIngredients.recipeId, recipeId));
     await tx.insert(recipeIngredients).values(
-      input.ingredients.map((originalText, position) => ({
-        recipeId,
-        position,
-        originalText,
-        ...readIngredientColumns(originalText, input.language, matcher),
-      }))
+      input.ingredients.map((originalText, position) => {
+        const columns = readIngredientColumns(
+          originalText,
+          input.language,
+          matcher
+        );
+        return {
+          recipeId,
+          position,
+          originalText,
+          ...columns,
+          // Each earlier line is used once; an unlinked one takes the match.
+          ingredientId:
+            links.get(originalText)?.shift() ?? columns.ingredientId,
+        };
+      })
     );
     return {
       replacedImageId: image.kind === 'keep' ? null : existing.imagePublicId,

@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.15] - 2026-12-26
+
+### Added in 0.0.15
+
+- **My kitchen: fridge, pantry and freezer.** Each item has a name, an optional amount and unit, an optional "use by" date and, when it matches the dictionary, a link to the ingredient. The kitchen shows the items expiring first, marks the ones expired or expiring within three days, and lets the user add by typing or by picking from the ingredient list, grouped by category.
+- **Correction screen** (`/kitchen/corrections`). Recipe lines the dictionary could not link are listed; the user picks the ingredient, and can ask the app to remember the spelling for everyone.
+- **Ingredient categories and staples.** The dictionary has a category and a staple flag for each starter ingredient. Migration 0009 adds the columns and the `storage_items` table.
+
+### Fixed in 0.0.15
+
+- A correction is refused when the recipe line changed after the form was shown, and the link and the remembered spelling are saved together or not at all.
+- A kitchen form with an identifier that is not text is refused instead of adding a new item.
+- The ingredient picker's error message is now linked to the picker, so screen readers announce it.
+- The whole correction form is validated with one schema, so a malformed recipe id is reported as invalid instead of as a missing line.
+- Editing a recipe keeps the ingredient link of every line whose text did not change, including links made on the correction screen without remembering the spelling.
+- Recipe lines with the same text each keep their own ingredient link when the recipe is edited.
+- A kitchen field that is not text is refused instead of being read as empty, which could clear a stored amount or date.
+- Removing a kitchen item always refreshes the list and says why when it did not work.
+
+### Changed in 0.0.15
+
+- `pnpm db:seed-ingredients` also sets the category and staple flag of existing ingredients. It never changes a name, so user corrections are kept. Run it after `pnpm db:migrate`.
+- The kitchen page is no longer a placeholder.
+- Barcode scanning is planned in v1; if it does not fit, it is the first item after the release (Roadmap, Development plan and technical documentation).
+- Tests now check that kitchen updates and deletes are limited to the signed-in user, and that every starter ingredient has exactly one category.
+- The kitchen server actions have their own tests.
+- The URL import form tests wait for the form to be rebuilt before reading its fields, so they no longer fail at random on a busy machine.
+
 ## [0.0.14] - 2026-12-09
 
 ### Added in 0.0.14
@@ -353,6 +381,7 @@ Editing a recipe, favorites, images (Cloudinary), search and filters, servings s
   - `Technical_documentation.md` (placeholder)
   - `CHANGELOG.md`
 
+[0.0.15]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.14...v0.0.15
 [0.0.14]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.13...v0.0.14
 [0.0.13]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.12...v0.0.13
 [0.0.12]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.11...v0.0.12
