@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Barcode scanning is planned in v1; if it does not fit, it is the first item after the release (Roadmap, Development plan and technical documentation).
 - Tests now check that kitchen updates and deletes are limited to the signed-in user, and that every starter ingredient has exactly one category.
 - The kitchen server actions have their own tests.
+- The URL import form tests wait for the form to be rebuilt before reading its fields, so they no longer fail at random on a busy machine.
 
 ## [0.0.14] - 2026-12-09
 
