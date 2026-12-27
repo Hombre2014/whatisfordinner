@@ -40,12 +40,27 @@ const readEquipment = async (
 export const listUserEquipment = (userId: string): Promise<UserEquipment> =>
   readEquipment(getDb(), userId);
 
+/**
+ * Makes equipment writes of one user wait for each other until the transaction
+ * ends. `no key update` does not block rows that only reference the user, such
+ * as a new recipe.
+ */
+const lockUser = async (tx: Pick<Db, 'select'>, userId: string) => {
+  await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.id, userId))
+    .for('no key update');
+};
+
 /** Replaces the user's standard items; their own items are not touched. */
 export const setStandardEquipment = async (
   userId: string,
   keys: readonly EquipmentKey[]
 ): Promise<void> => {
   await getDb().transaction(async tx => {
+    // Without it, two saves at once could leave the items of both.
+    await lockUser(tx, userId);
     await tx
       .delete(userEquipment)
       .where(
@@ -55,7 +70,6 @@ export const setStandardEquipment = async (
       await tx
         .insert(userEquipment)
         .values(keys.map(key => ({ userId, key })))
-        // Two saves at the same moment can both try to add an item.
         .onConflictDoNothing();
     }
   });
@@ -70,14 +84,8 @@ export const addCustomEquipment = (
   name: string
 ): Promise<'added' | 'exists' | 'full'> =>
   getDb().transaction(async tx => {
-    // Additions of one user wait here for each other, so that two cannot both
-    // pass the checks below. `no key update` does not block rows that only
-    // reference the user, such as a new recipe.
-    await tx
-      .select({ id: users.id })
-      .from(users)
-      .where(eq(users.id, userId))
-      .for('no key update');
+    // So that two additions cannot both pass the checks below.
+    await lockUser(tx, userId);
     const { custom } = await readEquipment(tx, userId);
     const wanted = name.toLocaleLowerCase();
     if (custom.some(item => item.name.toLocaleLowerCase() === wanted)) {

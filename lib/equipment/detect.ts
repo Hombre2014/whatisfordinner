@@ -21,7 +21,13 @@ const WORDS: readonly (readonly [EquipmentKey | null, Words])[] = [
     'air-fryer',
     {
       en: ['air fryer', 'airfryer', 'air fry', 'air frying'],
-      bg: ['еър фрайър', 'еърфрайър', 'въздушен фритюрник'],
+      bg: [
+        'еър фрайър',
+        'еърфрайър',
+        'въздушен фритюрник',
+        'въздушния фритюрник',
+        'въздушният фритюрник',
+      ],
     },
   ],
   [

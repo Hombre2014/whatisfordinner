@@ -17,6 +17,9 @@ describe('detectEquipment', () => {
     ['Пасирайте с пасатор.', ['blender']],
     ['Гответе във въздушен фритюрник.', ['air-fryer']],
     ['Сложете на скарата.', ['grill']],
+    ['Гответе във въздушния фритюрник.', ['air-fryer']],
+    ['Въздушният фритюрник загрява бързо.', ['air-fryer']],
+    ['Пържете във фритюрника.', ['deep-fryer']],
   ])('reads "%s"', (step, expected) => {
     expect(detectEquipment([step])).toEqual(expected);
   });

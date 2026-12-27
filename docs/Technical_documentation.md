@@ -427,7 +427,7 @@ One photo per recipe, optional. A gallery of several photos is on the roadmap.
 1. **The user's list.** The Equipment tab (`/kitchen?place=equipment`) has the standard items as checkboxes, saved together, and the user's own items (up to 50 names of 50 characters; a name is not added twice in another letter case). The server actions check the signed-in user, and every query is scoped by `user_id`.
 2. **A recipe's equipment** is chosen in the recipe form (standard items only), shown on the recipe page, stored as `tool` in the JSON-LD and copied to `recipes.equipment`. The library filter shows the recipes that use the chosen item.
 3. **Import.** `tool` (text or `HowToTool`) and the steps are read by `detectEquipment` (`lib/equipment/detect.ts`), which looks for appliance words in English and Bulgarian. It is a guess that the user can change in the form. A Dutch oven is not an oven.
-4. **Older recipes.** `pnpm db:backfill-equipment` (after `pnpm db:migrate`; `-- --dry` only counts) fills recipes with no equipment from their steps. Run it once: a recipe whose equipment the user cleared would be filled again on a second run. A recipe saved while the script runs is left as that save wrote it.
+4. **Older recipes.** `pnpm db:backfill-equipment` (after `pnpm db:migrate`; `-- --dry` only counts) fills recipes with no equipment from their steps. Run it once: a recipe whose equipment the user cleared would be filled again on a second run. A recipe saved while the script runs is left as that save wrote it, also when the save changed nothing.
 
 The user's own list is not used for filtering yet: hiding or flagging recipes that need missing equipment belongs to the dinner search (M7).
 

@@ -85,6 +85,20 @@ describe('setStandardEquipment', () => {
     ]);
   });
 
+  it('locks the user before replacing, so two saves cannot mix', async () => {
+    await setStandardEquipment('user-1', ['oven']);
+
+    expect(holder.calls.map(call => call.method)).toEqual([
+      'select.from',
+      'select.where',
+      'select.for',
+      'delete.where',
+      'insert.values',
+      'insert.onConflictDoNothing',
+    ]);
+    expect(calls('select.for')[0].args).toEqual(['no key update']);
+  });
+
   it('only clears when nothing is ticked', async () => {
     await setStandardEquipment('user-1', []);
 

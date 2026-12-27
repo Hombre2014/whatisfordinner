@@ -33,6 +33,7 @@ const { backfillEquipment } = await import('./backfill-equipment');
 
 const recipe = (step: string) => ({
   id: step,
+  savedAt: '2026-12-27 10:00:00.123456+00',
   data: { recipeInstructions: [step] },
 });
 
@@ -66,9 +67,12 @@ describe('backfillEquipment', () => {
     );
     expect(sql).toContain('cardinality("recipes"."equipment") = 0');
     expect(sql).toContain('"recipes"."data" =');
+    // A save that leaves the data as it was still moves `updated_at`.
+    expect(sql).toContain('"recipes"."updated_at"::text =');
     expect(params).toEqual([
       'Bake for 10 minutes.',
       JSON.stringify({ recipeInstructions: ['Bake for 10 minutes.'] }),
+      '2026-12-27 10:00:00.123456+00',
     ]);
   });
 

@@ -175,10 +175,10 @@ const readDiets = (value: unknown): Diet[] => {
  * `HowToTool`) and what its steps mention.
  */
 const readEquipment = (tool: unknown, steps: string[]): EquipmentKey[] => {
-  const tools = toArray(tool).map(item =>
-    isObject(item) ? asText(item.name) : asText(item)
+  // Empty or unnamed entries become '', in which nothing is found.
+  const named = toArray(tool).map(item =>
+    line(isObject(item) ? item.name : item, MAX_STEP_LENGTH)
   );
-  const named = tools.filter((name): name is string => name !== null);
   return detectEquipment([...named, ...steps]);
 };
 

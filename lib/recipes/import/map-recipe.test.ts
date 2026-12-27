@@ -706,6 +706,8 @@ describe('equipment of an imported recipe', () => {
         recipeInstructions: ['Bake for 30 minutes.'],
         tool: [
           { '@type': 'HowToTool', name: 'Stand mixer' },
+          { '@type': 'HowToTool', name: 'food&nbsp;processor' },
+          'slow&#32;cooker',
           'blender',
           // Pages also carry empty entries and tools with no name.
           null,
@@ -722,7 +724,15 @@ describe('equipment of an imported recipe', () => {
 
     expect(result).toMatchObject({
       ok: true,
-      input: { equipment: ['oven', 'mixer', 'blender'] },
+      input: {
+        equipment: [
+          'oven',
+          'mixer',
+          'food-processor',
+          'blender',
+          'slow-cooker',
+        ],
+      },
     });
   });
 });

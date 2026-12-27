@@ -23,6 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Two additions of your own equipment at the same moment can no longer pass the limit of 50 or add one name twice.
 - A page with an empty or unnamed entry in its `tool` field can be imported again instead of failing.
 - Tests now check that changing or removing a recipe's equipment updates both the column and the JSON-LD.
+- The equipment backfill also skips a recipe that was saved meanwhile without any change.
+- Two saves of the standard equipment at the same moment no longer leave a mix of both.
+- Bulgarian "въздушния фритюрник" is read as an air fryer, not a deep fryer.
+- Encoded text such as `food&nbsp;processor` in a page's `tool` field is decoded before equipment is detected.
+- Added the missing tests of the equipment checkboxes in the recipe form.
 
 ## [0.0.15] - 2026-12-26
 

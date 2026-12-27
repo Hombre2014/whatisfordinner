@@ -25,8 +25,10 @@ export const backfillEquipment = async ({
 }: { dryRun?: boolean } = {}): Promise<EquipmentBackfillReport> => {
   const db = getDb();
   const hasNone = sql`cardinality(${recipes.equipment}) = 0`;
+  const savedAt = sql<string>`${recipes.updatedAt}::text`;
   const rows = await db
-    .select({ id: recipes.id, data: recipes.data })
+    // As text: a `Date` would lose the microseconds and never match again.
+    .select({ id: recipes.id, data: recipes.data, savedAt })
     .from(recipes)
     .where(hasNone);
 
@@ -44,7 +46,14 @@ export const backfillEquipment = async ({
       // user did not edit the recipe.
       .set({ equipment, data: { ...row.data, tool: equipment } })
       // One statement, so no save can slip in between the check and the write.
-      .where(and(eq(recipes.id, row.id), hasNone, eq(recipes.data, row.data)))
+      .where(
+        and(
+          eq(recipes.id, row.id),
+          hasNone,
+          eq(recipes.data, row.data),
+          eq(savedAt, row.savedAt)
+        )
+      )
       .returning({ id: recipes.id });
     updated += written.length;
   }
