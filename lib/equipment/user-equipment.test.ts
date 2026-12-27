@@ -46,9 +46,9 @@ const {
 
 const calls = (method: string) =>
   holder.calls.filter(call => call.method === method);
-const parametersOf = (where: unknown) =>
-  new PgDialect().sqlToQuery(where as Parameters<PgDialect['sqlToQuery']>[0])
-    .params;
+const queryOf = (where: unknown) =>
+  new PgDialect().sqlToQuery(where as Parameters<PgDialect['sqlToQuery']>[0]);
+const parametersOf = (where: unknown) => queryOf(where).params;
 
 beforeEach(() => {
   holder.calls.length = 0;
@@ -75,7 +75,10 @@ describe('setStandardEquipment', () => {
   it('replaces the standard items of this user only', async () => {
     await setStandardEquipment('user-1', ['oven']);
 
-    expect(parametersOf(calls('delete.where')[0].args[0])).toEqual(['user-1']);
+    const { sql, params } = queryOf(calls('delete.where')[0].args[0]);
+    expect(params).toEqual(['user-1']);
+    // The user's own items have no key, so this keeps them.
+    expect(sql).toContain('"key" is not null');
     expect(calls('insert.values')[0].args[0]).toEqual([
       { userId: 'user-1', key: 'oven' },
     ]);
