@@ -704,7 +704,13 @@ describe('equipment of an imported recipe', () => {
         name: 'Cake',
         recipeIngredient: ['flour'],
         recipeInstructions: ['Bake for 30 minutes.'],
-        tool: [{ '@type': 'HowToTool', name: 'Stand mixer' }, 'blender'],
+        tool: [
+          { '@type': 'HowToTool', name: 'Stand mixer' },
+          'blender',
+          // Pages also carry empty entries and tools with no name.
+          null,
+          { '@type': 'HowToTool' },
+        ],
       },
       {
         pageUrl: null,

@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The equipment backfill no longer overwrites a recipe that is saved while it runs.
 - A test now checks that saving the standard equipment keeps the user's own items.
 - Two additions of your own equipment at the same moment can no longer pass the limit of 50 or add one name twice.
+- A page with an empty or unnamed entry in its `tool` field can be imported again instead of failing.
 
 ## [0.0.15] - 2026-12-26
 

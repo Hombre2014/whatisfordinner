@@ -178,7 +178,7 @@ const readEquipment = (tool: unknown, steps: string[]): EquipmentKey[] => {
   const tools = toArray(tool).map(item =>
     isObject(item) ? asText(item.name) : asText(item)
   );
-  const named = tools.filter((name): name is string => name !== undefined);
+  const named = tools.filter((name): name is string => name !== null);
   return detectEquipment([...named, ...steps]);
 };
 
