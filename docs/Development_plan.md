@@ -38,7 +38,7 @@ Status: **draft for review.** Technical details (architecture, data model, APIs)
 
 ### 2.2 My kitchen
 
-- [ ] **Equipment:** oven, stove, grill or barbecue, air fryer, microwave, mixer, food processor, blender, slow cooker, pressure cooker and more, plus custom items. (M5)
+- [x] **Equipment:** oven, stove, grill or barbecue, air fryer, microwave, mixer, food processor, blender, slow cooker, pressure cooker and more, plus custom items. (M5; v0.0.16)
 - [x] **Fridge** and **pantry** (and optionally freezer): items with an optional quantity, unit and expiry date. (M5; v0.0.15)
   - [x] Add items by typing. (v0.0.15)
   - [x] Add items by picking from a categorized ingredient list. (v0.0.15)
@@ -54,7 +54,8 @@ Status: **draft for review.** Technical details (architecture, data model, APIs)
   - [x] Pages that mark up the recipe inline (RDFa, microdata) are read when there is no JSON-LD. (v0.0.14)
 - [x] **Add manually:** a form covering all fields of the schema.org `Recipe` type, with sensible grouping so it is not overwhelming (basics, ingredients, steps, times, nutrition, media). (M3; the add and edit forms are done in v0.0.8 and v0.0.9; the photo in v0.0.11)
 - [x] Favorites, search, and filters (time, diet, cuisine, ingredients). (M3; favorites and the favorites filter in v0.0.9, search by name and ingredient and the time, diet and cuisine filters in v0.0.10)
-- [ ] Equipment filter in the library. (needs the recipe equipment table; with the kitchen in M5)
+- [x] Equipment filter in the library. (M5; v0.0.16)
+- [x] Each recipe lists the equipment it needs: chosen in the form, read from imported pages, and filled in once for older recipes. (M5; v0.0.16)
 - [x] A rich recipe page: large photo, ingredient list with servings scaling, numbered steps, times, nutrition, and source link. Video is a later feature. (M3; v0.0.11 added the photo and the scaling)
 - [ ] Nutrition for each recipe (imported, or calculated from ingredients). (M9)
 
@@ -170,7 +171,7 @@ Each milestone is small enough to review and merge on its own. After a merge, th
 ### M5: Kitchen
 
 - [x] Ingredient parsing (moved here from M4: own rules plus a unit dictionary and an ingredient dictionary; v0.0.13)
-- [ ] Equipment
+- [x] Equipment: the user's list, each recipe's equipment and the library filter (v0.0.16)
 - [x] Fridge, pantry and freezer (items, quantities, expiry; v0.0.15)
 - [x] Canonical ingredient dictionary in English and Bulgarian (v0.0.13: the seed list and the tables; the correction screen comes with the pantry)
 - [x] Correction screen for recipe lines the dictionary could not link, with an option to remember the spelling for everyone (v0.0.15)

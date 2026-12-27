@@ -18,6 +18,8 @@ import {
   type RecipeInput,
 } from '../recipe-input';
 import { htmlToLines, htmlToText } from './html-text';
+import type { EquipmentKey } from '../../equipment/catalog';
+import { detectEquipment } from '../../equipment/detect';
 
 /**
  * Turns the schema.org `Recipe` of an imported page into our recipe fields.
@@ -166,6 +168,18 @@ const readDiets = (value: unknown): Diet[] => {
       .filter((name): name is string => name !== undefined && name !== '')
   );
   return DIETS.filter(diet => names.has(diet));
+};
+
+/**
+ * The equipment a page needs: what its `tool` field names (text or
+ * `HowToTool`) and what its steps mention.
+ */
+const readEquipment = (tool: unknown, steps: string[]): EquipmentKey[] => {
+  // Empty or unnamed entries become '', in which nothing is found.
+  const named = toArray(tool).map(item =>
+    line(isObject(item) ? item.name : item, MAX_STEP_LENGTH)
+  );
+  return detectEquipment([...named, ...steps]);
 };
 
 const readKeywords = (value: unknown): string[] => {
@@ -370,6 +384,7 @@ export const mapRecipe = (node: Json, context: MapContext): MappedRecipe => {
     cuisine: firstLine(node.recipeCuisine, MAX_LABEL_LENGTH),
     keywords: readKeywords(node.keywords),
     diets: readDiets(node.suitableForDiet),
+    equipment: readEquipment(node.tool, steps),
     ingredients: toArray(node.recipeIngredient ?? node.ingredients)
       .map(item => line(item, MAX_INGREDIENT_LENGTH))
       .filter(text => text !== ''),

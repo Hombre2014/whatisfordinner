@@ -24,6 +24,7 @@ export const recipeToFormValues = (
     cuisine: details.cuisine ?? '',
     keywords: details.keywords.join(', '),
     diets: details.diets,
+    equipment: details.equipment,
     ingredients,
     steps: details.steps,
     prepMinutes: asText(recipe.prepMinutes),

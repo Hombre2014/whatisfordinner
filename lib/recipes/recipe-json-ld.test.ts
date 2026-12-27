@@ -179,6 +179,7 @@ describe('readRecipeDetails', () => {
     cuisine: null,
     keywords: [],
     diets: [],
+    equipment: [],
     nutrition: {
       calories: null,
       protein: null,
@@ -207,6 +208,7 @@ describe('readRecipeDetails', () => {
       cuisine: 'Bulgarian',
       keywords: ['soup', 'easy'],
       diets: ['VeganDiet', 'GlutenFreeDiet'],
+      equipment: [],
       nutrition: { calories: 250, protein: 12.5, sodium: 300, fat: null },
       sourceUrl: 'https://example.com/soup',
     });
@@ -228,6 +230,7 @@ describe('readRecipeDetails', () => {
     ).toMatchObject({
       keywords: ['quick'],
       diets: ['VeganDiet'],
+      equipment: [],
       nutrition: { calories: 120, protein: 7.5 },
     });
   });
@@ -316,5 +319,22 @@ describe('readRecipeDetails', () => {
       steps: [],
       servings: null,
     });
+  });
+});
+
+describe('equipment in the JSON-LD', () => {
+  it('is written as `tool` and read back, unknown tools left out', async () => {
+    const { buildRecipeJsonLd, readRecipeDetails } =
+      await import('./recipe-json-ld');
+    const { makeRecipeInput } = await import('@/__tests__/recipe-fixtures');
+
+    const json = buildRecipeJsonLd(
+      makeRecipeInput({ equipment: ['oven', 'mixer'] })
+    );
+
+    expect(json).toMatchObject({ tool: ['oven', 'mixer'] });
+    expect(
+      readRecipeDetails({ ...json, tool: ['mixer', 'anvil', 'oven'] }).equipment
+    ).toEqual(['oven', 'mixer']);
   });
 });

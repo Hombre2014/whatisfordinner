@@ -16,6 +16,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { Recipe, WithContext } from 'schema-dts';
 import type { Diet } from '../recipes/recipe-input';
+import type { EquipmentKey } from '../equipment/catalog';
 import {
   STORAGE_LOCATIONS,
   type StorageLocation,
@@ -117,6 +118,8 @@ export const recipes = pgTable(
     cuisine: text(),
     /** The diets the recipe is suitable for; a copy of `data.suitableForDiet`. */
     diets: text().array().$type<Diet[]>().notNull().default([]),
+    /** The equipment the recipe needs; a copy of `data.tool`. */
+    equipment: text().array().$type<EquipmentKey[]>().notNull().default([]),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -249,5 +252,35 @@ export const storageItems = pgTable(
 );
 
 export type StorageItemRow = typeof storageItems.$inferSelect;
+
+/**
+ * The equipment a user has: a standard item (`key`) or one the user named
+ * (`custom_name`), never both. Every query scopes by `user_id`.
+ */
+export const userEquipment = pgTable(
+  'user_equipment',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    key: text().$type<EquipmentKey>(),
+    customName: text('custom_name'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  table => [
+    unique('user_equipment_user_key_unique').on(table.userId, table.key),
+    unique('user_equipment_user_name_unique').on(
+      table.userId,
+      table.customName
+    ),
+  ]
+);
 
 export type RecipeRow = typeof recipes.$inferSelect;

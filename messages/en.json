@@ -110,7 +110,9 @@
       "clearFilters": "Clear search and filters",
       "noMatchTitle": "No recipes match",
       "noMatchText": "Try fewer words or clear the filters.",
-      "importRecipe": "Add from a link"
+      "importRecipe": "Add from a link",
+      "equipmentLabel": "Equipment",
+      "equipmentAny": "Any equipment"
     },
     "form": {
       "metaTitle": "Add a recipe",
@@ -185,7 +187,9 @@
       "photoDeleteDescription": "The photo is removed from the recipe when you save. Until then you can undo this.",
       "photoDeleteCancel": "Keep photo",
       "photoRemovalNote": "The photo will be removed when you save.",
-      "photoRemovalUndo": "Undo"
+      "photoRemovalUndo": "Undo",
+      "equipmentSection": "Equipment",
+      "equipmentLegend": "Equipment this recipe needs"
     },
     "import": {
       "metaTitle": "Add from a link",
@@ -280,7 +284,8 @@
       "moreServings": "More servings",
       "servingsCount": "{count, plural, one {# serving} other {# servings}}",
       "resetServings": "Back to {count}",
-      "scaleHint": "Amounts are scaled where a line starts with one. Other lines stay as written."
+      "scaleHint": "Amounts are scaled where a line starts with one. Other lines stay as written.",
+      "equipmentHeading": "Equipment"
     }
   },
   "Kitchen": {
@@ -288,7 +293,8 @@
     "places": {
       "fridge": "Fridge",
       "pantry": "Pantry",
-      "freezer": "Freezer"
+      "freezer": "Freezer",
+      "equipment": "Equipment"
     },
     "emptyTitle": "Nothing here yet",
     "emptyText": "Add what you have and it will show up here.",
@@ -357,6 +363,43 @@
       "herbs-spices": "Herbs and spices",
       "drinks": "Drinks",
       "other": "Other"
+    },
+    "equipment": {
+      "label": "My equipment",
+      "standard": "What do you have?",
+      "save": "Save",
+      "saved": "Saved.",
+      "own": "Other equipment",
+      "name": "Name",
+      "add": "Add",
+      "remove": "Remove",
+      "errors": {
+        "invalid": "Enter a name of up to 50 characters.",
+        "exists": "You already have this item.",
+        "full": "You have reached the most items you can add.",
+        "saveFailed": "Your equipment could not be saved. Try again.",
+        "notFound": "This item is no longer in your kitchen.",
+        "deleteFailed": "The item could not be removed. Try again."
+      },
+      "removeItem": "Remove {name}"
     }
+  },
+  "Equipment": {
+    "oven": "Oven",
+    "stove": "Stove",
+    "grill": "Grill or barbecue",
+    "air-fryer": "Air fryer",
+    "microwave": "Microwave",
+    "mixer": "Mixer",
+    "food-processor": "Food processor",
+    "blender": "Blender",
+    "slow-cooker": "Slow cooker",
+    "pressure-cooker": "Pressure cooker",
+    "toaster": "Toaster",
+    "rice-cooker": "Rice cooker",
+    "bread-maker": "Bread maker",
+    "waffle-iron": "Waffle iron",
+    "deep-fryer": "Deep fryer",
+    "steamer": "Steamer"
   }
 }

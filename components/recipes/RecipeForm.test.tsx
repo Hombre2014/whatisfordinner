@@ -301,10 +301,12 @@ describe('RecipeForm', () => {
       );
     });
 
-    it('offers every diet and every nutrition fact', () => {
+    it('offers every diet, appliance and nutrition fact', () => {
       renderWithIntl(<RecipeForm action={vi.fn()} />);
 
-      expect(screen.getAllByRole('checkbox')).toHaveLength(11);
+      // 11 diets and 16 appliances.
+      expect(screen.getAllByRole('checkbox')).toHaveLength(27);
+      expect(screen.getByRole('checkbox', { name: 'Oven' })).not.toBeChecked();
       expect(screen.getByRole('checkbox', { name: 'Vegan' })).not.toBeChecked();
       for (const label of [
         'Calories (kcal)',

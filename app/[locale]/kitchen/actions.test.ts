@@ -9,6 +9,14 @@ const mocks = vi.hoisted(() => ({
   removeStorageItem: vi.fn(),
   saveCorrection: vi.fn(),
   revalidatePath: vi.fn(),
+  saveEquipment: vi.fn(),
+  addEquipment: vi.fn(),
+  removeEquipment: vi.fn(),
+}));
+vi.mock('@/lib/equipment/equipment-save', () => ({
+  saveEquipment: mocks.saveEquipment,
+  addEquipment: mocks.addEquipment,
+  removeEquipment: mocks.removeEquipment,
 }));
 
 vi.mock('@/lib/users/require-user', () => ({
@@ -23,8 +31,14 @@ vi.mock('@/lib/kitchen/correction-save', () => ({
 }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
 
-const { correctLineAction, deleteStorageItemAction, saveStorageItemAction } =
-  await import('./actions');
+const {
+  addEquipmentAction,
+  correctLineAction,
+  deleteStorageItemAction,
+  removeEquipmentAction,
+  saveEquipmentAction,
+  saveStorageItemAction,
+} = await import('./actions');
 
 const form = () => {
   const data = new FormData();
@@ -118,6 +132,52 @@ describe('correctLineAction', () => {
     mocks.saveCorrection.mockResolvedValue({ attempt: 1, status: 'failed' });
 
     await correctLineAction(IDLE_CORRECTION_STATE, form());
+
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe('equipment actions', () => {
+  it.each([
+    ['save', () => saveEquipmentAction(null, form())],
+    ['add', () => addEquipmentAction(null, form())],
+    ['remove', () => removeEquipmentAction(null, form())],
+  ])('%s does nothing without a signed-in user', async (_name, run) => {
+    mocks.requireCurrentUser.mockRejectedValue(new Error('signed out'));
+
+    await expect(run()).rejects.toThrow('signed out');
+    expect(mocks.saveEquipment).not.toHaveBeenCalled();
+    expect(mocks.addEquipment).not.toHaveBeenCalled();
+    expect(mocks.removeEquipment).not.toHaveBeenCalled();
+  });
+
+  it('refreshes after a change', async () => {
+    mocks.saveEquipment.mockResolvedValue({ ok: true });
+    mocks.addEquipment.mockResolvedValue({ attempt: 1, error: null, name: '' });
+    mocks.removeEquipment.mockResolvedValue({ ok: true });
+
+    await saveEquipmentAction(null, form());
+    await addEquipmentAction(null, form());
+    await removeEquipmentAction(null, form());
+
+    expect(mocks.revalidatePath).toHaveBeenCalledTimes(3);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith('/bg/kitchen');
+    expect(mocks.saveEquipment).toHaveBeenCalledWith(
+      'user-1',
+      expect.any(FormData)
+    );
+  });
+
+  it('does not refresh when nothing was saved or added', async () => {
+    mocks.saveEquipment.mockResolvedValue({ ok: false, error: 'saveFailed' });
+    mocks.addEquipment.mockResolvedValue({
+      attempt: 1,
+      error: 'exists',
+      name: 'Wok',
+    });
+
+    await saveEquipmentAction(null, form());
+    await addEquipmentAction(null, form());
 
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });

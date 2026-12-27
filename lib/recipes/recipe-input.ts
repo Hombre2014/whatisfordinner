@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { EQUIPMENT_KEYS } from '../equipment/catalog';
 import { routing } from '@/i18n/routing';
 
 /** Upper bounds, so one request cannot store an unbounded amount of text. */
@@ -75,6 +76,7 @@ export const recipeInputSchema = z.object({
     .array(z.string().trim().min(1).max(MAX_KEYWORD_LENGTH))
     .max(MAX_KEYWORDS),
   diets: z.array(z.enum(DIETS)).max(DIETS.length),
+  equipment: z.array(z.enum(EQUIPMENT_KEYS)).max(EQUIPMENT_KEYS.length),
   ingredients: z
     .array(z.string().trim().min(1).max(MAX_INGREDIENT_LENGTH))
     .min(1)
@@ -123,6 +125,7 @@ export interface RecipeFormValues extends Record<NutritionField, string> {
   /** One text field, keywords separated by commas. */
   keywords: string;
   diets: string[];
+  equipment: string[];
   ingredients: string[];
   steps: string[];
   prepMinutes: string;
@@ -140,6 +143,7 @@ export const EMPTY_RECIPE_FORM_VALUES: RecipeFormValues = {
   cuisine: '',
   keywords: '',
   diets: [],
+  equipment: [],
   ingredients: [],
   steps: [],
   prepMinutes: '',
@@ -177,6 +181,7 @@ export const readRecipeForm = (data: FormData): RecipeFormValues => ({
   cuisine: text(data, 'cuisine'),
   keywords: text(data, 'keywords'),
   diets: rows(data, 'diets'),
+  equipment: rows(data, 'equipment'),
   ingredients: rows(data, 'ingredients'),
   steps: rows(data, 'steps'),
   prepMinutes: text(data, 'prepMinutes'),
@@ -229,6 +234,7 @@ export const validateRecipeForm = (
     ...values,
     keywords: splitKeywords(values.keywords),
     diets: [...new Set(values.diets)],
+    equipment: [...new Set(values.equipment)],
     prepMinutes: toNumber(values.prepMinutes),
     cookMinutes: toNumber(values.cookMinutes),
     servings: toNumber(values.servings),
