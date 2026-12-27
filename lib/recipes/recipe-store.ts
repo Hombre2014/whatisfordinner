@@ -231,21 +231,22 @@ export const updateRecipe = async (
 
     // The lines are written again below. A line whose text did not change keeps
     // its link, which the user may have set on the correction screen without
-    // teaching the name to the dictionary.
+    // teaching the name to the dictionary. Lines with the same text can have
+    // different links, so they are matched one to one, in their order.
     const previousLines = await tx
       .select({
         originalText: recipeIngredients.originalText,
         ingredientId: recipeIngredients.ingredientId,
       })
       .from(recipeIngredients)
-      .where(eq(recipeIngredients.recipeId, recipeId));
-    const links = new Map(
-      previousLines.flatMap(line =>
-        line.ingredientId
-          ? [[line.originalText, line.ingredientId] as const]
-          : []
-      )
-    );
+      .where(eq(recipeIngredients.recipeId, recipeId))
+      .orderBy(recipeIngredients.position);
+    const links = new Map<string, (string | null)[]>();
+    for (const line of previousLines) {
+      const sameText = links.get(line.originalText) ?? [];
+      sameText.push(line.ingredientId);
+      links.set(line.originalText, sameText);
+    }
 
     await tx
       .delete(recipeIngredients)
@@ -262,7 +263,9 @@ export const updateRecipe = async (
           position,
           originalText,
           ...columns,
-          ingredientId: links.get(originalText) ?? columns.ingredientId,
+          // Each earlier line is used once; an unlinked one takes the match.
+          ingredientId:
+            links.get(originalText)?.shift() ?? columns.ingredientId,
         };
       })
     );

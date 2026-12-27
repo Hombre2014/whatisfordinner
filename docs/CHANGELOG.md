@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The ingredient picker's error message is now linked to the picker, so screen readers announce it.
 - The whole correction form is validated with one schema, so a malformed recipe id is reported as invalid instead of as a missing line.
 - Editing a recipe keeps the ingredient link of every line whose text did not change, including links made on the correction screen without remembering the spelling.
+- Recipe lines with the same text each keep their own ingredient link when the recipe is edited.
 - A kitchen field that is not text is refused instead of being read as empty, which could clear a stored amount or date.
 - Removing a kitchen item always refreshes the list and says why when it did not work.
 
