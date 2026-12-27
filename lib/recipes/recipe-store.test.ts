@@ -680,17 +680,23 @@ describe('recipe-store', () => {
         expect(row.data).not.toHaveProperty('suitableForDiet');
       });
 
-      it('writes the equipment to its column and to the JSON-LD', async () => {
-        const { set } = arrange([{ data: stored }]);
-        await updateRecipe('user-1', id, { ...edited, equipment: ['oven'] });
+      it.each([
+        { equipment: ['mixer' as const], tool: ['mixer'] },
+        { equipment: [], tool: undefined },
+      ])(
+        'replaces a stored oven with $equipment in both places',
+        async ({ equipment, tool }) => {
+          const { set } = arrange([{ data: { ...stored, tool: ['oven'] } }]);
+          await updateRecipe('user-1', id, { ...edited, equipment });
 
-        expect(set).toHaveBeenCalledWith(
-          expect.objectContaining({
-            equipment: ['oven'],
-            data: expect.objectContaining({ tool: ['oven'] }),
-          })
-        );
-      });
+          const [row] = set.mock.calls[0] as unknown as [
+            { equipment: string[]; data: unknown },
+          ];
+          expect(row.equipment).toEqual(equipment);
+          // What the database stores: `undefined` is left out of the JSON.
+          expect(JSON.parse(JSON.stringify(row.data)).tool).toEqual(tool);
+        }
+      );
 
       it('replaces both properties when the edit gives new values', async () => {
         const row = await saved({
