@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A failed save on the Equipment tab keeps the ticked items, so they can be saved again.
 - The `user_equipment` table has an `updated_at` column (migration 0011), like the other tables.
+- The equipment backfill no longer overwrites a recipe that is saved while it runs.
 
 ## [0.0.15] - 2026-12-26
 

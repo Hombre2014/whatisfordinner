@@ -1,7 +1,15 @@
 // @vitest-environment node
+import type { SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const holder = vi.hoisted(() => ({ rows: [] as unknown[], set: vi.fn() }));
+const holder = vi.hoisted(() => ({
+  rows: [] as unknown[],
+  set: vi.fn(),
+  where: vi.fn(),
+  /** What the update returns: no row when the recipe changed meanwhile. */
+  written: [] as unknown[],
+}));
 vi.mock('@/lib/db', () => ({
   getDb: () => ({
     select: () => ({
@@ -10,7 +18,12 @@ vi.mock('@/lib/db', () => ({
     update: () => ({
       set: (values: unknown) => {
         holder.set(values);
-        return { where: () => Promise.resolve() };
+        return {
+          where: (condition: unknown) => {
+            holder.where(condition);
+            return { returning: () => Promise.resolve(holder.written) };
+          },
+        };
       },
     }),
   }),
@@ -25,6 +38,8 @@ const recipe = (step: string) => ({
 
 beforeEach(() => {
   holder.set.mockReset();
+  holder.where.mockReset();
+  holder.written = [{ id: 'written' }];
   holder.rows = [recipe('Bake for 10 minutes.'), recipe('Serve cold.')];
 });
 
@@ -40,6 +55,29 @@ describe('backfillEquipment', () => {
         recipeInstructions: ['Bake for 10 minutes.'],
         tool: ['oven'],
       },
+    });
+  });
+
+  it('writes only a recipe that is still as it was read', async () => {
+    await backfillEquipment();
+
+    const { sql, params } = new PgDialect().sqlToQuery(
+      holder.where.mock.calls[0][0] as SQL
+    );
+    expect(sql).toContain('cardinality("recipes"."equipment") = 0');
+    expect(sql).toContain('"recipes"."data" =');
+    expect(params).toEqual([
+      'Bake for 10 minutes.',
+      JSON.stringify({ recipeInstructions: ['Bake for 10 minutes.'] }),
+    ]);
+  });
+
+  it('does not count a recipe saved in the meantime', async () => {
+    holder.written = [];
+
+    await expect(backfillEquipment()).resolves.toEqual({
+      checked: 2,
+      updated: 0,
     });
   });
 
