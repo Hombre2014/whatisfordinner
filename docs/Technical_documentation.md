@@ -129,20 +129,21 @@ Before finishing a change: `pnpm typecheck && pnpm lint && pnpm test:run`.
 
 Real env files are git-ignored (`.env*` except `.env.example`, plus an explicit `.env.local` line). `.env.example` is committed with placeholder values only; copy it to `.env.local` and fill in the real values. So far it lists the two Clerk keys, the two database URLs and the Clerk webhook secret. Server-only variables never use the `NEXT_PUBLIC_` prefix.
 
-| Variable                                                               | Used for                                                   | Scope  |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------- | ------ |
-| `DATABASE_URL`                                                         | Neon pooled connection                                     | server |
-| `DATABASE_URL_UNPOOLED`                                                | Migrations (direct, non-pooled connection)                 | server |
-| `CLERK_SECRET_KEY`                                                     | Clerk server SDK                                           | server |
-| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`                                    | Clerk client SDK                                           | public |
-| `CLERK_WEBHOOK_SIGNING_SECRET`                                         | Verify Clerk webhooks                                      | server |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Image uploads and deletes                                  | server |
-| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`                                    | Image addresses (same value as the cloud name; not secret) | public |
-| `SPOONACULAR_API_KEY`                                                  | Recipe search                                              | server |
-| `THEMEALDB_API_KEY`                                                    | Recipe search (free test key is `1`)                       | server |
-| `EDAMAM_APP_ID`, `EDAMAM_APP_KEY`                                      | Nutrition                                                  | server |
-| `USDA_API_KEY`                                                         | Nutrition (alternative)                                    | server |
-| `AZURE_TRANSLATOR_KEY`, `AZURE_TRANSLATOR_REGION`                      | Translation                                                | server |
+| Variable                                                               | Used for                                                            | Scope  |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------- | ------ |
+| `DATABASE_URL`                                                         | Neon pooled connection                                              | server |
+| `DATABASE_URL_UNPOOLED`                                                | Migrations (direct, non-pooled connection)                          | server |
+| `CLERK_SECRET_KEY`                                                     | Clerk server SDK                                                    | server |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`                                    | Clerk client SDK                                                    | public |
+| `CLERK_WEBHOOK_SIGNING_SECRET`                                         | Verify Clerk webhooks                                               | server |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Image uploads and deletes                                           | server |
+| `OPENFOODFACTS_CONTACT_EMAIL`                                          | Contact sent to Open Food Facts with each barcode lookup (optional) | server |
+| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`                                    | Image addresses (same value as the cloud name; not secret)          | public |
+| `SPOONACULAR_API_KEY`                                                  | Recipe search                                                       | server |
+| `THEMEALDB_API_KEY`                                                    | Recipe search (free test key is `1`)                                | server |
+| `EDAMAM_APP_ID`, `EDAMAM_APP_KEY`                                      | Nutrition                                                           | server |
+| `USDA_API_KEY`                                                         | Nutrition (alternative)                                             | server |
+| `AZURE_TRANSLATOR_KEY`, `AZURE_TRANSLATOR_REGION`                      | Translation                                                         | server |
 
 Exact names are confirmed when each integration is built.
 
@@ -418,7 +419,7 @@ One photo per recipe, optional. A gallery of several photos is on the roadmap.
 5. **Dictionary.** Migration 0009 adds `ingredients.category` and `is_staple`. `pnpm db:seed-ingredients` sets both for new rows and updates them for existing rows. It never changes a name, so user corrections are kept. Run it after `pnpm db:migrate`.
 6. **Correction screen** (`/kitchen/corrections`, `corrections.ts`): lists the user’s recipe lines with no `ingredient_id`, newest recipe first, 50 at a time. The form carries the line's text, so a line that a recipe edit replaced or moved in the meantime is refused. The link and the spelling are saved in one transaction with the recipe row locked. Choosing an ingredient links the line (`recipe_ingredients.ingredient_id`; the recipe’s JSON-LD does not change). With "remember this spelling" ticked (the default), the line’s name is added as a `user` spelling in the recipe’s language, so the same name links on later saves, for every user, because the dictionary is shared. A spelling that another ingredient already has is not changed. The kitchen page links to the screen while lines wait. A later recipe edit keeps the link of every line whose text did not change; lines with the same text are matched one to one, in order (so removing one of two identical lines can move a link to the other).
 
-**Known limits (0.0.15).** No barcode yet: it is planned in v1 under M5, and if it does not fit, it is the first item after the release. Equipment followed in 0.0.16 (section 8.13). No expiry notifications. Staples are stored but not used until the dinner search (M7). A spelling one user teaches affects every user, so a wrong one can mislabel an ingredient for others; there is no review step yet.
+**Known limits (0.0.15).** Barcode scanning followed in 0.0.17 (section 8.14). Equipment followed in 0.0.16 (section 8.13). No expiry notifications. Staples are stored but not used until the dinner search (M7). A spelling one user teaches affects every user, so a wrong one can mislabel an ingredient for others; there is no review step yet.
 
 **Code:** `lib/kitchen/` (`storage-input`, `storage-store`, `storage-save`, `storage-view`, `storage-form-state`, `storage-form-values`, `storage-locations`, `expiry`, `ingredient-picker`, `corrections`, `correction-save`, `correction-form-state`, `kitchen-query`), `lib/ingredients/seed-meta.ts`, `components/kitchen/`, `app/[locale]/kitchen/`.
 
@@ -431,6 +432,17 @@ One photo per recipe, optional. A gallery of several photos is on the roadmap.
 
 The user's own list is not used for filtering yet: hiding or flagging recipes that need missing equipment belongs to the dinner search (M7).
 
+### 8.14 Barcode scanning (Implemented in 0.0.17)
+
+1. **Reading the code.** "Scan barcode" on the fridge, pantry or freezer tab opens the camera or takes a typed number (EAN-8, UPC-A or EAN-13, with a valid check digit). The camera is read in the browser by `barcode-detector` (ZXing as WebAssembly), loaded only when the camera opens. The picture never leaves the device. The `.wasm` file is served by the app: `scripts/copy-zxing-wasm.mjs` copies it to `public/` before `dev` and `build`, and the proxy matcher skips it.
+2. **Lookup.** A server action, for the signed-in user only, checks in this order: what this user saved for the barcode (`user_barcode_items`), a product fetched before (`barcode_products`, shared, public data), then Open Food Facts (`GET /api/v3.6/product/{barcode}`, 8 second timeout, at most 15 product reads a minute per IP address). The `User-Agent` carries `OPENFOODFACTS_CONTACT_EMAIL`.
+3. **The form.** The usual item form opens with the name (in the user's language when the product has it), the amount in g or ml, and the dictionary ingredient matched from the name or the categories. A product that is not found gives an empty form. The data is credited to Open Food Facts (Open Database License).
+4. **Remembering.** Adding a scanned item keeps its name, amount, unit and picked ingredient for that user and barcode, so the next scan fills them in. Editing the item later does not change this.
+
+Migration `drizzle/0012_add-barcodes.sql` adds both tables.
+
+**Known limits.** UPC-E (the short American code) is not read. A cached product is not fetched again. A phone allows the camera only over HTTPS (`localhost` also works).
+
 ## 9. External services
 
 | Service                   | Purpose                         | Notes                                                                                             |
@@ -442,7 +454,7 @@ The user's own list is not used for filtering yet: hiding or flagging recipes th
 | Spoonacular               | Recipes by ingredients, parsing | Small free quota (about 50 points per day, _unverified_); terms limit how long data may be cached |
 | Edamam Nutrition Analysis | Nutrition                       | Free developer tier; attribution required                                                         |
 | USDA FoodData Central     | Nutrition (alternative)         | Free with an API key                                                                              |
-| Open Food Facts           | Barcode lookup (optional)       | Free, open data                                                                                   |
+| Open Food Facts           | Barcode lookup                  | Free, open data (ODbL); no key; 15 product reads a minute per IP address                          |
 | Azure Translator          | Machine translation             | Free monthly characters _(unverified)_                                                            |
 | Vercel                    | Hosting                         | Hobby plan is for non-commercial use only                                                         |
 
@@ -525,17 +537,17 @@ Summary of the rules in [security.instructions.md](../.github/instructions/secur
 
 ## 15. Open decisions
 
-| Decision                         | Options                                             | Needed by                       |
-| -------------------------------- | --------------------------------------------------- | ------------------------------- |
-| Visual identity (palette, fonts) | Decided: Fresh Basil, Rubik + Nunito Sans           | Done (M1)                       |
-| Ingredient parsing               | Decided: own rules and two dictionaries (0.0.13)    | Done (0.0.13)                   |
-| Nutrition source                 | Edamam or USDA FoodData Central                     | M9                              |
-| Translation provider             | Azure first; compare Bulgarian quality with DeepL   | M9                              |
-| End-to-end tests                 | Playwright (likely)                                 | When the first full flow exists |
-| CI                               | GitHub Actions on pull requests                     | M2                              |
-| How friends find each other      | Email only, or also a username                      | M8                              |
-| Barcode scanning in v1           | Decided: in v1 if it fits; else first after release | M5                              |
-| Public help center               | Public and signed-in, or signed-in only             | M10                             |
+| Decision                         | Options                                           | Needed by                       |
+| -------------------------------- | ------------------------------------------------- | ------------------------------- |
+| Visual identity (palette, fonts) | Decided: Fresh Basil, Rubik + Nunito Sans         | Done (M1)                       |
+| Ingredient parsing               | Decided: own rules and two dictionaries (0.0.13)  | Done (0.0.13)                   |
+| Nutrition source                 | Edamam or USDA FoodData Central                   | M9                              |
+| Translation provider             | Azure first; compare Bulgarian quality with DeepL | M9                              |
+| End-to-end tests                 | Playwright (likely)                               | When the first full flow exists |
+| CI                               | GitHub Actions on pull requests                   | M2                              |
+| How friends find each other      | Email only, or also a username                    | M8                              |
+| Barcode scanning in v1           | Implemented in 0.0.17                             | M5                              |
+| Public help center               | Public and signed-in, or signed-in only           | M10                             |
 
 ## 16. Related documents
 

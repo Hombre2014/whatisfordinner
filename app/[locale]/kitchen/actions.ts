@@ -1,6 +1,9 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { lookupBarcode } from '@/lib/barcode/lookup';
+import type { BarcodeLookupResult } from '@/lib/barcode/lookup-result';
+import { ingredientLocaleOf } from '@/lib/kitchen/kitchen-query';
 import {
   addEquipment,
   removeEquipment,
@@ -34,6 +37,15 @@ export async function saveStorageItemAction(
   const state = await saveStorageItem(user.id, formData, previous, locale);
   if (state.saved) revalidatePath(`/${locale}/kitchen`);
   return state;
+}
+
+/** What to fill in for a barcode the signed-in user scanned or typed. */
+export async function lookupBarcodeAction(
+  code: string,
+  locale: string
+): Promise<BarcodeLookupResult> {
+  const user = await requireCurrentUser();
+  return lookupBarcode(user.id, code, ingredientLocaleOf(locale));
 }
 
 /**

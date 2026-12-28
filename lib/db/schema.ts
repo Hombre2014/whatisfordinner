@@ -284,3 +284,53 @@ export const userEquipment = pgTable(
 );
 
 export type RecipeRow = typeof recipes.$inferSelect;
+
+/**
+ * Products read from Open Food Facts, so that a barcode is asked for once.
+ * Public data, shared by all users.
+ */
+export const barcodeProducts = pgTable('barcode_products', {
+  barcode: text().primaryKey(),
+  name: text().notNull(),
+  nameEn: text('name_en'),
+  nameBg: text('name_bg'),
+  quantity: numeric({ precision: 10, scale: 3, mode: 'number' }),
+  unit: text(),
+  categories: text().array().notNull().default([]),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/** What a user saved for a barcode. Every query scopes by `user_id`. */
+export const userBarcodeItems = pgTable(
+  'user_barcode_items',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    barcode: text().notNull(),
+    name: text().notNull(),
+    quantity: numeric({ precision: 10, scale: 3, mode: 'number' }),
+    unit: text(),
+    ingredientId: uuid('ingredient_id').references(() => ingredients.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  table => [
+    unique('user_barcode_items_user_barcode_unique').on(
+      table.userId,
+      table.barcode
+    ),
+  ]
+);

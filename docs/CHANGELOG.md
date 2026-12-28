@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.17] - 2026-12-28
+
+### Added in 0.0.17
+
+- **Barcode scanning in My Kitchen.** Scan a product with the camera or type its number; the item form opens filled in from Open Food Facts. What you save is remembered for your next scan of that product.
+- Migration 0012 adds the `barcode_products` and `user_barcode_items` tables; run `pnpm db:migrate`. Set `OPENFOODFACTS_CONTACT_EMAIL` in `.env.local`.
+- New library `barcode-detector`. Its WebAssembly is served by the app, not by a CDN.
+
+### Changed in 0.0.17
+
+- `pnpm-workspace.yaml` lists the build scripts of `@parcel/watcher`, `@swc/core` and `esbuild` as not run, which pnpm now requires to be stated.
+
 ## [0.0.16] - 2026-12-27
 
 ### Added in 0.0.16
@@ -405,6 +417,7 @@ Editing a recipe, favorites, images (Cloudinary), search and filters, servings s
   - `Technical_documentation.md` (placeholder)
   - `CHANGELOG.md`
 
+[0.0.17]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.16...v0.0.17
 [0.0.16]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.15...v0.0.16
 [0.0.15]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.14...v0.0.15
 [0.0.14]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.13...v0.0.14

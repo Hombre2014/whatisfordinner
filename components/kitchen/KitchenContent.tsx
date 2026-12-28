@@ -1,4 +1,5 @@
 import { getLocale, getTranslations } from 'next-intl/server';
+import type { BarcodeLookupAction } from '@/lib/barcode/lookup-result';
 import { Link } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
 import { countUnlinkedLines } from '@/lib/kitchen/corrections';
@@ -30,6 +31,7 @@ export const KitchenContent = async ({
   searchParams,
   saveAction,
   deleteAction,
+  lookupAction,
   equipmentActions,
 }: {
   searchParams: Promise<{ place?: string }>;
@@ -41,6 +43,7 @@ export const KitchenContent = async ({
     previous: DeleteItemState,
     formData: FormData
   ) => Promise<DeleteItemState>;
+  lookupAction: BarcodeLookupAction;
   equipmentActions: EquipmentActions;
 }) => {
   const [user, query, locale, t, tPage] = await Promise.all([
@@ -73,6 +76,7 @@ export const KitchenContent = async ({
         groups={groups}
         saveAction={saveAction}
         deleteAction={deleteAction}
+        lookupAction={lookupAction}
       />
     );
   }

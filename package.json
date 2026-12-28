@@ -1,10 +1,10 @@
 {
   "name": "whatisfordinner",
-  "version": "0.0.16",
+  "version": "0.0.17",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "node scripts/copy-zxing-wasm.mjs && next dev",
+    "build": "node scripts/copy-zxing-wasm.mjs && next build",
     "start": "next start",
     "lint": "eslint",
     "lint:fix": "eslint --fix",
@@ -26,6 +26,7 @@
     "@clerk/localizations": "^4.28.0",
     "@clerk/nextjs": "^7.10.10",
     "@neondatabase/serverless": "^1.2.2",
+    "barcode-detector": "^3.2.6",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "drizzle-orm": "^0.45.4",

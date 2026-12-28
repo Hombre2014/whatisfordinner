@@ -23,6 +23,7 @@ import {
   formValuesOf,
   type StorageItemValues,
 } from '@/lib/kitchen/storage-form-values';
+import type { StorageFormValues } from '@/lib/kitchen/storage-input';
 import type { StorageLocation } from '@/lib/kitchen/storage-locations';
 import type { PickerGroup } from '@/lib/kitchen/ingredient-picker';
 import { UNIT_KEYS, getUnit, type UnitKey } from '@/lib/ingredients/units';
@@ -50,12 +51,18 @@ export const StorageItemForm = ({
   groups,
   location,
   item,
+  initial,
+  barcode,
   onDone,
 }: {
   action: StorageFormAction;
   groups: PickerGroup[];
   location: StorageLocation;
   item?: StorageItemValues;
+  /** Values to start a new item with, from a scanned barcode. */
+  initial?: Partial<StorageFormValues>;
+  /** The scanned barcode, so that what is saved is remembered for it. */
+  barcode?: string;
   onDone: () => void;
 }) => {
   const t = useTranslations('Kitchen');
@@ -73,7 +80,10 @@ export const StorageItemForm = ({
 
   // The form is remounted after every submit, so the fields show what was
   // typed (or the stored item) without a controlled value for each.
-  const values = state.values ?? formValuesOf(item ?? null, location);
+  const values = state.values ?? {
+    ...formValuesOf(item ?? null, location),
+    ...initial,
+  };
   const errorFor = (field: keyof typeof state.errors) =>
     state.errors[field] ? t(`errors.${field}`) : null;
 
@@ -108,6 +118,7 @@ export const StorageItemForm = ({
       <input type="hidden" name="locale" value={locale} />
       <input type="hidden" name="location" value={values.location} />
       {item && <input type="hidden" name="id" value={item.id} />}
+      {barcode && <input type="hidden" name="barcode" value={barcode} />}
       {locationError && (
         <p role="alert" className="text-sm text-destructive sm:col-span-2">
           {locationError}

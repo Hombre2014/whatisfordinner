@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { useActionState, useCallback, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import type { BarcodeLookupAction } from '@/lib/barcode/lookup-result';
 import type { ExpiryState } from '@/lib/kitchen/expiry';
 import type {
   DeleteItemState,
@@ -12,6 +13,7 @@ import type { StorageItemValues } from '@/lib/kitchen/storage-form-values';
 import type { StorageLocation } from '@/lib/kitchen/storage-locations';
 import type { PickerGroup } from '@/lib/kitchen/ingredient-picker';
 import { getUnit, type UnitKey } from '@/lib/ingredients/units';
+import { BarcodeScanner, type FoundBarcode } from './BarcodeScanner';
 import { StorageItemForm } from './StorageItemForm';
 
 /** A stored item with its expiry state, as the list shows it. */
@@ -56,6 +58,41 @@ const RemoveItemForm = ({
   );
 };
 
+/** Where the fields of a scanned item came from, or why they are empty. */
+const BarcodeNotice = ({ result }: { result: FoundBarcode }) => {
+  const t = useTranslations('Kitchen.barcode.notice');
+  return (
+    <p role="status" className="text-sm text-muted-foreground">
+      {result.status === 'found'
+        ? t.rich('found', {
+            link: chunks => (
+              <a
+                href={`https://world.openfoodfacts.org/product/${result.barcode}`}
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              >
+                {chunks}
+              </a>
+            ),
+          })
+        : t(result.status, { barcode: result.barcode })}
+    </p>
+  );
+};
+
+/** The form values a lookup fills in. */
+const initialValuesOf = (result: FoundBarcode) => {
+  if (!('prefill' in result)) return undefined;
+  const { name, quantity, unit, ingredientId } = result.prefill;
+  return {
+    name,
+    quantity: quantity === null ? '' : String(quantity),
+    unit: unit ?? '',
+    ingredientId: ingredientId ?? '',
+  };
+};
+
 /** The date in the user's language, for example "30 Dec 2026". */
 const formatDate = (isoDate: string, locale: string): string =>
   new Intl.DateTimeFormat(locale, {
@@ -90,33 +127,65 @@ export const KitchenItems = ({
   groups,
   saveAction,
   deleteAction,
+  lookupAction,
 }: {
   location: StorageLocation;
   items: KitchenItemView[];
   groups: PickerGroup[];
   saveAction: StorageFormAction;
   deleteAction: DeleteAction;
+  lookupAction: BarcodeLookupAction;
 }) => {
   const t = useTranslations('Kitchen');
   const locale = useLocale();
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const closeAdd = useCallback(() => setAdding(false), []);
+  const [scanning, setScanning] = useState(false);
+  const [scanned, setScanned] = useState<FoundBarcode | null>(null);
+  const closeAdd = useCallback(() => {
+    setAdding(false);
+    setScanned(null);
+  }, []);
+  const showScan = useCallback((result: FoundBarcode) => {
+    setScanning(false);
+    setScanned(result);
+    setAdding(true);
+  }, []);
   const closeEdit = useCallback(() => setEditingId(null), []);
 
   return (
     <section aria-label={t(`places.${location}`)} className="space-y-4">
       {adding ? (
-        <StorageItemForm
-          action={saveAction}
-          groups={groups}
-          location={location}
-          onDone={closeAdd}
+        <div className="space-y-2">
+          {scanned && <BarcodeNotice result={scanned} />}
+          <StorageItemForm
+            action={saveAction}
+            groups={groups}
+            location={location}
+            initial={scanned ? initialValuesOf(scanned) : undefined}
+            barcode={scanned?.barcode}
+            onDone={closeAdd}
+          />
+        </div>
+      ) : scanning ? (
+        <BarcodeScanner
+          lookup={lookupAction}
+          onResult={showScan}
+          onCancel={() => setScanning(false)}
         />
       ) : (
-        <Button type="button" onClick={() => setAdding(true)}>
-          {t('addItem')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" onClick={() => setAdding(true)}>
+            {t('addItem')}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setScanning(true)}
+          >
+            {t('barcode.scan')}
+          </Button>
+        </div>
       )}
 
       {items.length === 0 && !adding ? (

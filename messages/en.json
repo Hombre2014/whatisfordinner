@@ -382,6 +382,30 @@
         "deleteFailed": "The item could not be removed. Try again."
       },
       "removeItem": "Remove {name}"
+    },
+    "barcode": {
+      "scan": "Scan barcode",
+      "heading": "Scan a barcode",
+      "video": "Camera view",
+      "aim": "Hold the barcode in front of the camera.",
+      "startCamera": "Use the camera",
+      "stopCamera": "Stop the camera",
+      "code": "Or type the number under the barcode",
+      "lookUp": "Look up",
+      "looking": "Looking up the product…",
+      "cancel": "Cancel",
+      "errors": {
+        "invalid": "That is not a barcode. Check the digits (8, 12 or 13 of them).",
+        "camera": "The camera could not be opened. Allow it in your browser, or type the number.",
+        "failed": "The lookup did not work. Try again."
+      },
+      "notice": {
+        "found": "Filled in from <link>Open Food Facts</link> (Open Database License). Check the fields before saving.",
+        "remembered": "Filled in as you saved it last time.",
+        "notFound": "No product was found for {barcode}. Type the details; they will be remembered for next time.",
+        "busy": "Too many lookups right now. Type the details, or try again in a minute.",
+        "unavailable": "The product lookup is not available right now. Type the details."
+      }
     }
   },
   "Equipment": {

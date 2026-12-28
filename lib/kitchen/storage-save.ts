@@ -7,14 +7,35 @@ import {
   readStorageForm,
   validateStorageForm,
   isStorageId,
+  type StorageItemInput,
 } from './storage-input';
 import {
   EMPTY_STORAGE_FORM_STATE,
   type StorageFormState,
 } from './storage-form-state';
+import { normalizeBarcode } from '@/lib/barcode/barcode';
+import { rememberBarcodeItem } from '@/lib/barcode/barcode-store';
 import type { IngredientLocale } from '@/lib/ingredients/ingredient-matcher';
 
 export { EMPTY_STORAGE_FORM_STATE, type StorageFormState };
+
+/**
+ * Keeps what was saved for a scanned barcode. The item is already stored, so a
+ * failure here only means the next scan asks Open Food Facts again.
+ */
+const remember = async (
+  userId: string,
+  formData: FormData,
+  item: StorageItemInput
+) => {
+  const barcode = normalizeBarcode(formData.get('barcode'));
+  if (barcode === null) return;
+  try {
+    await rememberBarcodeItem(userId, barcode, item);
+  } catch {
+    // Never log here: the error can carry what the user typed.
+  }
+};
 
 /**
  * Adds an item, or changes one when the form carries its `id`. The form's
@@ -71,6 +92,7 @@ export const saveStorageItem = async (
       }
     } else {
       await createStorageItem(userId, checked.data, locale);
+      await remember(userId, formData, checked.data);
     }
   } catch {
     // Never log here: the error can carry what the user typed.
