@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A barcode typed while the camera is on now stops the camera, and only one
   lookup runs at a time, so one product's fields cannot be saved with
   another's barcode.
+- An answer that arrives after the scanner is canceled is ignored, so it no
+  longer reopens the item form.
 
 ## [0.0.16] - 2026-12-27
 

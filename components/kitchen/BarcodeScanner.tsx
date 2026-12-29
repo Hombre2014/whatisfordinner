@@ -44,6 +44,8 @@ export const BarcodeScanner = ({
   // A ref, not `busy`: the camera and the form must see it at once, or two
   // lookups could run and mix one product's fields with another's barcode.
   const inFlight = useRef(false);
+  // False once the scanner is closed: a late answer must not reopen the form.
+  const open = useRef(true);
   const [camera, setCamera] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<'invalid' | 'camera' | 'failed' | null>(
@@ -63,6 +65,7 @@ export const BarcodeScanner = ({
       setBusy(true);
       try {
         const result = await lookup(code, locale);
+        if (!open.current) return;
         if (result.status === 'invalid') setError('invalid');
         else onResult(result);
       } catch {
@@ -74,6 +77,13 @@ export const BarcodeScanner = ({
     },
     [lookup, locale, onResult]
   );
+
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!camera) return;

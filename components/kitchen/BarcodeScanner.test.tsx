@@ -118,6 +118,23 @@ describe('BarcodeScanner', () => {
     );
   });
 
+  it('drops an answer that arrives after the scanner is closed', async () => {
+    let answer: (result: typeof found) => void = () => {};
+    const lookup = vi
+      .fn()
+      .mockReturnValue(
+        new Promise<typeof found>(resolve => (answer = resolve))
+      );
+    const { onResult, unmount } = renderScanner(lookup);
+
+    await userEvent.type(field(), '96385074');
+    await press('Look up');
+    unmount();
+    await act(async () => answer(found));
+
+    expect(onResult).not.toHaveBeenCalled();
+  });
+
   it('can be canceled', async () => {
     const { onCancel } = renderScanner();
 
