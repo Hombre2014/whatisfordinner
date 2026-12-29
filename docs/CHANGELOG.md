@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - "Preferences used as filters" moved from M6 to M7: the preferences are saved now and applied by the dinner search.
 
+### Fixed in 0.0.18
+
+- Ticks in a refused profile group are marked invalid and linked to the error
+  text, so screen readers announce it on each one.
+- The profile fields are locked while saving, so an edit made during the save
+  is no longer discarded.
+
 ## [0.0.17] - 2026-12-28
 
 ### Added in 0.0.17

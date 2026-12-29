@@ -81,6 +81,8 @@ const Checkboxes = <K extends string>({
                 name={name}
                 value={key}
                 defaultChecked={checked.includes(key)}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? `${id}-error` : undefined}
                 className="size-4 accent-primary"
               />
               {labelOf(key)}
@@ -246,8 +248,15 @@ export const ProfileForm = ({
   return (
     <form action={formAction} noValidate className="space-y-6">
       <input type="hidden" name="locale" value={locale} />
-      {/* Remounted after a submit, so the fields show what was sent. */}
-      <div key={state.attempt} className="space-y-6">
+      {/*
+        Remounted after a submit, so the fields show what was sent. Locked
+        while saving, or that remount would discard edits made meanwhile.
+      */}
+      <fieldset
+        key={state.attempt}
+        disabled={pending}
+        className="min-w-0 space-y-6"
+      >
         <Section title={t('sections.diet')}>
           <Checkboxes
             name="diets"
@@ -356,7 +365,7 @@ export const ProfileForm = ({
             />
           </div>
         </Section>
-      </div>
+      </fieldset>
 
       {Object.keys(state.errors).length > 0 && (
         <p role="alert" className="text-sm text-destructive">

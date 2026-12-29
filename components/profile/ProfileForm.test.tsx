@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/__tests__/render-with-intl';
@@ -107,6 +107,49 @@ describe('ProfileForm', () => {
     expect(field).toHaveValue('99');
     expect(field).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('alert')).toHaveTextContent('Nothing was saved');
+  });
+
+  it('marks the ticks of a refused group and links them to the error', async () => {
+    renderForm(
+      vi
+        .fn()
+        .mockResolvedValue(answer({ errors: { preferredMethods: 'conflict' } }))
+    );
+
+    await submit();
+    await screen.findByText(/opposite list/);
+
+    const group = screen.getByRole('group', {
+      name: /methods you (like|prefer)/i,
+    });
+    for (const box of within(group).getAllByRole('checkbox')) {
+      expect(box).toHaveAttribute('aria-invalid', 'true');
+      expect(box).toHaveAccessibleDescription(/opposite list/);
+    }
+    expect(screen.getByLabelText('Eggs')).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('locks the fields while saving, so no edit is lost', async () => {
+    let finish: (state: ProfileFormState) => void = () => {};
+    const action = renderForm(
+      vi.fn(
+        () =>
+          new Promise<ProfileFormState>(resolve => {
+            finish = resolve;
+          })
+      )
+    );
+    const household = () => screen.getByLabelText('People in your household');
+
+    await userEvent.type(household(), '3');
+    await submit();
+
+    expect(household()).toBeDisabled();
+    expect(screen.getByLabelText('Eggs')).toBeDisabled();
+    expect(sent(action).get('householdSize')).toBe('3');
+
+    await act(async () => finish(answer({ saved: true })));
+    expect(household()).toBeEnabled();
   });
 
   it('says when saving failed', async () => {
