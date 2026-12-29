@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/__tests__/render-with-intl';
@@ -73,6 +73,25 @@ describe('BarcodeScanner', () => {
     await press('Use the camera');
 
     await waitFor(() => expect(onResult).toHaveBeenCalledWith(found));
+    expect(stop).toHaveBeenCalled();
+    expect(screen.queryByLabelText('Camera view')).not.toBeInTheDocument();
+  });
+
+  it('accepts no camera reading while a typed number is looked up', async () => {
+    let finishFrame: (code: string) => void = () => {};
+    reader.read.mockReturnValue(
+      new Promise<string>(resolve => (finishFrame = resolve))
+    );
+    const lookup = vi.fn().mockReturnValue(new Promise(() => {}));
+    renderScanner(lookup);
+
+    await press('Use the camera');
+    await waitFor(() => expect(reader.read).toHaveBeenCalled());
+    await userEvent.type(field(), '96385074');
+    await press('Look up');
+    await act(async () => finishFrame('4006381333931'));
+
+    expect(lookup).toHaveBeenCalledExactlyOnceWith('96385074', 'en');
     expect(stop).toHaveBeenCalled();
     expect(screen.queryByLabelText('Camera view')).not.toBeInTheDocument();
   });

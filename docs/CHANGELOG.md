@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `pnpm-workspace.yaml` lists the build scripts of `@parcel/watcher`, `@swc/core` and `esbuild` as not run, which pnpm now requires to be stated.
 
+### Fixed in 0.0.17
+
+- A barcode typed while the camera is on now stops the camera, and only one
+  lookup runs at a time, so one product's fields cannot be saved with
+  another's barcode.
+
 ## [0.0.16] - 2026-12-27
 
 ### Added in 0.0.16

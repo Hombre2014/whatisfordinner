@@ -41,6 +41,9 @@ export const BarcodeScanner = ({
   const locale = useLocale();
   const ids = useId();
   const videoRef = useRef<HTMLVideoElement>(null);
+  // A ref, not `busy`: the camera and the form must see it at once, or two
+  // lookups could run and mix one product's fields with another's barcode.
+  const inFlight = useRef(false);
   const [camera, setCamera] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<'invalid' | 'camera' | 'failed' | null>(
@@ -49,11 +52,14 @@ export const BarcodeScanner = ({
 
   const submit = useCallback(
     async (code: string) => {
+      if (inFlight.current) return;
       setError(null);
       if (normalizeBarcode(code) === null) {
         setError('invalid');
         return;
       }
+      inFlight.current = true;
+      setCamera(false);
       setBusy(true);
       try {
         const result = await lookup(code, locale);
@@ -62,6 +68,7 @@ export const BarcodeScanner = ({
       } catch {
         setError('failed');
       } finally {
+        inFlight.current = false;
         setBusy(false);
       }
     },
@@ -92,7 +99,6 @@ export const BarcodeScanner = ({
           const code = await read(video).catch(() => null);
           if (stopped) return;
           if (code !== null && normalizeBarcode(code) !== null) {
-            setCamera(false);
             await submit(code);
             return;
           }
