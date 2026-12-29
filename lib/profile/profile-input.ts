@@ -1,5 +1,6 @@
 /** Reads and validates the profile form. */
 import { z } from 'zod';
+import { routing } from '@/i18n/routing';
 import { MAX_LABEL_LENGTH } from '@/lib/recipes/recipe-input';
 import { readFormLocale } from '@/lib/recipes/form-locale';
 import {
@@ -48,8 +49,10 @@ export const readProfileForm = (formData: FormData): ProfileFormValues => {
     values[field] = textOf(formData.get(field));
   }
   values.likedCuisines = textOf(formData.get('likedCuisines'));
-  const language = formData.get('language');
-  if (language === 'en' || language === 'bg') values.language = language;
+  // Only an absent field keeps the page language; a bad one is refused.
+  if (formData.has('language')) {
+    values.language = textOf(formData.get('language'));
+  }
   return values;
 };
 
@@ -102,7 +105,7 @@ const profileSchema = z.object({
   proteinGoalG: wholeNumber('proteinGoalG'),
   carbGoalG: wholeNumber('carbGoalG'),
   fatGoalG: wholeNumber('fatGoalG'),
-  language: z.enum(['en', 'bg']),
+  language: z.enum(routing.locales),
 });
 
 export type ProfileInput = z.infer<typeof profileSchema>;

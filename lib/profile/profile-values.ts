@@ -16,7 +16,8 @@ export type ProfileFormValues = Record<
   string[]
 > &
   Record<ChoiceField | NumberField | 'likedCuisines', string> & {
-    language: AppLocale;
+    /** As submitted, so possibly not a supported locale. */
+    language: string;
   };
 
 export type ProfileField = keyof ProfileFormValues;

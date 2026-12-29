@@ -1,6 +1,6 @@
 'use client';
 
-import { useLocale, useTranslations } from 'next-intl';
+import { hasLocale, useLocale, useTranslations } from 'next-intl';
 import { useActionState, useEffect, useId, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,6 +10,7 @@ import {
   NativeSelectOption,
 } from '@/components/ui/native-select';
 import { useRouter } from '@/i18n/navigation';
+import { routing } from '@/i18n/routing';
 import type { PickerGroup } from '@/lib/kitchen/ingredient-picker';
 import {
   ALLERGENS,
@@ -203,7 +204,7 @@ export const ProfileForm = ({
   // A saved change of language takes effect at once.
   useEffect(() => {
     const language = state.saved ? state.values?.language : undefined;
-    if (language && language !== locale) {
+    if (hasLocale(routing.locales, language) && language !== locale) {
       router.replace('/profile', { locale: language });
     }
   }, [state, locale, router]);

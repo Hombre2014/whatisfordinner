@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   text, so screen readers announce it on each one.
 - The profile fields are locked while saving, so an edit made during the save
   is no longer discarded.
+- An unsupported profile language is refused instead of being replaced with
+  the page language and saved.
 
 ## [0.0.17] - 2026-12-28
 

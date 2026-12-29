@@ -17,7 +17,6 @@ describe('readProfileForm', () => {
     data.append('allergies', '');
     data.set('householdSize', ' 4 ');
     data.set('likedCuisines', 'Italian');
-    data.set('language', 'xx');
 
     expect(readProfileForm(data)).toMatchObject({
       allergies: ['eggs'],
@@ -25,6 +24,17 @@ describe('readProfileForm', () => {
       likedCuisines: 'Italian',
       diets: [],
       language: 'bg',
+    });
+  });
+
+  it('refuses an unsupported language instead of replacing it', () => {
+    const data = new FormData();
+    data.set('locale', 'bg');
+    data.set('language', 'fr');
+
+    expect(validateProfile(readProfileForm(data))).toEqual({
+      ok: false,
+      errors: { language: 'invalid' },
     });
   });
 
