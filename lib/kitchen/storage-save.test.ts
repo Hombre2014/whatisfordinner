@@ -7,6 +7,8 @@ const store = vi.hoisted(() => ({
   deleteStorageItem: vi.fn(),
 }));
 vi.mock('./storage-store', () => store);
+const barcodes = vi.hoisted(() => ({ rememberBarcodeItem: vi.fn() }));
+vi.mock('@/lib/barcode/barcode-store', () => barcodes);
 
 const { EMPTY_STORAGE_FORM_STATE, removeStorageItem, saveStorageItem } =
   await import('./storage-save');
@@ -35,6 +37,36 @@ beforeEach(() => {
 });
 
 describe('saveStorageItem', () => {
+  const save = (fields: Record<string, string>) =>
+    saveStorageItem('user-1', form(fields), EMPTY_STORAGE_FORM_STATE, 'en');
+
+  it('remembers what was saved for a scanned barcode', async () => {
+    await save({ ...valid, barcode: '96385074' });
+
+    expect(barcodes.rememberBarcodeItem).toHaveBeenCalledWith(
+      'user-1',
+      '96385074',
+      expect.objectContaining({ name: 'Rice', quantity: 2 })
+    );
+  });
+
+  it.each([{}, { barcode: 'abc' }, { barcode: '96385074', id: ITEM }] as Record<
+    string,
+    string
+  >[])('remembers nothing for %o', async extra => {
+    await save({ ...valid, ...extra });
+
+    expect(barcodes.rememberBarcodeItem).not.toHaveBeenCalled();
+  });
+
+  it('keeps the item saved when remembering fails', async () => {
+    barcodes.rememberBarcodeItem.mockRejectedValue(new Error('down'));
+
+    await expect(
+      save({ ...valid, barcode: '96385074' })
+    ).resolves.toMatchObject({ saved: true });
+  });
+
   it('creates an item and reports it saved', async () => {
     const state = await saveStorageItem(
       'user-1',

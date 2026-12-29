@@ -5,6 +5,7 @@ import { getPageMetadata } from '@/lib/page-metadata';
 import {
   addEquipmentAction,
   deleteStorageItemAction,
+  lookupBarcodeAction,
   removeEquipmentAction,
   saveEquipmentAction,
   saveStorageItemAction,
@@ -25,6 +26,7 @@ export default function KitchenPage({
         searchParams={searchParams}
         saveAction={saveStorageItemAction}
         deleteAction={deleteStorageItemAction}
+        lookupAction={lookupBarcodeAction}
         equipmentActions={{
           save: saveEquipmentAction,
           add: addEquipmentAction,

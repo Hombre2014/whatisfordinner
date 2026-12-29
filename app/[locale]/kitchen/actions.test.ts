@@ -12,6 +12,10 @@ const mocks = vi.hoisted(() => ({
   saveEquipment: vi.fn(),
   addEquipment: vi.fn(),
   removeEquipment: vi.fn(),
+  lookupBarcode: vi.fn(),
+}));
+vi.mock('@/lib/barcode/lookup', () => ({
+  lookupBarcode: mocks.lookupBarcode,
 }));
 vi.mock('@/lib/equipment/equipment-save', () => ({
   saveEquipment: mocks.saveEquipment,
@@ -35,6 +39,7 @@ const {
   addEquipmentAction,
   correctLineAction,
   deleteStorageItemAction,
+  lookupBarcodeAction,
   removeEquipmentAction,
   saveEquipmentAction,
   saveStorageItemAction,
@@ -64,6 +69,25 @@ describe('authentication', () => {
     expect(mocks.removeStorageItem).not.toHaveBeenCalled();
     expect(mocks.saveCorrection).not.toHaveBeenCalled();
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe('lookupBarcodeAction', () => {
+  it('looks up for the signed-in user', async () => {
+    await lookupBarcodeAction('96385074', 'xx');
+
+    expect(mocks.lookupBarcode).toHaveBeenCalledWith(
+      'user-1',
+      '96385074',
+      'en'
+    );
+  });
+
+  it('does nothing without a signed-in user', async () => {
+    mocks.requireCurrentUser.mockRejectedValue(new Error('signed out'));
+
+    await expect(lookupBarcodeAction('96385074', 'en')).rejects.toThrow();
+    expect(mocks.lookupBarcode).not.toHaveBeenCalled();
   });
 });
 

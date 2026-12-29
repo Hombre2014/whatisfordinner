@@ -35,6 +35,9 @@ yarn-error.log*
 !.env.example
 .env.local
 
+# the barcode reader, copied from node_modules by `dev` and `build`
+/public/zxing_reader.wasm
+
 # vercel
 .vercel
 

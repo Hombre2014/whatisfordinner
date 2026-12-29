@@ -27,6 +27,8 @@ const eggs: KitchenItemView = {
   expiry: 'expired',
 };
 
+const lookup = vi.fn();
+
 const renderItems = (items: KitchenItemView[]) =>
   renderWithIntl(
     <KitchenItems
@@ -35,6 +37,7 @@ const renderItems = (items: KitchenItemView[]) =>
       groups={GROUPS}
       saveAction={vi.fn()}
       deleteAction={vi.fn()}
+      lookupAction={lookup}
     />
   );
 
@@ -68,6 +71,47 @@ describe('KitchenItems', () => {
     ).not.toBeInTheDocument();
   });
 
+  it.each([
+    [
+      {
+        status: 'found',
+        prefill: {
+          name: 'Nutella',
+          quantity: 400,
+          unit: 'g',
+          ingredientId: null,
+        },
+      },
+      /Filled in from Open Food Facts/,
+      'Nutella',
+    ],
+    [{ status: 'notFound' }, /No product was found for 96385074/, ''],
+  ])('opens the form after a scan', async (result, notice, name) => {
+    lookup.mockResolvedValue({ ...result, barcode: '96385074' });
+    const { container } = renderItems([]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Scan barcode' }));
+    await userEvent.type(screen.getByLabelText(/type the number/), '96385074');
+    await userEvent.click(screen.getByRole('button', { name: 'Look up' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(notice);
+    expect(screen.getByLabelText('Name')).toHaveValue(name);
+    expect(container.querySelector('input[name="barcode"]')).toHaveValue(
+      '96385074'
+    );
+  });
+
+  it('closes the scanner without adding', async () => {
+    renderItems([]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Scan barcode' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(
+      screen.getByRole('button', { name: 'Scan barcode' })
+    ).toBeInTheDocument();
+  });
+
   it('opens the edit form for one item', async () => {
     renderItems([milk, eggs]);
 
@@ -91,6 +135,7 @@ describe('KitchenItems', () => {
         groups={GROUPS}
         saveAction={vi.fn()}
         deleteAction={deleteAction}
+        lookupAction={vi.fn()}
       />
     );
 

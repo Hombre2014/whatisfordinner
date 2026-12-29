@@ -40,7 +40,7 @@ export const config = {
   matcher: [
     // Skip Next.js internals and static files (Clerk's recommended matcher),
     // plus `_vercel`.
-    '/((?!_next|_vercel|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
+    '/((?!_next|_vercel|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest|wasm)).*)',
     // Always run for API routes, so `auth()` works in route handlers.
     '/(api|trpc)(.*)',
     // Clerk's frontend API proxy.
