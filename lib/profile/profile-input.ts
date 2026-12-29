@@ -37,12 +37,33 @@ const CHOICES: ChoiceField[] = ['spiceLevel', 'skillLevel', 'unitSystem'];
 const textOf = (value: FormDataEntryValue | null): string =>
   typeof value === 'string' ? value.trim() : '';
 
+const unique = (items: string[]) => [...new Set(items)].filter(Boolean);
+
+/**
+ * Fields sent as something other than text, such as a file. They are refused:
+ * read as empty, they would clear what is stored.
+ */
+export const findNonTextFields = (
+  formData: FormData
+): Partial<Record<ProfileField, ProfileFieldError>> =>
+  Object.fromEntries(
+    Object.keys(emptyProfileValues(routing.defaultLocale))
+      .filter(
+        field => !z.array(z.string()).safeParse(formData.getAll(field)).success
+      )
+      .map(field => [field, 'invalid'])
+  );
+
 /** The submitted values as text, each list without repeats. */
 export const readProfileForm = (formData: FormData): ProfileFormValues => {
   const values = emptyProfileValues(readFormLocale(formData));
-  for (const field of [...CHOICE_LISTS, ...INGREDIENT_LIST_FIELDS]) {
-    values[field] = [...new Set(formData.getAll(field).map(textOf))].filter(
-      Boolean
+  for (const field of CHOICE_LISTS) {
+    values[field] = unique(formData.getAll(field).map(textOf));
+  }
+  for (const field of INGREDIENT_LIST_FIELDS) {
+    // A UUID in capitals names the same ingredient, so compare in one case.
+    values[field] = unique(
+      formData.getAll(field).map(value => textOf(value).toLowerCase())
     );
   }
   for (const field of [...CHOICES, ...NUMBER_FIELDS]) {

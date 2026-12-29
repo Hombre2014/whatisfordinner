@@ -41,6 +41,19 @@ describe('saveProfileForm', () => {
     expect(store.saveProfile).not.toHaveBeenCalled();
   });
 
+  it('saves nothing when a field is a file', async () => {
+    const data = new FormData();
+    data.set('householdSize', new File(['4'], 'size.txt'));
+
+    await expect(
+      saveProfileForm('user-1', data, EMPTY_PROFILE_FORM_STATE)
+    ).resolves.toMatchObject({
+      saved: false,
+      errors: { householdSize: 'invalid' },
+    });
+    expect(store.saveProfile).not.toHaveBeenCalled();
+  });
+
   it('says so when the database fails', async () => {
     store.saveProfile.mockRejectedValue(new Error('down'));
 

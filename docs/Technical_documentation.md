@@ -447,7 +447,8 @@ Migration `drizzle/0012_add-barcodes.sql` adds both tables.
 
 `/profile` (signed-in users only) is one form with one **Save** button, and every field is optional. The choices and limits are in `lib/profile/options.ts`: the schema.org diets plus pescatarian, dairy-free and low carb; the 14 EU allergens; ten cooking methods; spice and skill levels. Ingredients come from the dictionary.
 
-- **Validation** (`profile-input.ts`): Zod. An ingredient cannot be both liked and disliked or excluded, a method cannot be both preferred and avoided, and the preparation time cannot exceed the total time. Nothing is saved while a field is refused.
+- **Validation** (`profile-input.ts`): Zod. An ingredient cannot be both liked and disliked or excluded, a method cannot be both preferred and avoided, and the preparation time cannot exceed the total time. Nothing is saved while a field is refused. A file sent in place of text is refused, and ingredient ids are compared without regard to letter case.
+- **Load failure** (`app/[locale]/profile/error.tsx`): a translated message with a retry button.
 - **Saving** (`profile-store.ts`): the profile and `users.locale` are written in one transaction, scoped by the signed-in user's id. A changed language opens the page in that language.
 - **Privacy:** allergies and diets can reveal health or belief. Only the user sees them, they are never logged, and they are deleted with the account.
 

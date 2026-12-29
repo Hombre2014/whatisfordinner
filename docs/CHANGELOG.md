@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed in 0.0.18
 
-- "Preferences used as filters" moved from M6 to M7: the preferences are saved now and applied by the dinner search.
+- "Preferences used as filters" moved from M6 to M7: the preferences are saved now, and the dinner search will apply them.
 
 ### Fixed in 0.0.18
 
@@ -24,6 +24,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is no longer discarded.
 - An unsupported profile language is refused instead of being replaced with
   the page language and saved.
+- A file sent in place of a profile field is refused instead of being read as
+  empty, which cleared the stored value.
+- Ingredient ids that differ only in letter case count as one ingredient, so
+  they can no longer be both liked and excluded.
+- A profile that cannot be read shows a translated message with a retry button.
 
 ## [0.0.17] - 2026-12-28
 

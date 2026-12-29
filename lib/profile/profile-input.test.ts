@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { readProfileForm, validateProfile } from './profile-input';
+import {
+  findNonTextFields,
+  readProfileForm,
+  validateProfile,
+} from './profile-input';
 import { emptyProfileValues } from './profile-values';
 
 const ID = '0b9f5d7e-2d3a-4c36-9b1e-6f4a8c1d2e3f';
@@ -43,6 +47,43 @@ describe('readProfileForm', () => {
     data.set('language', 'bg');
 
     expect(readProfileForm(data).language).toBe('bg');
+  });
+});
+
+describe('findNonTextFields', () => {
+  it('refuses a file instead of reading it as empty', () => {
+    const data = new FormData();
+    data.set('householdSize', new File(['4'], 'size.txt'));
+    data.append('allergies', 'eggs');
+    data.append('allergies', new File(['fish'], 'fish.txt'));
+
+    expect(findNonTextFields(data)).toEqual({
+      allergies: 'invalid',
+      householdSize: 'invalid',
+    });
+  });
+
+  it('accepts text, blank values and absent fields', () => {
+    const data = new FormData();
+    data.set('householdSize', '');
+
+    expect(findNonTextFields(data)).toEqual({});
+  });
+});
+
+describe('ingredient ids in different cases', () => {
+  it('count as one ingredient', () => {
+    const data = new FormData();
+    data.append('likedIngredientIds', ID);
+    data.append('likedIngredientIds', ID.toUpperCase());
+    data.append('excludedIngredientIds', ID.toUpperCase());
+    const read = readProfileForm(data);
+
+    expect(read.likedIngredientIds).toEqual([ID]);
+    expect(validateProfile(read)).toEqual({
+      ok: false,
+      errors: { likedIngredientIds: 'conflict' },
+    });
   });
 });
 

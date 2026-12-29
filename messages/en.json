@@ -533,6 +533,11 @@
       "prepOverTotal": "The preparation time cannot be longer than the total time.",
       "check": "Some fields need a change. Nothing was saved.",
       "saveFailed": "Your profile could not be saved. Try again."
+    },
+    "loadError": {
+      "heading": "Profile unavailable",
+      "message": "Your profile could not be loaded.",
+      "retry": "Try again"
     }
   }
 }

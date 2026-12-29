@@ -1,4 +1,8 @@
-import { readProfileForm, validateProfile } from './profile-input';
+import {
+  findNonTextFields,
+  readProfileForm,
+  validateProfile,
+} from './profile-input';
 import { saveProfile } from './profile-store';
 import type { ProfileFormState } from './profile-values';
 
@@ -19,6 +23,8 @@ export const saveProfileForm = async (
     saved: false,
     values,
   };
+  const nonText = findNonTextFields(formData);
+  if (Object.keys(nonText).length > 0) return { ...state, errors: nonText };
   const checked = validateProfile(values);
   if (!checked.ok) return { ...state, errors: checked.errors };
   try {
