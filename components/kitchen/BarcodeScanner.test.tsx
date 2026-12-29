@@ -73,7 +73,7 @@ describe('BarcodeScanner', () => {
     await press('Use the camera');
 
     await waitFor(() => expect(onResult).toHaveBeenCalledWith(found));
-    expect(stop).toHaveBeenCalled();
+    await waitFor(() => expect(stop).toHaveBeenCalled());
     expect(screen.queryByLabelText('Camera view')).not.toBeInTheDocument();
   });
 

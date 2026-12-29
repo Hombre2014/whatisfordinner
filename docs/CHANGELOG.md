@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   another's barcode.
 - An answer that arrives after the scanner is canceled is ignored, so it no
   longer reopens the item form.
+- The Open Food Facts lookup refuses redirects and answers over 64 KB. The
+  size-limited reader is now shared with the Cloudinary client.
 
 ## [0.0.16] - 2026-12-27
 

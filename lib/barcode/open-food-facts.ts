@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import packageJson from '@/package.json';
 import type { UnitKey } from '@/lib/ingredients/units';
+import { readLimitedJson } from '@/lib/net/read-limited-json';
 
 const API = 'https://world.openfoodfacts.org/api/v3.6/product';
 const FIELDS = [
@@ -17,6 +18,8 @@ const FIELDS = [
   'categories_tags',
 ].join(',');
 const TIMEOUT_MS = 8000;
+/** A real answer is under a kilobyte with the few fields asked for. */
+const MAX_RESPONSE_BYTES = 64 * 1024;
 const MAX_NAME_LENGTH = 100;
 const MAX_QUANTITY = 1_000_000;
 
@@ -90,6 +93,7 @@ export const fetchProduct = async (barcode: string): Promise<ProductResult> => {
       headers: { 'User-Agent': userAgent() },
       signal: AbortSignal.timeout(TIMEOUT_MS),
       cache: 'no-store',
+      redirect: 'error',
     });
     if (response.status === 404) return { status: 'notFound' };
     // Over the limit of 15 product reads a minute.
@@ -97,7 +101,9 @@ export const fetchProduct = async (barcode: string): Promise<ProductResult> => {
       return { status: 'busy' };
     }
     if (!response.ok) return { status: 'unavailable' };
-    const parsed = responseSchema.safeParse(await response.json());
+    const parsed = responseSchema.safeParse(
+      await readLimitedJson(response, MAX_RESPONSE_BYTES)
+    );
     return parsed.success
       ? { status: 'found', product: toProduct(parsed.data.product) }
       : { status: 'unavailable' };

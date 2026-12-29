@@ -77,6 +77,22 @@ describe('fetchProduct', () => {
     });
   });
 
+  it('refuses an answer that is too large', async () => {
+    answer({ product: { product_name: 'x'.repeat(70_000) } });
+
+    await expect(fetchProduct('96385074')).resolves.toEqual({
+      status: 'unavailable',
+    });
+  });
+
+  it('does not follow redirects', async () => {
+    answer({}, 404);
+
+    await fetchProduct('96385074');
+
+    expect(request.mock.calls[0][1].redirect).toBe('error');
+  });
+
   it('is unavailable when the call or the answer is broken', async () => {
     request.mockRejectedValueOnce(new Error('timeout'));
     await expect(fetchProduct('96385074')).resolves.toEqual({
