@@ -4,7 +4,7 @@ import { routing, type AppLocale } from '@/i18n/routing';
  * Pages that need a signed-in user. Home, Help and the sign-in and sign-up
  * pages stay public.
  */
-const PROTECTED_PAGES = ['recipes', 'kitchen', 'friends', 'dinner'];
+const PROTECTED_PAGES = ['recipes', 'kitchen', 'friends', 'dinner', 'profile'];
 
 const isLocale = (value: string | undefined): value is AppLocale =>
   routing.locales.some(locale => locale === value);

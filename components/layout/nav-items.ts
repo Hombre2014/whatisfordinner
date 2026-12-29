@@ -7,6 +7,7 @@ export const NAV_ITEMS = [
   { key: 'recipes', href: '/recipes' },
   { key: 'kitchen', href: '/kitchen' },
   { key: 'friends', href: '/friends' },
+  { key: 'profile', href: '/profile' },
   { key: 'help', href: '/help' },
 ] as const;
 

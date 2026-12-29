@@ -17,6 +17,14 @@ import {
 import type { Recipe, WithContext } from 'schema-dts';
 import type { Diet } from '../recipes/recipe-input';
 import type { EquipmentKey } from '../equipment/catalog';
+import type {
+  Allergen,
+  CookingMethod,
+  ProfileDiet,
+  SkillLevel,
+  SpiceLevel,
+  UnitSystem,
+} from '../profile/options';
 import {
   STORAGE_LOCATIONS,
   type StorageLocation,
@@ -334,3 +342,58 @@ export const userBarcodeItems = pgTable(
     ),
   ]
 );
+
+/**
+ * The preferences of one user; every field is optional. Diets and allergies
+ * say something about health and belief: read and write them only for the
+ * signed-in user.
+ */
+export const profiles = pgTable('profiles', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  diets: text().array().$type<ProfileDiet[]>().notNull().default([]),
+  allergies: text().array().$type<Allergen[]>().notNull().default([]),
+  likedIngredientIds: uuid('liked_ingredient_ids')
+    .array()
+    .notNull()
+    .default([]),
+  dislikedIngredientIds: uuid('disliked_ingredient_ids')
+    .array()
+    .notNull()
+    .default([]),
+  /** Ingredients that must never appear. */
+  excludedIngredientIds: uuid('excluded_ingredient_ids')
+    .array()
+    .notNull()
+    .default([]),
+  likedCuisines: text('liked_cuisines').array().notNull().default([]),
+  avoidedMethods: text('avoided_methods')
+    .array()
+    .$type<CookingMethod[]>()
+    .notNull()
+    .default([]),
+  preferredMethods: text('preferred_methods')
+    .array()
+    .$type<CookingMethod[]>()
+    .notNull()
+    .default([]),
+  spiceLevel: text('spice_level').$type<SpiceLevel>(),
+  skillLevel: text('skill_level').$type<SkillLevel>(),
+  unitSystem: text('unit_system').$type<UnitSystem>(),
+  maxPrepMinutes: integer('max_prep_minutes'),
+  maxTotalMinutes: integer('max_total_minutes'),
+  householdSize: integer('household_size'),
+  defaultServings: integer('default_servings'),
+  calorieGoal: integer('calorie_goal'),
+  proteinGoalG: integer('protein_goal_g'),
+  carbGoalG: integer('carb_goal_g'),
+  fatGoalG: integer('fat_goal_g'),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});

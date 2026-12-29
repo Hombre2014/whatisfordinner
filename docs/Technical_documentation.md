@@ -202,7 +202,7 @@ erDiagram
 **`deleted_users`** — tombstones for deleted Clerk users: `clerk_user_id` (PK) and `deleted_at`, no personal data. **Implemented in 0.0.7** (migration `drizzle/0001_add-deleted-users.sql`). Clerk can deliver events late and out of order, so after `user.deleted` removes the `users` row, a delayed `user.created` or `user.updated` must not insert it again. Clerk ids are never reused, so a tombstone is kept forever.
 
 **`profiles`** — one row per user; every field optional.
-`user_id` (PK, FK), `diets` (text array), `allergies` (text array), `disliked_ingredient_ids` (uuid array), `liked_ingredient_ids`, `liked_cuisines`, `avoided_methods` (for example `fried`), `preferred_methods`, `spice_level`, `max_prep_minutes`, `max_total_minutes`, `skill_level`, `household_size`, `calorie_goal`, `protein_goal_g`, `carb_goal_g`, `fat_goal_g`, `unit_system` (`metric` or `imperial`). Preferences used for SQL filtering are real columns; anything free-form can go into a `preferences jsonb`.
+`user_id` (PK, FK), `diets` (text array), `allergies` (text array), `disliked_ingredient_ids` (uuid array), `excluded_ingredient_ids` (must never appear), `liked_ingredient_ids`, `liked_cuisines`, `avoided_methods` (for example `fried`), `preferred_methods`, `spice_level`, `max_prep_minutes`, `max_total_minutes`, `skill_level`, `household_size`, `default_servings`, `calorie_goal`, `protein_goal_g`, `carb_goal_g`, `fat_goal_g`, `unit_system` (`metric` or `imperial`). Preferences used for SQL filtering are real columns; anything free-form can go into a `preferences jsonb`. **Implemented in 0.0.18** (migration `drizzle/0013_add-profiles.sql`), with `created_at` and `updated_at`; no `preferences jsonb` was needed.
 
 **`ingredients`** — the canonical ingredient dictionary, shared by all users.
 `id`, `key` (unique, for example `chicken-breast`), `category` (produce, dairy, meat, ...), `parent_id` (for example `chicken-breast` → `chicken`), `is_staple` (salt, water, oil, ... assumed to be on hand).
@@ -254,7 +254,7 @@ Clerk handles sign-up and sign-in. Social login is not enabled for now.
 - **Provider:** `ClerkProvider` sits inside `<body>` in `app/[locale]/layout.tsx`. It gets the sign-in and sign-up URLs and the sign-out redirect with the locale prefix (`/en/sign-in`), and a `localization` from `i18n/clerk.ts` (Bulgarian uses `bgBG` from `@clerk/localizations/bg-BG` and English uses `enUS` explicitly, because Clerk ignores an `undefined` value, so switching from Bulgarian back to English would otherwise keep the Bulgarian text). Clerk marks localization as experimental, and it only translates Clerk's own forms and user menu.
 - **Pages:** `app/[locale]/sign-in/[[...sign-in]]` and `app/[locale]/sign-up/[[...sign-up]]` render Clerk's ready-made `<SignIn />` and `<SignUp />` through `SignInPanel` and `SignUpPanel`, each in a `<Suspense>` as Cache Components requires. After signing in, the user goes back to the page they asked for, or to the home page.
 - **Header:** `AuthControls` shows Sign in and Sign up links to visitors and Clerk's `UserButton` to signed-in users, using `<Show>` inside a `<Suspense>`. The language switcher is also in a `<Suspense>`, because on the catch-all sign-in routes the path is only known at runtime.
-- **Route gating in `proxy.ts`:** Clerk's `clerkMiddleware` runs first (so `auth()` works in handlers). Visitors without a session who open `/recipes`, `/kitchen`, `/friends` or `/dinner` (in either language) are redirected to `/<locale>/sign-in?redirect_url=<path>`. Home, Help, sign-in and sign-up stay public. Everything else goes through the `next-intl` middleware. API routes skip the language redirect but still run Clerk. The path rules are plain functions in `lib/route-access.ts`.
+- **Route gating in `proxy.ts`:** Clerk's `clerkMiddleware` runs first (so `auth()` works in handlers). Visitors without a session who open `/recipes`, `/kitchen`, `/friends`, `/dinner` or `/profile` (in either language) are redirected to `/<locale>/sign-in?redirect_url=<path>`. Home, Help, sign-in and sign-up stay public. Everything else goes through the `next-intl` middleware. API routes skip the language redirect but still run Clerk. The path rules are plain functions in `lib/route-access.ts`.
 - The proxy only gates **page navigation**. Server Actions and Route Handlers that touch user data must check authentication and ownership themselves (section 7.2).
 - Clerk's free tier is 50,000 monthly retained users _(unverified; check Clerk pricing)_, far above what a friends-and-family app needs. User data lives in Clerk, so a local `users` row is kept in sync for foreign keys (section 7.3).
 
@@ -442,6 +442,16 @@ The user's own list is not used for filtering yet: hiding or flagging recipes th
 Migration `drizzle/0012_add-barcodes.sql` adds both tables.
 
 **Known limits.** UPC-E (the short American code) is not read. A cached product is not fetched again. A phone allows the camera only over HTTPS (`localhost` also works).
+
+### 8.15 Profile (Implemented in 0.0.18)
+
+`/profile` (signed-in users only) is one form with one **Save** button, and every field is optional. The choices and limits are in `lib/profile/options.ts`: the schema.org diets plus pescatarian, dairy-free and low carb; the 14 EU allergens; ten cooking methods; spice and skill levels. Ingredients come from the dictionary.
+
+- **Validation** (`profile-input.ts`): Zod. An ingredient cannot be both liked and disliked or excluded, a method cannot be both preferred and avoided, and the preparation time cannot exceed the total time. Nothing is saved while a field is refused.
+- **Saving** (`profile-store.ts`): the profile and `users.locale` are written in one transaction, scoped by the signed-in user's id. A changed language opens the page in that language.
+- **Privacy:** allergies and diets can reveal health or belief. Only the user sees them, they are never logged, and they are deleted with the account.
+
+**Known limits.** Nothing uses the preferences yet: the dinner search (M7) applies them. Recipe amounts are not converted to the unit system. Pescatarian, dairy-free and low carb have no matching recipe diet, so M7 has to judge them from the ingredients. The saved language is not applied when signing in on another device.
 
 ## 9. External services
 
