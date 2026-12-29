@@ -9,7 +9,10 @@ export type ReadBarcode = (video: HTMLVideoElement) => Promise<string | null>;
 export const loadBarcodeReader = async (): Promise<ReadBarcode> => {
   const { BarcodeDetector, prepareZXingModule } =
     await import('barcode-detector/ponyfill');
-  prepareZXingModule({
+  // Loaded now, so that a failure is reported. Left to the detector, it would
+  // be swallowed and every frame would read as empty.
+  await prepareZXingModule({
+    fireImmediately: true,
     overrides: {
       // Served by the app (see `scripts/copy-zxing-wasm.mjs`), not by a CDN.
       locateFile: (path: string, prefix: string) =>

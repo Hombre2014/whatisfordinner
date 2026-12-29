@@ -397,6 +397,7 @@
       "errors": {
         "invalid": "That is not a barcode. Check the digits (8, 12 or 13 of them).",
         "camera": "The camera could not be opened. Allow it in your browser, or type the number.",
+        "reader": "The barcode reader could not be loaded. Type the number instead.",
         "failed": "The lookup did not work. Try again."
       },
       "notice": {

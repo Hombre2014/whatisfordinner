@@ -175,6 +175,7 @@ Each milestone is small enough to review and merge on its own. After a merge, th
 - [x] Fridge, pantry and freezer (items, quantities, expiry; v0.0.15)
 - [x] Canonical ingredient dictionary in English and Bulgarian (v0.0.13: the seed list and the tables; the correction screen comes with the pantry)
 - [x] Correction screen for recipe lines the dictionary could not link, with an option to remember the spelling for everyone (v0.0.15)
+- [x] Barcode scanning: fill the item form from Open Food Facts (v0.0.17)
 
 ### M6: Profile
 

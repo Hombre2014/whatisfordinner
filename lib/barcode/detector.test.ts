@@ -12,6 +12,7 @@ const { loadBarcodeReader } = await import('./detector');
 
 describe('loadBarcodeReader', () => {
   it('serves the reader from the app and returns the code seen', async () => {
+    library.prepare.mockResolvedValue({});
     const read = await loadBarcodeReader();
     const video = document.createElement('video');
 
@@ -25,5 +26,12 @@ describe('loadBarcodeReader', () => {
       '/zxing_reader.wasm'
     );
     expect(locateFile('other.js', '/a/')).toBe('/a/other.js');
+    expect(library.prepare.mock.calls[0][0].fireImmediately).toBe(true);
+  });
+
+  it('fails when the WebAssembly cannot be loaded', async () => {
+    library.prepare.mockRejectedValue(new Error('no wasm'));
+
+    await expect(loadBarcodeReader()).rejects.toThrow('no wasm');
   });
 });

@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithIntl } from '@/__tests__/render-with-intl';
 import { BarcodeScanner } from './BarcodeScanner';
 
-const reader = vi.hoisted(() => ({ read: vi.fn() }));
+const reader = vi.hoisted(() => ({ read: vi.fn(), load: vi.fn() }));
 vi.mock('@/lib/barcode/detector', () => ({
-  loadBarcodeReader: () => Promise.resolve(reader.read),
+  loadBarcodeReader: reader.load,
 }));
 
 const stop = vi.fn();
@@ -20,6 +20,7 @@ const renderScanner = (lookup = vi.fn().mockResolvedValue(found)) => {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  reader.load.mockResolvedValue(reader.read);
   getUserMedia.mockResolvedValue({ getTracks: () => [{ stop }] });
   Object.defineProperty(navigator, 'mediaDevices', {
     configurable: true,
@@ -133,6 +134,18 @@ describe('BarcodeScanner', () => {
     await act(async () => answer(found));
 
     expect(onResult).not.toHaveBeenCalled();
+  });
+
+  it('says so when the barcode reader cannot be loaded', async () => {
+    reader.load.mockRejectedValue(new Error('no wasm'));
+    renderScanner();
+
+    await press('Use the camera');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'reader could not be loaded'
+    );
+    await waitFor(() => expect(stop).toHaveBeenCalled());
   });
 
   it('can be canceled', async () => {

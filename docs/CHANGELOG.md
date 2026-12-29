@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   longer reopens the item form.
 - The Open Food Facts lookup refuses redirects and answers over 64 KB. The
   size-limited reader is now shared with the Cloudinary client.
+- When the barcode reader cannot be loaded, the camera stops and says so,
+  instead of staying on without reading anything.
+- A product fetched from Open Food Facts is no longer lost when caching it
+  fails.
 
 ## [0.0.16] - 2026-12-27
 

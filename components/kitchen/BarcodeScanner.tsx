@@ -48,9 +48,9 @@ export const BarcodeScanner = ({
   const open = useRef(true);
   const [camera, setCamera] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<'invalid' | 'camera' | 'failed' | null>(
-    null
-  );
+  const [error, setError] = useState<
+    'invalid' | 'camera' | 'reader' | 'failed' | null
+  >(null);
 
   const submit = useCallback(
     async (code: string) => {
@@ -93,6 +93,7 @@ export const BarcodeScanner = ({
     const release = () => stream?.getTracks().forEach(track => track.stop());
 
     const start = async () => {
+      let failure: 'camera' | 'reader' = 'camera';
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: 'environment' },
@@ -102,6 +103,7 @@ export const BarcodeScanner = ({
         if (stopped || !video) return release();
         video.srcObject = stream;
         await video.play();
+        failure = 'reader';
         const read = await loadBarcodeReader();
 
         const look = async () => {
@@ -119,7 +121,7 @@ export const BarcodeScanner = ({
         release();
         if (stopped) return;
         setCamera(false);
-        setError('camera');
+        setError(failure);
       }
     };
     void start();

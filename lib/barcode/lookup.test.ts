@@ -30,6 +30,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   store.findUserBarcodeItem.mockResolvedValue(null);
   store.findCachedProduct.mockResolvedValue(null);
+  store.cacheProduct.mockResolvedValue(undefined);
   store.fetchProduct.mockResolvedValue({ status: 'found', product });
   store.match.mockReturnValue(null);
 });
@@ -75,6 +76,15 @@ describe('lookupBarcode', () => {
       },
     });
     expect(store.cacheProduct).toHaveBeenCalledWith(CODE, product);
+  });
+
+  it('keeps the fetched product when caching it fails', async () => {
+    store.cacheProduct.mockRejectedValue(new Error('down'));
+
+    await expect(lookupBarcode('user-1', CODE, 'en')).resolves.toMatchObject({
+      status: 'found',
+      prefill: { name: 'Nutella', quantity: 400 },
+    });
   });
 
   it('uses the cached product without a call', async () => {

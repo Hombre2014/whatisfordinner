@@ -55,7 +55,8 @@ export const lookupBarcode = async (
       const fetched = await fetchProduct(barcode);
       if (fetched.status !== 'found') return { ...fetched, barcode };
       product = fetched.product;
-      await cacheProduct(barcode, product);
+      // The cache only saves a later call: the product is here either way.
+      await cacheProduct(barcode, product).catch(() => {});
     }
     const name =
       (locale === 'bg' ? product.nameBg : product.nameEn) ?? product.name;
