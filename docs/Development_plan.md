@@ -22,18 +22,18 @@ Status: **draft for review.** Technical details (architecture, data model, APIs)
 ### 2.1 Accounts and profile
 
 - [ ] Sign up and sign in with email and password, a magic link or code, and social login (Clerk). (M2; email, password, code and link are done in v0.0.6, social login is not enabled for now, so this stays open)
-- [ ] **Profile**, with every field optional. (M6)
-  - [ ] Diet: vegetarian, vegan, pescatarian, halal, kosher, gluten-free, dairy-free, low-carb and similar.
-  - [ ] Allergies and intolerances.
-  - [ ] Disliked ingredients, and ingredients that must never appear.
-  - [ ] Liked ingredients and cuisines.
-  - [ ] Cooking methods to avoid (for example, no fried food) and preferred methods.
-  - [ ] Spice level.
-  - [ ] Maximum prep time and maximum total time (for example, 45 minutes or less).
-  - [ ] Cooking skill level.
-  - [ ] Household size and default servings.
-  - [ ] Calorie and macro goals (optional).
-  - [ ] Unit system (metric or imperial) and interface language.
+- [x] **Profile**, with every field optional. (M6, v0.0.18; the unit system is saved, amounts are not converted yet)
+  - [x] Diet: vegetarian, vegan, pescatarian, halal, kosher, gluten-free, dairy-free, low-carb and similar.
+  - [x] Allergies and intolerances.
+  - [x] Disliked ingredients, and ingredients that must never appear.
+  - [x] Liked ingredients and cuisines.
+  - [x] Cooking methods to avoid (for example, no fried food) and preferred methods.
+  - [x] Spice level.
+  - [x] Maximum prep time and maximum total time (for example, 45 minutes or less).
+  - [x] Cooking skill level.
+  - [x] Household size and default servings.
+  - [x] Calorie and macro goals (optional).
+  - [x] Unit system (metric or imperial) and interface language.
 - [ ] Profile preferences filter recipe suggestions. Any filter can be switched off for a single search. (M7)
 
 ### 2.2 My kitchen
@@ -179,10 +179,11 @@ Each milestone is small enough to review and merge on its own. After a merge, th
 
 ### M6: Profile
 
-- [ ] All optional profile fields and preferences
-- [ ] Preferences used as filters
+- [x] All optional profile fields and preferences (v0.0.18)
 
 ### M7: "What can I have for dinner?"
+
+- [ ] Preferences used as filters (moved from M6: the dinner search applies them)
 
 - [ ] Matching over the user's library
 - [ ] Online sources (TheMealDB, Spoonacular) with caching

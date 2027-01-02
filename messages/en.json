@@ -27,6 +27,11 @@
       "metaTitle": "Find dinner",
       "heading": "What can I have for dinner?",
       "description": "Pick your ingredients and get recipes that fit. This is the heart of the app and comes soon."
+    },
+    "profile": {
+      "metaTitle": "Profile",
+      "heading": "Profile",
+      "description": "Your preferences. Every field is optional, and only you can see them."
     }
   },
   "Nav": {
@@ -41,7 +46,8 @@
     "closeMenu": "Close menu",
     "menu": "Menu",
     "menuDescription": "Main navigation",
-    "skipToContent": "Skip to content"
+    "skipToContent": "Skip to content",
+    "profile": "Profile"
   },
   "Auth": {
     "signIn": "Sign in",
@@ -426,5 +432,112 @@
     "waffle-iron": "Waffle iron",
     "deep-fryer": "Deep fryer",
     "steamer": "Steamer"
+  },
+  "Profile": {
+    "sections": {
+      "diet": "Diet and allergies",
+      "taste": "Taste",
+      "cooking": "Cooking",
+      "nutrition": "Daily nutrition goals",
+      "app": "Units and language"
+    },
+    "fields": {
+      "diets": "Diets",
+      "allergies": "Allergies and intolerances",
+      "excludedIngredientIds": "Ingredients that must never appear",
+      "likedIngredientIds": "Ingredients you like",
+      "dislikedIngredientIds": "Ingredients you dislike",
+      "likedCuisines": "Cuisines you like",
+      "preferredMethods": "Cooking methods you prefer",
+      "avoidedMethods": "Cooking methods to avoid",
+      "spiceLevel": "Spice level",
+      "maxPrepMinutes": "Longest preparation time (minutes)",
+      "maxTotalMinutes": "Longest total time (minutes)",
+      "householdSize": "People in your household",
+      "defaultServings": "Usual number of servings",
+      "skillLevel": "Cooking skill",
+      "calorieGoal": "Calories (kcal)",
+      "proteinGoalG": "Protein (g)",
+      "carbGoalG": "Carbohydrates (g)",
+      "fatGoalG": "Fat (g)",
+      "unitSystem": "Unit system",
+      "language": "Language"
+    },
+    "hints": {
+      "excludedIngredientIds": "Add anything you are allergic to that is not listed above.",
+      "likedIngredientIds": "Recipes with these can be suggested first.",
+      "dislikedIngredientIds": "Recipes with these can be suggested less.",
+      "likedCuisines": "Separate with commas, for example: Italian, Bulgarian."
+    },
+    "allergens": {
+      "gluten": "Cereals with gluten",
+      "crustaceans": "Crustaceans",
+      "eggs": "Eggs",
+      "fish": "Fish",
+      "peanuts": "Peanuts",
+      "soy": "Soy",
+      "milk": "Milk",
+      "treeNuts": "Tree nuts",
+      "celery": "Celery",
+      "mustard": "Mustard",
+      "sesame": "Sesame",
+      "sulphites": "Sulfites",
+      "lupin": "Lupin",
+      "molluscs": "Mollusks"
+    },
+    "extraDiets": {
+      "PescatarianDiet": "Pescatarian",
+      "DairyFreeDiet": "Dairy-free",
+      "LowCarbDiet": "Low carb"
+    },
+    "methods": {
+      "fried": "Fried",
+      "deepFried": "Deep-fried",
+      "baked": "Baked",
+      "grilled": "Grilled",
+      "boiled": "Boiled",
+      "steamed": "Steamed",
+      "stirFried": "Stir-fried",
+      "slowCooked": "Slow-cooked",
+      "pressureCooked": "Pressure-cooked",
+      "raw": "Raw"
+    },
+    "spiceLevelOptions": {
+      "none": "Not spicy",
+      "mild": "Mild",
+      "medium": "Medium",
+      "hot": "Hot"
+    },
+    "skillLevelOptions": {
+      "beginner": "Beginner",
+      "intermediate": "Intermediate",
+      "advanced": "Advanced"
+    },
+    "unitSystemOptions": {
+      "metric": "Metric",
+      "imperial": "Imperial"
+    },
+    "languages": {
+      "en": "English",
+      "bg": "Български"
+    },
+    "noChoice": "No preference",
+    "addIngredient": "Add an ingredient",
+    "removeIngredient": "Remove {name}",
+    "save": "Save profile",
+    "saved": "Your profile is saved.",
+    "errors": {
+      "range": "Enter a whole number from {min} to {max}.",
+      "invalid": "Check this field.",
+      "conflict": "Something here is also in the opposite list.",
+      "prepOverTotal": "The preparation time cannot be longer than the total time.",
+      "check": "Some fields need a change. Nothing was saved.",
+      "saveFailed": "Your profile could not be saved. Try again."
+    },
+    "loadError": {
+      "heading": "Profile unavailable",
+      "message": "Your profile could not be loaded.",
+      "retry": "Try again"
+    }
   }
 }

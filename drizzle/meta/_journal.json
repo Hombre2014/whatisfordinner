@@ -92,6 +92,13 @@
       "when": 1798451555202,
       "tag": "0012_add-barcodes",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798545759661,
+      "tag": "0013_add-profiles",
+      "breakpoints": true
     }
   ]
 }

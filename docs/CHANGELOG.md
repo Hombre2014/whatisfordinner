@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.18] - 2026-12-29
+
+### Added in 0.0.18
+
+- **Profile page** (`/profile`): diets, allergies, ingredients you like, dislike or never want, cuisines, cooking methods, spice level, time limits, skill, household size, servings, nutrition goals, unit system and language. Every field is optional.
+- Migration 0013 adds the `profiles` table; run `pnpm db:migrate`.
+
+### Changed in 0.0.18
+
+- "Preferences used as filters" moved from M6 to M7: the preferences are saved now, and the dinner search will apply them.
+
+### Fixed in 0.0.18
+
+- Ticks in a refused profile group are marked invalid and linked to the error
+  text, so screen readers announce it on each one.
+- The profile fields are locked while saving, so an edit made during the save
+  is no longer discarded.
+- An unsupported profile language is refused instead of being replaced with
+  the page language and saved.
+- A file sent in place of a profile field is refused instead of being read as
+  empty, which cleared the stored value.
+- Ingredient ids that differ only in letter case count as one ingredient, so
+  they can no longer be both liked and excluded.
+- A profile that cannot be read shows a translated message with a retry button.
+
 ## [0.0.17] - 2026-12-28
 
 ### Added in 0.0.17
@@ -431,6 +456,7 @@ Editing a recipe, favorites, images (Cloudinary), search and filters, servings s
   - `Technical_documentation.md` (placeholder)
   - `CHANGELOG.md`
 
+[0.0.18]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.17...v0.0.18
 [0.0.17]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.16...v0.0.17
 [0.0.16]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.15...v0.0.16
 [0.0.15]: https://github.com/Hombre2014/whatisfordinner/compare/v0.0.14...v0.0.15

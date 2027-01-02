@@ -10,6 +10,7 @@ describe('isProtectedPath', () => {
     '/en/recipes',
     '/bg/recipes',
     '/en/kitchen',
+    '/bg/profile',
     '/en/friends',
     '/bg/dinner',
     '/en/recipes/42/edit',
